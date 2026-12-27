@@ -31,6 +31,15 @@ const top = (list, name, amount) => list.map((one, i) => `${i + 1}. ${name(one.n
 const since = (stats) => `-# The last 30 days, counted since <t:${Math.floor(stats.since / 1000)}:D>.`;
 const NOT_LIVE = 'I can\'t reach the counted numbers now. Try again in a few minutes.';
 
+// The badges that Discord shows to bots. Nitro is not one of them.
+const BADGES = {
+  0: 'Discord Staff', 1: 'Discord Partner', 2: 'HypeSquad Events', 3: 'Bug Hunter', 6: 'HypeSquad Bravery', 7: 'HypeSquad Brilliance', 8: 'HypeSquad Balance',
+  9: 'Early Supporter', 14: 'Bug Hunter Gold', 17: 'Early Verified Bot Developer', 18: 'Moderator Programs Alumni', 22: 'Active Developer',
+};
+const badgesOf = (user) => Object.entries(BADGES).filter(([bit]) => (user.public_flags ?? 0) & (1 << bit)).map(([, name]) => name);
+const pictureOf = ({ id, avatar }) => (avatar
+  ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.png?size=128` : `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(id) >> 22n) % 6n)}.png`);
+
 const newsForm = {
   type: 9,
   data: {
@@ -228,15 +237,30 @@ export function admin(interaction, { discord, app, ctx, live }) {
         discord.get(`${base}/messages/search?author_id=${userId}&limit=1`).catch(() => null),
       ]);
       const status = { online: '🟢 Online', idle: '🌙 Idle', dnd: '⛔ Do not disturb', offline: 'Offline' }[stats?.status];
+      const { user } = person;
+      const badges = badgesOf(user);
+      const day = (seconds) => `<t:${Math.floor(seconds)}:D> (<t:${Math.floor(seconds)}:R>)`;
       return card(
+        {
+          type: 9, accessory: { type: 11, media: { url: pictureOf(user) } },
+          components: [text([
+            `### <@${userId}>`,
+            `**Username**  \`${user.username}\``,
+            ...(status ? [status + (stats.inVoice ? ` in <#${stats.inVoice}>` : '')] : []),
+            ...(stats?.playing ? [`**Playing**  ${stats.playing}`] : []),
+          ].join('\n'))],
+        },
         text([
-          `### <@${userId}>`,
-          ...(status ? [status + (stats.inVoice ? ` in <#${stats.inVoice}>` : '')] : []),
-          `Joined the server <t:${Math.floor(Date.parse(person.joined_at) / 1000)}:R>`,
-          // Discord first has to make a list of all messages, and says so instead of giving a number
-          ...(ever?.total_results === undefined ? [] : [`**${number(ever.total_results)}** messages ever`]),
+          `**Account made**  ${day(born(userId))}`,
+          `**Joined**  ${day(Date.parse(person.joined_at) / 1000)}`,
+          ...(person.premium_since ? [`**Boosts since**  ${day(Date.parse(person.premium_since) / 1000)}`] : []),
+          ...(user.primary_guild?.tag ? [`**Server tag**  ${user.primary_guild.tag}`] : []),
+          `**Badges**  ${badges.join(', ') || 'None that Discord shows me'}`,
+          `**Roles**  ${person.roles.slice(0, 15).map((id) => `<@&${id}>`).join(' ') || 'None'}`,
         ].join('\n')),
         line,
+        // Discord first has to make a list of all messages, and says so instead of giving a number
+        text(`**In this server**${ever?.total_results === undefined ? '' : `\n${number(ever.total_results)} messages ever`}`),
         ...(stats ? [
           text(`**Messages**  ${number(stats.messages)}\n${top(stats.channels, (id) => `<#${id}>`, number)}`),
           text(`**Voice**  ${hours(stats.voice)}\n${top(stats.voiceChannels, (id) => `<#${id}>`, hours)}`),

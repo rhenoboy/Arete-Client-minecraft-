@@ -154,7 +154,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
           world.timeouts[p[3]] = body.communication_disabled_until;
         }
         return [200, {
-          user: { id: p[3], bot: p[3] === BOT }, roles: world.members[p[3]], joined_at: '2026-01-01T00:00:00Z',
+          user: { id: p[3], username: 'player', avatar: null, public_flags: (1 << 6) | (1 << 22), bot: p[3] === BOT }, roles: world.members[p[3]], joined_at: '2026-01-01T00:00:00Z', premium_since: '2026-02-01T00:00:00Z',
           communication_disabled_until: world.timeouts[p[3]] ?? null,
         }];
       }

@@ -532,7 +532,7 @@ test('open tickets, stats, and what works without the live connection', async ()
   await press(buttons(panel('help'))[0].custom_id, PLAYER, channel('help').id);
   assert.match((await use('admin:tickets')).last, /Open tickets: 1/);
   assert.match((await use('admin:stats')).last, /\*\*12\*\* members.*\*\*1\*\* open tickets.*can't reach/);
-  assert.match((await use('admin:stats-of', HELPER, { values: [PLAYER] })).last, /\*\*321\*\* messages ever/);
+  assert.match((await use('admin:stats-of', HELPER, { values: [PLAYER] })).last, /Account made.*Joined.*Boosts since.*HypeSquad Bravery, Active Developer.*Roles.*321 messages ever/s);
   await use('admin:invites:pause');
   assert.ok(Date.parse(world.incidents.invites_disabled_until) > Date.now());
   await use('admin:invites:open');

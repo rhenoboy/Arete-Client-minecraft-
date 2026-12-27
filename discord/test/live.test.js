@@ -79,7 +79,7 @@ test('it knows who is online and in voice, and counts for the last 30 days', asy
   assert.ok(world.app.flags & (1 << 19) && world.app.flags & (1 << 13));
   assert.deepEqual(await look(), { connected: true, online: 1, idle: 0, dnd: 1, voice: 1 });
   assert.equal(sockets.length, 1);
-  sockets[0].event('PRESENCE_UPDATE', { guild_id: GUILD, user: { id: PLAYER }, status: 'idle' });
+  sockets[0].event('PRESENCE_UPDATE', { guild_id: GUILD, user: { id: PLAYER }, status: 'idle', activities: [{ type: 4, name: 'Custom Status' }, { type: 0, name: 'Minecraft' }] });
   sockets[0].event('PRESENCE_UPDATE', { guild_id: GUILD, user: { id: OWNER }, status: 'offline' });
   sockets[0].event('PRESENCE_UPDATE', { guild_id: 'other', user: { id: '8' }, status: 'online' });
   assert.deepEqual(await look(), { connected: true, online: 0, idle: 1, dnd: 0, voice: 1 });
@@ -98,7 +98,7 @@ test('it knows who is online and in voice, and counts for the last 30 days', asy
   assert.deepEqual(all.writers.map((w) => [w.name, w.amount]), [[PLAYER, 3], [HELPER, 1]]);
   assert.deepEqual(all.emoji[0], { name: '🔥', amount: 2 });
   const one = await stats(PLAYER);
-  assert.deepEqual([one.messages, one.voice, one.status, one.channels[0].name], [3, 0, 'idle', '1']);
+  assert.deepEqual([one.messages, one.voice, one.status, one.playing, one.channels[0].name], [3, 0, 'idle', 'Minecraft', '1']);
 
   db.exec('UPDATE stats SET day = day - 31');
   live.setFact('cleaned', 0);

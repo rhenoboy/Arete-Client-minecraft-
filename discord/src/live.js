@@ -24,6 +24,7 @@ export class Live {
     this.sql.exec('CREATE TABLE IF NOT EXISTS stats (day INTEGER, user TEXT, kind TEXT, item TEXT, amount INTEGER, PRIMARY KEY (day, user, kind, item)) WITHOUT ROWID');
     this.sql.exec('CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value INTEGER)');
     this.status = new Map();
+    this.playing = new Map();
     this.voice = new Map();
     this.said = new Map();
     this.joins = [];
@@ -84,7 +85,7 @@ export class Live {
       since: Math.max(this.fact('since') ?? Date.now(), Date.now() - KEEP * DAY),
       messages: total('message'), voice: total('voice'),
       channels: top('message', 'item'), voiceChannels: top('voice', 'item'), emoji: top('emoji', 'item'),
-      ...(user ? { status: this.ready ? this.status.get(user) ?? 'offline' : null, inVoice: this.voice.get(user)?.channel ?? null }
+      ...(user ? { status: this.ready ? this.status.get(user) ?? 'offline' : null, inVoice: this.voice.get(user)?.channel ?? null, playing: this.ready ? this.playing.get(user) ?? null : null }
         : { writers: top('message', 'user'), talkers: top('voice', 'user') }),
     };
   }
@@ -191,6 +192,8 @@ export class Live {
     } else if (type === 'GUILD_CREATE' && d.id === this.place.guildId && d.owner_id === ownerOf(this.app)) {
       this.afk = d.afk_channel_id;
       this.status = new Map((d.presences ?? []).filter((p) => p.user.id !== this.app.id).map((p) => [p.user.id, p.status]));
+      this.playing = new Map();
+      for (const p of d.presences ?? []) this.play(p);
       this.voice = new Map((d.voice_states ?? []).filter((v) => v.channel_id && v.channel_id !== this.afk).map((v) => [v.user_id, { channel: v.channel_id, since: Date.now() }]));
       this.ready = true;
       if (!this.fact('since')) this.setFact('since', Date.now());
@@ -199,6 +202,7 @@ export class Live {
     } else if (d?.guild_id !== this.place.guildId) return;
     else if (type === 'PRESENCE_UPDATE') {
       if (d.user.id === this.app.id) return;
+      this.play(d);
       if (d.status === 'offline') this.status.delete(d.user.id);
       else this.status.set(d.user.id, d.status);
     } else if (type === 'VOICE_STATE_UPDATE') {
@@ -207,6 +211,13 @@ export class Live {
       if (d.channel_id && d.channel_id !== this.afk) this.voice.set(d.user_id, { channel: d.channel_id, since: Date.now() });
       else this.voice.delete(d.user_id);
     } else if (type === 'MESSAGE_CREATE') this.message(d);
+  }
+
+  // Only kept while it is so. Type 0 is a game, type 4 is a text that someone wrote themselves
+  play({ user, activities }) {
+    const game = activities?.find((a) => a.type === 0);
+    if (game) this.playing.set(user.id, game.name);
+    else this.playing.delete(user.id);
   }
 
   message(m) {
