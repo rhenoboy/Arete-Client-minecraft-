@@ -3,7 +3,7 @@ import { Discord, isFromDiscord, ownerOf } from './discord.js';
 import { filesFrom } from './files.js';
 import { countDown, renewEvents } from './events.js';
 import {
-  AREAS, QUICK, TOPICS, PLACES, bugForm, changeState, changeVotes, ideaForm, isState, isTeam, sendBug, sendIdea, tellState, ticketForm,
+  AREAS, QUICK, TOPICS, bugForm, changeBug, isTeam, sendBug, tellBug, ticketForm,
 } from './forms.js';
 import { count, guard } from './guard.js';
 import {
@@ -121,7 +121,6 @@ async function interact(request, env, ctx) {
     return work(() => openTicket(discord, { interaction, app: application, topic: value, answer }));
   }
   if (interaction.type === 5 && action === 'bug-send' && AREAS[value]) return work(() => sendBug(discord, { interaction, area: value, answer }));
-  if (interaction.type === 5 && action === 'idea-send' && PLACES[value]) return work(() => sendIdea(discord, { interaction, area: value, answer }));
   if (interaction.type !== 3) return quiet('I don\'t know that one.');
 
   if (action === 'ping') {
@@ -132,17 +131,10 @@ async function interact(request, env, ctx) {
     });
   }
   if (action === 'bug-new' && AREAS[value]) return json(bugForm(value));
-  if (action === 'idea-new' && PLACES[value]) return json(ideaForm(value));
-  if (action === 'idea-vote') {
-    const votes = await askLive(env, '/vote', { idea: interaction.message.id, user: user.id });
-    if (!votes) return quiet('I can\'t count your vote now. Try again in a minute.');
-    return json({ type: 7, data: { ...changeVotes(interaction, votes.amount), allowed_mentions: { parse: [] } } });
-  }
-  const kind = action?.match(/^(bug|idea)-state$/)?.[1];
-  if (kind && isState(kind, value)) {
+  if (action === 'bug-state') {
     if (!isTeam(interaction.member)) return quiet('Only the team can use this.');
-    ctx.waitUntil(tellState(discord, interaction, kind, value).catch((error) => console.error(`State of a ${kind}: ${error.message}`)));
-    return json({ type: 7, data: { ...changeState(interaction, kind, value), allowed_mentions: { parse: [] } } });
+    ctx.waitUntil(tellBug(discord, interaction, value).catch((error) => console.error(`Bug report: ${error.message}`)));
+    return json({ type: 7, data: { ...changeBug(interaction, value), allowed_mentions: { parse: [] } } });
   }
   if (action === 'quick') return json({ type: 4, data: { ...QUICK, flags: QUICK.flags | EPHEMERAL } });
   // ticket-open is the button of an older look

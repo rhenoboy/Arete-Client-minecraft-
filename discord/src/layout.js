@@ -55,7 +55,7 @@ export const ROLES = {
 export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: true };
 
 // The bot's own role "Arete Client" can only be changed by a person. This one gives its name a color
-export const BOT_ROLE = { name: 'Official bot', color: GOLD, second: 0xe58bb0, hoist: true, icon: 'role.png' };
+export const BOT_ROLE = { name: 'Official bot', color: 0xd9982b, second: 0xffdd8c, hoist: true, icon: 'role.png' };
 // "About me" on the bot's profile
 export const ABOUT = () => [
   '**Minecraft, clean and fast.**', 'The ART of a Minecraft client.', '',
@@ -91,7 +91,7 @@ export const CATEGORIES = [
     channels: [
       { key: 'general', name: '💬・general', access: 'open', topic: 'Talk about Arete, Minecraft and everything around it.' },
       { key: 'screenshots', name: '📸・screenshots', access: 'open', topic: 'Your worlds, builds and shaders.' },
-      { key: 'ideas', name: '💡・ideas', access: 'help', topic: 'What should Arete do next? Share it with a button, and vote.' },
+      { key: 'ideas', name: '💡・ideas', access: 'open', topic: 'What should Arete do next?' },
       { key: 'trap', name: '🚫・dont-type-here', access: 'open', topic: 'A trap for spam bots. Whoever types here can\'t talk any more.' },
     ],
   },
@@ -229,17 +229,7 @@ export const PANELS = {
   },
   general: { color: COLORS.green, parts: () => [text('Talk about Arete, Minecraft and everything around it.')] },
   screenshots: { color: COLORS.gold, parts: () => [text('Show your worlds, builds and shaders.')] },
-  ideas: {
-    color: COLORS.violet,
-    parts: ({ icons }) => [
-      text('**What should Arete do next?**\nFill in the form, and your idea comes here for everyone. Vote for the ideas you want too.'),
-      line,
-      beside('**The launcher**\nSomething new in Arete itself.', button('idea-new:launcher', 'Share an idea', icons.launcher)),
-      beside('**In the game**\nMenus, mods or how it looks.', button('idea-new:game', 'Share an idea', icons.game)),
-      beside('**Something else**\nThe website, this server or anything else.', button('idea-new:other', 'Share an idea', icons.ideas)),
-      text('-# The team says when an idea is planned or done, and you get a ping when it is yours.'),
-    ],
-  },
+  ideas: { color: COLORS.violet, parts: () => [text('What should Arete do next? One idea per message, so people can react to it.')] },
   help: {
     color: COLORS.sky,
     parts: ({ icons }) => [
