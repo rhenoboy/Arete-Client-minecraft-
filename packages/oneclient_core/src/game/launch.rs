@@ -556,6 +556,10 @@ async fn start(
     let client_jar = paths::versions_dir()?
         .join(&version_name)
         .join(format!("{version_name}.jar"));
+    // Other instances bring their own settings, from a modpack or the player
+    if cluster.uses_bundles() {
+        crate::game::video_defaults::set_video_defaults(&cwd, &client_jar).await;
+    }
     let natives = paths::natives_dir()?.join(&version_name);
     polyio::create_dir_all(&natives).await?;
     let libraries = paths::libraries_dir()?;

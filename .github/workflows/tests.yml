@@ -27,3 +27,23 @@ jobs:
           cargo test --locked --no-fail-fast
           -p oneclient_common -p oneclient_auth -p oneclient_net
           -p oneclient_content -p oneclient_db -p oneclient_core
+
+  discord-bot:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: discord
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+
+  website:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: npm test

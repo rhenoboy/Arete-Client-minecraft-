@@ -10,15 +10,24 @@
    },
    "runs": [
     {
-     "name": "now"
+     "name": "minecraft",
+     "options": {
+      "textureFiltering": 1
+     }
     },
     {
      "name": "arete-off",
-     "arete": false
+     "arete": false,
+     "options": {
+      "textureFiltering": 1
+     }
     },
     {
      "name": "arete-on",
-     "arete": true
+     "arete": true,
+     "options": {
+      "textureFiltering": 1
+     }
     },
     {
      "name": "no-rgss",
@@ -29,7 +38,8 @@
     {
      "name": "no-clouds",
      "options": {
-      "renderClouds": "false"
+      "renderClouds": "false",
+      "textureFiltering": 1
      }
     },
     {
@@ -45,12 +55,16 @@
     {
      "name": "distance-10",
      "options": {
-      "renderDistance": 10
+      "renderDistance": 10,
+      "textureFiltering": 1
      }
     },
     {
      "name": "profile",
-     "profile": true
+     "profile": true,
+     "options": {
+      "textureFiltering": 1
+     }
     }
    ]
   }
@@ -67,7 +81,10 @@
    },
    "runs": [
     {
-     "name": "now"
+     "name": "minecraft",
+     "options": {
+      "textureFiltering": 1
+     }
     },
     {
      "name": "no-rgss",
@@ -90,7 +107,10 @@
    },
    "runs": [
     {
-     "name": "now"
+     "name": "minecraft",
+     "options": {
+      "textureFiltering": 1
+     }
     }
    ]
   }
@@ -107,7 +127,10 @@
    },
    "runs": [
     {
-     "name": "now"
+     "name": "minecraft",
+     "options": {
+      "textureFiltering": 1
+     }
     }
    ]
   }

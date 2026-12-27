@@ -1,0 +1,20 @@
+{
+  "name": "arete-discord-bot",
+  "version": "2.0.0",
+  "description": "The bot of the Arete Client Discord server, on Cloudflare Workers",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

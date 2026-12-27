@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "arete-discord-bot",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // The bot tells Discord to talk to the address it is opened on, so there must be only one
+  "preview_urls": false,
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  // Builds an empty server, finishes a build that was cut off, watches the trap and raids, and looks for new releases
+  "triggers": { "crons": ["* * * * *"] },
+  // Stays connected with Discord (src/live.js). One of these fits in the free plan, two do not
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }],
+  "observability": { "enabled": true }
+}

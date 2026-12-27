@@ -26,9 +26,12 @@ Every match, every build, a little better than the last.
 
 ## Download
 
-There is no release yet. Every change on `main` makes a Windows installer: open
+Get the Windows installer from the [newest release](https://github.com/rhenoboy/Arete-Client-minecraft-/releases/latest). It is not
+signed, so Windows shows a warning.
+
+Every change on `main` also makes a test installer: open
 [Actions](https://github.com/rhenoboy/Arete-Client-minecraft-/actions/workflows/windows.yml), pick the newest green run and download
-`Arete-Client-Windows`. The installer is not signed, so Windows shows a warning.
+`Arete-Client-Windows`.
 
 ## Build it yourself
 
@@ -60,6 +63,8 @@ Set `ARETE_JVM_ARGS` when you *start* Arete to add Java arguments to every game 
 | `ingame` | Arete UI, the mod with the look inside Minecraft. See [how it works](ingame/README.md) |
 | `data` | The mod list. See [how to change it](docs/mods.md) |
 | `brand` | The script that draws the logo and the icons |
+| `website` | The website. See [how it works](website/README.md) |
+| `discord` | The bot of the Discord server. See [how it works](discord/README.md) |
 | `tools/fps` | A test that measures the FPS in the game. See [how it works](tools/fps/README.md) |
 
 The launcher reads the list of Minecraft and loader versions from `meta.polyfrost.org`, and its crash tips from Polyfrost's
