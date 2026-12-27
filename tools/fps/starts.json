@@ -33,9 +33,13 @@
      }
     },
     {
-     "name": "no-shadows",
+     "name": "balanced",
      "options": {
-      "entityShadows": false
+      "textureFiltering": 0,
+      "renderDistance": 12,
+      "simulationDistance": 8,
+      "renderClouds": "fast",
+      "cloudRange": 32
      }
     },
     {

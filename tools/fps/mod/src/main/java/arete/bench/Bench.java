@@ -167,10 +167,12 @@ public class Bench implements ClientModInitializer {
                         ground = mc.level.getHeight(Heightmap.Types.WORLD_SURFACE, 0, 0);
                         mobs();
                         ground++;
-                        begin(plan.scenes.contains("fly") ? "generate" : "settle");
-                        if (doing.equals("generate")) start();
-                    } else if (run == 0 && scene == 0 && round == 0 && standard.isEmpty()) {
-                        applyRun();
+                        if (plan.scenes.contains("fly")) {
+                            begin("generate");
+                            start();
+                        } else {
+                            applyRun();
+                        }
                     } else {
                         begin("scene");
                         start();
