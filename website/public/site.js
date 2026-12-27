@@ -148,7 +148,8 @@
       target.classList.add('here');
       arrive.unobserve(target);
     }
-  }, { rootMargin: '0px -3% -5% -3%' });
+  // A bit below the screen counts too: what stands at the bottom waits lower than its own place
+  }, { rootMargin: '0px -3% 6% -3%' });
   for (const piece of pieces) arrive.observe(piece);
   const flow = () => document.documentElement.classList.toggle('flow', !calm());
   flow();
