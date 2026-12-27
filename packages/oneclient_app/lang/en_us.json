@@ -1820,6 +1820,7 @@
   "oneclient.components.package_row.added": "Added %s",
   "oneclient.components.package_row.by_author": "by %s",
   "oneclient.components.package_row.check_update": "Check for update",
+  "oneclient.components.package_row.clashes_with": "Clashes with %s",
   "oneclient.components.package_row.copies": "%s copies",
   "oneclient.components.package_row.loaded": "Loaded",
   "oneclient.components.package_row.local_file": "Local file",

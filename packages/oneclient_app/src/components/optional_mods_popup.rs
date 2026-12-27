@@ -128,6 +128,7 @@ fn entry_from_item(
         hidden: false,
         opted_in: true,
         copy_status: None,
+        clashes_with: None,
         copies: Vec::new(),
         advanced: false,
         deleted: false,

@@ -399,6 +399,7 @@ pub(crate) fn make_row(
         hidden,
         opted_in,
         copy_status: None,
+        clashes_with: None,
         copies: Vec::new(),
         advanced: false,
         deleted: false,

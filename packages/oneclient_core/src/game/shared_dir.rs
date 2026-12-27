@@ -11,6 +11,7 @@ use oneclient_db::dao::cluster_bundle as bundle_dao;
 use crate::LauncherResult;
 use crate::clusters::Cluster;
 use crate::game::GameError;
+use crate::game::clash::{Jar, clashing_bundle_mods};
 use crate::state::{LauncherServices, LauncherState};
 use oneclient_cluster::remove_mods_link;
 use oneclient_common::domain::{ContentType, GameLoader, ProviderId};
@@ -2124,15 +2125,16 @@ async fn skip_shadowed_bundle_mods(
         .filter(|item| item.content_type == ContentType::Mod)
         .map(|item| (item.hash.clone(), item.src.clone()))
         .collect();
-    let shadowed = shadowed_bundle_hashes(
+    let DuplicateMods {
+        shadowed, clashing, ..
+    } = shadowed_bundle_hashes(
         services,
         cluster.id,
         matches!(cluster.mc_loader, GameLoader::Fabric | GameLoader::Ornithe),
         &mods,
     )
-    .await
-    .shadowed;
-    if shadowed.is_empty() {
+    .await;
+    if shadowed.is_empty() && clashing.is_empty() {
         return desired;
     }
 
@@ -2140,9 +2142,14 @@ async fn skip_shadowed_bundle_mods(
         std::sync::Mutex::new(std::collections::BTreeSet::new());
 
     let mut newly_skipped = Vec::new();
+    let mut newly_clashing = HashMap::<&String, Vec<String>>::new();
     if let Ok(cluster_dir) = cluster.dir() {
         let in_cluster = manifest::mods_live_in_cluster(&cluster_dir).await;
-        for item in desired.iter().filter(|item| shadowed.contains(&item.hash)) {
+        for item in &desired {
+            let clash = clashing.get(&item.hash);
+            if clash.is_none() && !shadowed.contains(&item.hash) {
+                continue;
+            }
             let newly = if in_cluster {
                 polyio::symlink_metadata(cluster_dir.join(item.relative_path()))
                     .await
@@ -2152,8 +2159,13 @@ async fn skip_shadowed_bundle_mods(
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .insert((cluster.id, item.hash.clone()))
             };
-            if newly {
-                newly_skipped.push(item.file_name.clone());
+            match clash {
+                _ if !newly => {}
+                Some(theirs) => newly_clashing
+                    .entry(theirs)
+                    .or_default()
+                    .push(readable_name(item).await),
+                None => newly_skipped.push(item.file_name.clone()),
             }
         }
     }
@@ -2167,8 +2179,26 @@ async fn skip_shadowed_bundle_mods(
             ))
             .send();
     }
+    for (theirs, ours) in newly_clashing {
+        let theirs = match desired.iter().find(|item| item.hash == *theirs) {
+            Some(item) => readable_name(item).await,
+            None => continue,
+        };
+        let (title, body) = clash_notice(&ours, &theirs);
+        services.events.notify(title).body(body).send();
+    }
 
     desired.retain(|item| {
+        let clash = clashing.get(&item.hash);
+        if let Some(theirs) = clash {
+            tracing::info!(
+                cluster_id = cluster.id,
+                file = %item.file_name,
+                clashes_with = %theirs,
+                "leaving out a bundle mod that can't run next to a mod the user added"
+            );
+            return false;
+        }
         let skip = shadowed.contains(&item.hash);
         if skip {
             tracing::info!(
@@ -2181,6 +2211,30 @@ async fn skip_shadowed_bundle_mods(
     });
 
     desired
+}
+
+async fn readable_name(item: &Desired) -> String {
+    crate::bisect::jar_meta(&item.hash, &item.src, &item.file_name)
+        .await
+        .and_then(|meta| meta.name)
+        .unwrap_or_else(|| item.file_name.clone())
+}
+
+fn clash_notice(ours: &[String], theirs: &str) -> (&'static str, String) {
+    let title = if ours.len() == 1 {
+        "Clashing mod left out"
+    } else {
+        "Clashing mods left out"
+    };
+    let ours = removal_summary(ours);
+
+    (
+        title,
+        format!(
+            "{ours} can't run next to {theirs}, so only yours is used. \
+             Switch {theirs} off to get {ours} back."
+        ),
+    )
 }
 
 pub(crate) struct LinkedMod {
@@ -2315,7 +2369,36 @@ async fn shadowed_bundle_hashes(
         }
     }
 
-    shadowed_bundle_copies(&copies, loader_picks_newer)
+    let mut duplicates = shadowed_bundle_copies(&copies, loader_picks_newer);
+    duplicates.clashing = clashing_mods(mods, &bundled, &duplicates).await;
+    duplicates
+}
+
+async fn clashing_mods(
+    mods: &[(String, PathBuf)],
+    bundled: &HashSet<String>,
+    duplicates: &DuplicateMods,
+) -> HashMap<String, String> {
+    static READS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(8);
+
+    let used = mods.iter().filter(|(hash, _)| {
+        !duplicates.shadowed.contains(hash) && !duplicates.outranked.contains(hash)
+    });
+    let jars: Vec<Jar> = futures_util::future::join_all(used.map(async |(hash, jar)| {
+        let _permit = READS.acquire().await;
+        let file_name = jar.file_name()?.to_string_lossy();
+        Some(Jar {
+            hash: hash.clone(),
+            bundled: bundled.contains(hash),
+            meta: crate::bisect::jar_meta(hash, jar, &file_name).await?,
+        })
+    }))
+    .await
+    .into_iter()
+    .flatten()
+    .collect();
+
+    clashing_bundle_mods(&jars)
 }
 
 async fn cached_mod_id(hash: &str, jar: &Path) -> Option<JarModId> {
@@ -2355,6 +2438,8 @@ pub struct DuplicateMods {
     pub outranked: HashSet<String>,
     /// Hash of the copy the loader uses, to the copies it ignores
     pub copies: HashMap<String, Vec<String>>,
+    /// Hash of each bundle mod left out, to the user's mod it can't run next to
+    pub clashing: HashMap<String, String>,
 }
 
 fn shadowed_bundle_copies(mods: &[ModCopy], loader_picks_newer: bool) -> DuplicateMods {
@@ -4681,6 +4766,27 @@ mod tests {
             ])
         );
         assert!(duplicates.outranked.is_empty());
+    }
+
+    #[test]
+    fn the_clash_notice_says_which_mod_stays_and_how_to_undo_it() {
+        let (title, body) = clash_notice(&["Cull Fewer Leaves".into()], "More Culling");
+        assert_eq!(title, "Clashing mod left out");
+        assert_eq!(
+            body,
+            "Cull Fewer Leaves can't run next to More Culling, so only yours is used. \
+             Switch More Culling off to get Cull Fewer Leaves back."
+        );
+
+        let ours: Vec<String> = ["Sodium", "Iris", "Sodium Extra", "Voxy"]
+            .map(String::from)
+            .into();
+        let (title, body) = clash_notice(&ours, "OptiFabric");
+        assert_eq!(title, "Clashing mods left out");
+        assert!(
+            body.starts_with("Sodium, Iris, Sodium Extra and 1 more can't run next to OptiFabric"),
+            "{body}"
+        );
     }
 
     #[test]

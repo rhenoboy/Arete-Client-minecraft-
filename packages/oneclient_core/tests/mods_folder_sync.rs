@@ -11,7 +11,7 @@ use oneclient_core::LauncherState;
 use oneclient_core::clusters::CreateClusterOptions;
 use oneclient_core::game::{
     dematerialize_content, import_manual_content, list_folder_packs, materialize_content,
-    sync_cluster_mods,
+    shadowed_bundle_mods, sync_cluster_mods,
 };
 use tokio::sync::Mutex;
 
@@ -736,6 +736,84 @@ async fn override_ids(state: &LauncherState, cluster_id: i64) -> Vec<String> {
             .collect();
     ids.sort();
     ids
+}
+
+#[tokio::test]
+async fn a_bundle_mod_that_clashes_with_the_players_own_stays_out_until_that_one_is_off() {
+    let _shared_dir = SHARED_DIR.lock().await;
+    let state = oneclient_core::dev::ephemeral_state().await.unwrap();
+    let cluster = library_cluster(
+        &state,
+        "Clash",
+        &[
+            ("leaves", false, &[]),
+            ("leaves-addon", false, &["leaves"]),
+            ("lighting", false, &[]),
+        ],
+    )
+    .await;
+    let game_dir = cluster.game_dir().unwrap();
+    let cluster_dir = cluster.dir().unwrap();
+    let mods = cluster_dir.join("mods");
+    let ctx = state.services.content();
+
+    let source = cluster_dir.join("culling.jar");
+    common::write_archive(
+        &source,
+        vec![(
+            "fabric.mod.json",
+            br#"{"schemaVersion":1,"id":"culling","version":"1.0.0","breaks":{"leaves":"*"}}"#
+                .to_vec(),
+        )],
+    )
+    .await;
+    let culling =
+        PackageStore::import_local_file(&source, None, ContentType::Mod, cluster.id, &ctx)
+            .await
+            .unwrap()
+            .hash;
+    std::fs::remove_file(&source).unwrap();
+
+    let fill = async || {
+        materialize_content(
+            &state.services,
+            &state.bundles,
+            &cluster,
+            &game_dir,
+            true,
+            false,
+        )
+        .await
+        .unwrap();
+        ["leaves", "leaves-addon", "lighting", "culling"]
+            .map(|name| mods.join(format!("{name}.jar")).exists())
+    };
+
+    assert_eq!(
+        fill().await,
+        [false, false, true, true],
+        "the player's mod stays, the clashing one and the mod that needs it do not"
+    );
+    let left_out = shadowed_bundle_mods(&state, cluster.id).await.clashing;
+    assert_eq!(left_out.len(), 2);
+    assert!(left_out.values().all(|theirs| *theirs == culling));
+
+    assert!(
+        !sync_cluster_mods(&state, cluster.id).await,
+        "a mod that was left out is not one the player deleted"
+    );
+    for name in ["leaves.jar", "leaves-addon.jar"] {
+        assert!(linked(&state, cluster.id, name).await.enabled, "{name}");
+    }
+
+    PackageStore::set_artifact_enabled_to(cluster.id, &culling, false, &ctx)
+        .await
+        .unwrap();
+    assert_eq!(
+        fill().await,
+        [true, true, true, false],
+        "both come back once the player's mod is off"
+    );
 }
 
 #[tokio::test]

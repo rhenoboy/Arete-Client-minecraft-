@@ -85,6 +85,8 @@ pub struct PackageEntry {
     /// Only set for browser-installed content bundle packages use the bundle update flow
     pub update_available: bool,
     pub copy_status: Option<CopyStatus>,
+    /// Name of the user's mod this one can't run next to, it stays out of the game for it
+    pub clashes_with: Option<String>,
     /// Other copies of this mod the loader ignores, folded into this row
     pub copies: Vec<PackageEntry>,
     /// Recency badge state cleared once the user views the list
@@ -165,6 +167,20 @@ impl PackageEntry {
                 colors::fg_secondary(),
             )),
         }
+    }
+
+    pub fn clash_badge(&self) -> Option<Element> {
+        let theirs = self.clashes_with.as_deref()?;
+        Some(pill(
+            None,
+            tf("oneclient.components.package_row.clashes_with", &[&theirs]),
+            colors::fg_secondary(),
+        ))
+    }
+
+    /// Switched on, but the game starts without it
+    fn is_left_out(&self) -> bool {
+        self.copy_status == Some(CopyStatus::Skipped) || self.clashes_with.is_some()
     }
 
     pub fn bisect_badge(&self) -> Option<Element> {
@@ -689,9 +705,7 @@ fn list_card(
         .corner_radius(rounded(10.))
         .background(colors::component_bg())
         .content(Content::Flex)
-        .maybe(item.copy_status == Some(CopyStatus::Skipped), |el| {
-            el.opacity(0.5)
-        })
+        .maybe(item.is_left_out(), |el| el.opacity(0.5))
         .on_secondary_down(on_secondary(on_context.clone()))
         .child(package_info(item, package_type, cluster_id, icon))
         .maybe_child(on_copies.map(|on_press| copies_button(copies, on_press)))
@@ -717,7 +731,7 @@ pub(crate) fn grid_card(
     let title = item.name.clone();
     let hovering = *hovered.read();
 
-    let alpha = if enabled && item.copy_status != Some(CopyStatus::Skipped) {
+    let alpha = if enabled && !item.is_left_out() {
         255u8
     } else {
         115u8
@@ -776,6 +790,7 @@ pub(crate) fn grid_card(
 
     let badged = item.is_outdated()
         || item.copy_status.is_some()
+        || item.clashes_with.is_some()
         || item.bisect_role.is_some()
         || item.modpack.is_some()
         || item.recency_badge().is_some()
@@ -794,12 +809,20 @@ pub(crate) fn grid_card(
             .main_align(Alignment::End)
             .cross_align(Alignment::Center)
             .spacing(4.)
-            .maybe_child(on_copies.map(|on_press| copies_button(copies, on_press)))
-            .maybe_child(item.modpack.as_deref().map(modpack_badge))
-            .maybe_child(item.is_outdated().then(outdated_badge))
-            .maybe_child(item.copy_badge())
-            .maybe_child(item.bisect_badge())
-            .maybe_child(item.recency_badge())
+            .children(
+                [
+                    on_copies.map(|on_press| copies_button(copies, on_press)),
+                    item.modpack.as_deref().map(modpack_badge),
+                    item.is_outdated().then(outdated_badge),
+                    item.copy_badge(),
+                    item.clash_badge(),
+                    item.bisect_badge(),
+                    item.recency_badge(),
+                ]
+                .into_iter()
+                .flatten()
+                .map(over_the_edge),
+            )
             .into_element()
     });
 
@@ -1117,6 +1140,7 @@ fn package_info(
                         .maybe_child(item.modpack.as_deref().map(modpack_badge))
                         .maybe_child(item.is_outdated().then(outdated_badge))
                         .maybe_child(item.copy_badge())
+                        .maybe_child(item.clash_badge())
                         .maybe_child(item.bisect_badge())
                         .maybe_child(item.recency_badge()),
                 )
@@ -1220,6 +1244,15 @@ fn outdated_badge() -> Element {
         t("oneclient.components.package_row.update_available"),
         colors::brand(),
     )
+}
+
+/// Badges let what is behind them through, on the edge of a card that would be the edge itself
+fn over_the_edge(badge: Element) -> Element {
+    rect()
+        .corner_radius(rounded(4.))
+        .background(colors::page_elevated())
+        .child(badge)
+        .into_element()
 }
 
 fn copies_button(ignored: usize, on_press: EventHandler<()>) -> Element {

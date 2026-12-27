@@ -407,13 +407,18 @@ pub(super) async fn run(
                 }
                 return Ok(());
             }
-            let skipped: HashSet<String> =
-                oneclient_core::game::shadowed_bundle_mods(state, cluster.id)
-                    .await
-                    .copies
-                    .into_values()
-                    .flatten()
-                    .collect();
+            let left_out = oneclient_core::game::shadowed_bundle_mods(state, cluster.id).await;
+            let skipped: HashSet<String> = left_out.copies.into_values().flatten().collect();
+            let clashing: HashMap<&String, &String> = left_out
+                .clashing
+                .iter()
+                .filter_map(|(ours, theirs)| {
+                    let (name, _) = packages
+                        .iter()
+                        .find(|(_, package)| package.hash == *theirs)?;
+                    Some((ours, name))
+                })
+                .collect();
             let dated = |at: &Option<String>| {
                 at.as_deref()
                     .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
@@ -441,6 +446,8 @@ pub(super) async fn run(
                             dim("deleted")
                         } else if skipped.contains(&package.hash) {
                             dim("skipped, another copy loads")
+                        } else if let Some(theirs) = clashing.get(&package.hash) {
+                            dim(format!("left out, clashes with {theirs}"))
                         } else if package.enabled {
                             good("enabled")
                         } else {
