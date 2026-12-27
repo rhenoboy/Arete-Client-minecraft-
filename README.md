@@ -26,9 +26,12 @@ Every match, every build, a little better than the last.
 
 ## Download
 
-There is no release yet. Every change on `main` makes a Windows installer: open
+Get the Windows installer from the [newest release](https://github.com/rhenoboy/Arete-Client-minecraft-/releases/latest). It is not
+signed, so Windows shows a warning.
+
+Every change on `main` also makes a test installer: open
 [Actions](https://github.com/rhenoboy/Arete-Client-minecraft-/actions/workflows/windows.yml), pick the newest green run and download
-`Arete-Client-Windows`. The installer is not signed, so Windows shows a warning.
+`Arete-Client-Windows`.
 
 ## Build it yourself
 
