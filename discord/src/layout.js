@@ -11,6 +11,8 @@ export const GITHUB = `https://github.com/${REPO}`;
 // Is Arete officially out? As long as it is not, nothing here says that you can download it, and releases on
 // GitHub are not posted. On the day itself: make this true and raise LOOK
 export const OUT = false;
+// The moment it comes out, like '2027-01-31T20:00:00+01:00'. The welcome channel then counts down to it
+export const LAUNCH = null;
 // A video in public/ for the welcome channel, shown as long as Arete is not out
 const VIDEO = null;
 
@@ -155,7 +157,8 @@ export const PANELS = {
       return [
         text(OUT
           ? '### A clean and fast Minecraft launcher\nPick a version and press Play. The performance mods are already in place.'
-          : '### Arete is coming soon\nA clean and fast Minecraft launcher, with the performance mods already in place. It is not out yet. You hear it here first.'),
+          : '### Arete is coming soon\nA clean and fast Minecraft launcher, with the performance mods already in place. It is not out yet. '
+            + (LAUNCH ? `It comes out <t:${Date.parse(LAUNCH) / 1000}:R>, on <t:${Date.parse(LAUNCH) / 1000}:F>.` : 'You hear it here first.')),
         ...(!OUT && VIDEO ? [{ type: 12, items: [{ media: { url: `${origin}/${VIDEO}?look=${LOOK}` } }] }] : []),
         line,
         text([

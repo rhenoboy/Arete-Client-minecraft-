@@ -563,7 +563,7 @@ test('news is shown first, and then posted with or without a ping', async () => 
 });
 
 test('an event is shown first, and then made with a picture and a link', async () => {
-  const { world, discord, use, logged } = await startAdmin();
+  const { world, discord, use, logged, tick } = await startAdmin();
   const fields = { title: 'Arete is here', text: 'Clean and fast.', link: 'https://example.com', starts: ['0'], lasts: ['86400'] };
   const form = (await use('admin:event')).first;
   assert.deepEqual(form.data.components.map((c) => c.component.custom_id), Object.keys(fields));
@@ -583,6 +583,17 @@ test('an event is shown first, and then made with a picture and a link', async (
   assert.match(JSON.stringify(wrong.data), /has to start with https/);
   const later = await discord.submit('admin:event-preview', HELPER, { ...fields, starts: ['86400'] });
   assert.match(JSON.stringify(later.data), /Starts <t:/);
+  const always = await discord.submit('admin:event-preview', HELPER, { ...fields, link: '', lasts: ['always'] });
+  assert.match(JSON.stringify(always.data), /github\.com.*stays until someone ends it/);
+  await use('admin:event-make:0:always', HELPER, { message: always.data });
+  const days = (one) => (Date.parse(one.scheduled_end_time) - Date.now()) / 86_400_000;
+  assert.ok(days(world.events[1]) > 29);
+  for (const one of world.events) one.scheduled_end_time = new Date(Date.parse(one.scheduled_end_time) - 20 * 86_400_000).toISOString();
+  world.events[1].scheduled_start_time = new Date(Date.now() - 20 * 86_400_000).toISOString();
+  const short = world.events[0].scheduled_end_time;
+  await tick(7);
+  assert.ok(days(world.events[1]) > 29, 'an event that lasts always gets a new end');
+  assert.equal(world.events[0].scheduled_end_time, short);
 });
 
 test('the team can mute, but only the owner touches the team', async () => {

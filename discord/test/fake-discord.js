@@ -117,11 +117,12 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         return [200, { ...world.guild, incidents_data: world.incidents, approximate_member_count: 12, approximate_presence_count: 5, roles: world.roles }];
       }
       if (p[2] === 'scheduled-events') {
+        if (method === 'GET') return [200, world.events];
         if (!world.mayMakeEvents) return [403, { code: 50013, message: 'Missing Permissions' }];
         if (method === 'PATCH') return [200, Object.assign(world.events.find((e) => e.id === p[3]), body)];
         if (Date.parse(body.scheduled_start_time) <= Date.now() || body.scheduled_end_time <= body.scheduled_start_time) return refuse('event time');
         if (body.name.length > 100 || body.entity_metadata.location.length > 100 || !body.image.startsWith('data:image/jpeg;base64,/9j/')) return refuse('event');
-        world.events.push({ ...body, id: id(), status: 1 });
+        world.events.push({ ...body, id: id(), status: 1, creator_id: BOT });
         return [200, world.events.at(-1)];
       }
       if (p[2] === 'roles') {

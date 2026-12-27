@@ -191,7 +191,7 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
       await log(`posted news in <#${list.announcements.id}>`, list);
       return note(`Posted in <#${list.announcements.id}>.`);
     });
-    case 'event': return json(eventForm);
+    case 'event': return json(eventForm());
     case 'event-preview': {
       const fields = Object.fromEntries(data.components.map(({ component: c }) => [c.custom_id, (c.value ?? c.values?.[0] ?? '').trim()]));
       return open(eventPreview(fields, origin));
