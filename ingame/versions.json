@@ -1,0 +1,45 @@
+{
+  "26.4.1": {
+    "loader": "0.20.1",
+    "fabric_api": "0.170.1+26.4.1",
+    "names": {}
+  },
+  "26.3": {
+    "loader": "0.20.1",
+    "fabric_api": "0.170.0+26.3",
+    "names": {
+      "net.minecraft.client.gui.GuiPipeline;": "com.mojang.renderpearl.api.pipeline.RenderPipeline;",
+      "GuiPipeline.TEXTURED": "net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED",
+      "GuiPipeline ": "RenderPipeline ",
+      "Lnet/minecraft/client/gui/GuiPipeline;": "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;"
+    }
+  },
+  "26.2": {
+    "loader": "0.20.1",
+    "fabric_api": "0.161.2+26.2",
+    "names": {
+      "net.minecraft.client.gui.GuiPipeline;": "com.mojang.blaze3d.pipeline.RenderPipeline;",
+      "GuiPipeline.TEXTURED": "net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED",
+      "GuiPipeline ": "RenderPipeline ",
+      "com.mojang.renderpearl.api.textures": "com.mojang.blaze3d.textures",
+      "Lnet/minecraft/client/gui/GuiPipeline;": "Lcom/mojang/blaze3d/pipeline/RenderPipeline;"
+    }
+  },
+  "26.1.2": {
+    "loader": "0.20.1",
+    "fabric_api": "0.155.5+26.1.2",
+    "names": {
+      "net.minecraft.client.gui.GuiPipeline;": "com.mojang.blaze3d.pipeline.RenderPipeline;",
+      "GuiPipeline.TEXTURED": "net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED",
+      "GuiPipeline ": "RenderPipeline ",
+      "mc.gui.setScreen(": "mc.setScreen(",
+      "mc.gui.setOverlay(": "mc.setOverlay(",
+      "mc.gui.screen()": "mc.screen",
+      "mc.gui.hud": "mc.gui",
+      "net.minecraft.client.gui.Hud;": "net.minecraft.client.gui.Gui;",
+      "Hud.class": "Gui.class",
+      "com.mojang.renderpearl.api.textures": "com.mojang.blaze3d.textures",
+      "Lnet/minecraft/client/gui/GuiPipeline;": "Lcom/mojang/blaze3d/pipeline/RenderPipeline;"
+    }
+  }
+}

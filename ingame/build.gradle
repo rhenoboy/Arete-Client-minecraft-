@@ -1,0 +1,121 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+}
+
+// One source for every Minecraft version, written for the newest. `//#if` blocks and the names in versions.json make the
+// source of an older version out of it, see README.md
+ext.versions = new groovy.json.JsonSlurper().parse(file('versions.json'))
+
+static List<Integer> number(String version) {
+    version.split('\\.').collect { it as int }
+}
+
+static boolean atLeast(String version, String other) {
+    def a = number(version), b = number(other)
+    for (int i = 0; i < 3; i++) {
+        int order = (i < a.size() ? a[i] : 0) <=> (i < b.size() ? b[i] : 0)
+        if (order != 0) return order > 0
+    }
+    true
+}
+
+static String sourceFor(String text, String minecraft, Map names) {
+    def out = [], active = [true]
+    text.eachLine { line ->
+        def word = line.trim()
+        if (word.startsWith('//#if ')) active.push(atLeast(minecraft, word.substring(6).trim()))
+        else if (word == '//#else') active.push(!active.pop())
+        else if (word == '//#endif') active.pop()
+        else out << (active.every() ? line.replaceFirst('//\\$ ?', '') : '')
+        // Every line keeps its number, so errors point to the right place
+        if (word.startsWith('//#')) out << ''
+    }
+    def result = out.join('\n') + '\n'
+    names.each { from, to -> result = result.replace(from, to) }
+    result
+}
+
+subprojects {
+    apply plugin: 'net.fabricmc.fabric-loom'
+
+    def game = project.name
+    def info = rootProject.ext.versions[game]
+    def main = rootProject.file('src/main')
+    def generated = layout.buildDirectory.dir('generated/java')
+
+    version = rootProject.file('VERSION').text.trim()
+    base.archivesName = "arete-ui-$game"
+
+    dependencies {
+        minecraft "com.mojang:minecraft:$game"
+        implementation "net.fabricmc:fabric-loader:$info.loader"
+        implementation "net.fabricmc.fabric-api:fabric-api:$info.fabric_api"
+    }
+
+    def prepareSource = tasks.register('prepareSource') {
+        inputs.dir("$main/java")
+        inputs.property('names', info.names)
+        outputs.dir(generated)
+        doLast {
+            def from = file("$main/java"), to = generated.get().asFile
+            delete to
+            fileTree(from).each { source ->
+                def target = new File(to, from.relativePath(source))
+                target.parentFile.mkdirs()
+                target.setText(rootProject.sourceFor(source.getText('UTF-8'), game, info.names), 'UTF-8')
+            }
+        }
+    }
+
+    sourceSets.main {
+        java.srcDirs = [files(generated) { builtBy prepareSource }]
+        resources.srcDirs = ["$main/resources"]
+    }
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = 25
+    }
+
+    processResources {
+        def values = [version: project.version, minecraft: game]
+        inputs.properties(values)
+        filesMatching('fabric.mod.json') { expand(values) }
+        // The letters and the picture are the launcher's own
+        from(rootProject.file('../packages/oneclient_app/assets/fonts/GoogleSansFlex')) {
+            include 'GoogleSansFlex-Medium.ttf', 'GoogleSansFlex-SemiBold.ttf', 'GoogleSansFlex-WideBold.ttf', 'OFL.txt'
+            rename { it.replace('GoogleSansFlex-', '').toLowerCase(Locale.ROOT) }
+            into 'assets/arete/font'
+        }
+        from(rootProject.file("../data/arete/versions/art/${game}.jpg")) {
+            rename { 'home.jpg' }
+            into 'assets/arete'
+        }
+        from(rootProject.file('../LICENSE'))
+    }
+
+    tasks.withType(AbstractArchiveTask).configureEach {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+
+    loom {
+        runs {
+            client {
+                runDir = "../../../run/$game"
+                vmArg "-Darete.check=true"
+            }
+        }
+    }
+}
+
+// Puts the mod files where the launcher downloads them. Run data/build.py after it.
+tasks.register('publishToLauncher', Sync) {
+    subprojects.each { from it.tasks.named('jar') }
+    into '../data/arete/mods'
+}

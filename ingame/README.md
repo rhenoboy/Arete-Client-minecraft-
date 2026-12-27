@@ -1,0 +1,49 @@
+# Arete UI
+
+The look of Arete Client inside Minecraft: the title screen, loading screen, the way to a world or server, the pause menu,
+round buttons, a small HUD and the logo before names. It is a normal Fabric mod that the launcher installs by itself.
+
+Every part has its own card in the Arete menu (Right Shift, or the sliders on the title screen) and can be turned off. Then
+Minecraft's own screen comes back.
+
+| Folder | What it does |
+| --- | --- |
+| `draw` | Draws round shapes, letters and pictures on real pixels, sharp at every GUI scale |
+| `screen` | Arete's own screens |
+| `hud` | What you see while you play, and the logo before names |
+| `mixin` | Hangs all of it in Minecraft |
+
+## One source for every version
+
+Minecraft's own code differs a little per version. `versions.json` lists the versions and the names that changed. Bigger
+differences are in the code, for the newest version, with older ones behind `//$`:
+
+```java
+//#if 26.4
+graphics.mouseX();   // from 26.4 on
+//#else
+//$ mouseX;          // before it
+//#endif
+```
+
+## Building and testing
+
+You need Java 25 and [Gradle](https://gradle.org) 9.
+
+```sh
+gradle :26.3:runClient        # start one version with the mod in it
+gradle build                  # make the mod for every version
+gradle publishToLauncher      # and put it where the launcher downloads it
+python3 ../data/build.py      # then write the new mod list
+```
+
+`runClient` checks at the start that every mixin fits. Look for `All changes fit this Minecraft version` in the log. Mods in
+`run/<version>/mods` are loaded too.
+
+Raise `VERSION` for every change that goes to players. The mod list on `main` is live: once it is there, everybody gets it.
+
+## Where things come from
+
+The code is GPL-3.0-only, like the launcher. The letters are Google Sans Flex (SIL Open Font License, copied from the
+launcher together with its licence), the pictures behind the menus are the launcher's own, and `icons.py` makes the icons
+from the launcher's.

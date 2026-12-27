@@ -14,6 +14,7 @@ Every match, every build, a little better than the last.
 ## What it does
 
 - **Fast by default.** Sodium, Lithium, FerriteCore, ImmediatelyFast, ModernFix and more are switched on for you. The launcher also picks good memory and Java settings.
+- **Its own look inside Minecraft.** The title screen, loading screen, connecting screen and pause menu are Arete's, in Minecraft 26.1.2 and newer. Every part can be switched off in the game.
 - **Out of the way while you play.** Its window closes when the game opens and is back when you stop, so Minecraft gets the memory.
 - **Your own mods come first.** Can one of ours not run next to one of yours? Then ours stays out, before the game would crash.
 - **Seven versions ready to go.** 1.8.9, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.1.
@@ -54,6 +55,7 @@ EGL, Wayland, X11, xkbcommon and D-Bus.
 |---|---|
 | `packages/oneclient_app` | The app: screens, themes and icons |
 | `packages/oneclient_core` and the other packages | Downloads, mods, accounts and starting the game |
+| `ingame` | Arete UI, the mod with the look inside Minecraft. See [how it works](ingame/README.md) |
 | `data` | The mod list. See [how to change it](docs/mods.md) |
 | `brand` | The script that draws the logo and the icons |
 

@@ -1,6 +1,20 @@
 {
-  "about": "The mods Arete Client offers. A name is a Modrinth slug, or a list to try in order. 'on' decides if the player gets it by default. build.py picks the pinned version from versions/<minecraft>.json. 'needs' names the helpers a mod forgets on its Modrinth page, check.py finds them.",
+  "about": "The mods Arete Client offers. A name is a Modrinth slug, or a list to try in order. 'on' decides if the player gets it by default. build.py picks the pinned version from versions/<minecraft>.json. 'needs' names the helpers a mod forgets on its Modrinth page, check.py finds them. 'own' are our own mods, made in the ingame folder.",
+  "own": {
+    "arete-ui": {
+      "title": "Arete UI",
+      "about": "The Arete title screen, loading screen, pause menu, HUD and round buttons",
+      "needs": ["fabric-api"]
+    }
+  },
   "bundles": {
+    "Arete": {
+      "on": true,
+      "fabric": {
+        "on": ["arete-ui"],
+        "off": []
+      }
+    },
     "Performance": {
       "on": true,
       "fabric": {
