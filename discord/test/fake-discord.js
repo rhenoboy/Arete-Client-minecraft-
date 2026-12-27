@@ -81,6 +81,10 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     }
     const p = path.split('/').filter(Boolean);
     if (path === '/applications/@me') {
+      if (method === 'PATCH' && 'description' in body) {
+        if (body.description.length > 400) return refuse('about me');
+        world.app.description = body.description;
+      }
       if (method === 'PATCH' && 'flags' in body) world.app.flags = body.flags;
       if (method === 'PATCH' && body.interactions_endpoint_url) {
         const before = world.app.interactions_endpoint_url;
@@ -110,6 +114,11 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     }
     if (path === '/users/@me/channels') return [200, { id: `dm-${body.recipient_id}` }];
     if (p[1]?.startsWith('dm-') && world.closedDms.has(p[1].slice(3))) return [403, { code: 50007, message: 'Cannot send messages to this user' }];
+    if (path === '/users/@me') {
+      if (!body.banner.startsWith('data:image/gif;base64,R0lGOD')) return refuse('profile banner');
+      world.profile = body;
+      return [200, {}];
+    }
     if (path === '/users/@me/guilds') return [200, [{ id: GUILD }]];
     if (p[0] === 'guilds') {
       if (p.length === 2) {

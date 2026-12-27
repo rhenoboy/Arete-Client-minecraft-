@@ -5,7 +5,7 @@
 import { OutOfTime, allowIntents } from './discord.js';
 import { RELEASE_PAGE } from './releases.js';
 import {
-  CATEGORIES, CATEGORY, FOUNDER, LOOK, OUT, P, PANELS, ROLES, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
+  ABOUT, BOT_ROLE, CATEGORIES, CATEGORY, FOUNDER, LOOK, OUT, P, PANELS, ROLES, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
 } from './layout.js';
 
 const REASON = 'Arete setup';
@@ -190,7 +190,7 @@ export async function buildServer(discord, { guild, channels, app, origin, files
       done.push('welcome messages');
     }
     if (!guild.banner && guild.features.includes('BANNER')) {
-      const image = await files.picture('server-banner').catch(() => null);
+      const image = await files.picture('server-banner.jpg').catch(() => null);
       if (image) await attempt('server banner', () => discord.patch(base, { banner: image }, REASON));
     }
 
@@ -228,9 +228,24 @@ export async function buildServer(discord, { guild, channels, app, origin, files
       done.push(`role ${FOUNDER.name}`);
       await discord.put(`${base}/members/${guild.owner_id}/roles/${founder.id}`, undefined, REASON);
     } else if (old) await recolor(founder, FOUNDER);
+    if (found.log.topic !== lookTopic(LOG.topic, guild)) await dress();
     if (found.log.topic !== lookTopic(LOG.topic, guild)) {
       await discord.patch(`/channels/${idOf.log}`, { topic: lookTopic(LOG.topic, guild) }, REASON);
       if (old) done.push(`look ${LOOK}`);
+    }
+
+    // The bot's own name and profile. What does not work here is not worth stopping for
+    async function dress() {
+      let role = guild.roles.find((r) => sameName(r.name, BOT_ROLE.name));
+      if (!role) {
+        await attempt(`role ${BOT_ROLE.name}`, async () => {
+          const icon = guild.features.includes('ROLE_ICONS') ? { icon: await files.picture(BOT_ROLE.icon) } : {};
+          role = await discord.post(`${base}/roles`, { ...roleBody(BOT_ROLE, guild), ...icon }, REASON);
+          await discord.put(`${base}/members/${app.id}/roles/${role.id}`, undefined, REASON);
+        });
+      } else await recolor(role, BOT_ROLE);
+      await attempt('profile banner', async () => discord.patch('/users/@me', { banner: await files.picture('profile.gif') }));
+      if (app.description !== ABOUT()) await attempt('about me', () => discord.patch('/applications/@me', { description: ABOUT() }));
     }
 
     async function settings() {

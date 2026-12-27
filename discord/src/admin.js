@@ -11,9 +11,10 @@ const EPHEMERAL = 64;
 const ADMIN = 1n << 3n;
 const RED = 4;
 const FOURTEEN_DAYS = 14 * 24 * 60 * 60_000;
-const LOCKABLE = ['general', 'screenshots', 'ideas'];
-// In #bug-reports people only talk in threads
-const TALK = (key) => (key === 'bugs' ? P.SendMessagesInThreads : P.SendMessages | P.SendMessagesInThreads);
+const LOCKABLE = ['general', 'screenshots'];
+// Here people only talk in threads
+const IN_THREADS = ['bugs', 'ideas'];
+const TALK = (key) => (IN_THREADS.includes(key) ? P.SendMessagesInThreads : P.SendMessages | P.SendMessagesInThreads);
 const TIMEOUTS = { 600: '10 minutes', 3600: '1 hour', 86400: '1 day' };
 
 const json = (data) => Response.json(data);
@@ -199,7 +200,7 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
     case 'event-make': return changeLater(async () => {
       try {
         const event = await makeEvent(discord, {
-          guildId, fields: readPreview(interaction.message), starts: target, lasts: extra, image: await files.picture('event'), reason: `Admin panel, by ${me}`,
+          guildId, fields: readPreview(interaction.message), starts: target, lasts: extra, image: await files.picture('event.jpg'), reason: `Admin panel, by ${me}`,
         });
         await log(`made the event **${event.name}**`);
         return note(`**The event is there**\nhttps://discord.com/events/${guildId}/${event.id}`);
@@ -332,7 +333,7 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
       const on = target === 'on';
       const [list, roles] = await Promise.all([channels(), discord.get(`${base}/roles`)]);
       const team = roles.find((r) => sameName(r.name, ROLES.team.name));
-      for (const key of [...LOCKABLE, 'bugs'].filter((one) => list[one])) {
+      for (const key of [...LOCKABLE, ...IN_THREADS].filter((one) => list[one])) {
         const channel = list[key];
         const talk = TALK(key);
         const now = (id) => channel.permission_overwrites?.find((o) => o.id === id) ?? { allow: '0', deny: '0' };
@@ -340,7 +341,7 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
         const set = (id, allow, deny) => discord.put(`/channels/${channel.id}/permissions/${id}`, { type: 0, allow: String(allow), deny: String(deny) }, `Admin panel, by ${me}`);
         // The team first, so that they can always go on writing
         if (on && team) await set(team.id, BigInt(now(team.id).allow) | talk, BigInt(now(team.id).deny) & ~talk);
-        const allow = on ? BigInt(everyone.allow) & ~talk : BigInt(everyone.allow) | (key === 'bugs' ? talk : 0n);
+        const allow = on ? BigInt(everyone.allow) & ~talk : BigInt(everyone.allow) | (IN_THREADS.includes(key) ? talk : 0n);
         await set(guildId, allow, on ? BigInt(everyone.deny) | talk : BigInt(everyone.deny) & ~talk);
       }
       await log(on ? 'locked the server' : 'opened the server', list);

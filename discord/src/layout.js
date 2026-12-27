@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 4;
+export const LOOK = 5;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -54,6 +54,15 @@ export const ROLES = {
 // Made last: as long as it is missing, the build is not finished
 export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: true };
 
+// The bot's own role "Arete Client" can only be changed by a person. This one gives its name a color
+export const BOT_ROLE = { name: 'Official bot', color: GOLD, second: 0xe58bb0, hoist: true, icon: 'role.png' };
+// "About me" on the bot's profile
+export const ABOUT = () => [
+  '**Minecraft, clean and fast.**', 'The client is ART.', '',
+  OUT ? 'Out now, free for Windows.' : `${LAUNCH ? `Out <t:${Date.parse(LAUNCH) / 1000}:R>` : 'Coming soon'}. Free, for Windows.`,
+  `[See the code on GitHub](${GITHUB})`,
+].join('\n');
+
 // access: 'open' = everyone talks, 'read' = only the team posts, 'help' = only the bot posts, and people talk in threads, 'team' = hidden, 'panel' = hidden and only the bot posts
 // 'locked' = a voice channel that nobody can join. counted: how to know one whose name has numbers in it
 // was: the name in an older look, so the channel is renamed and not made again
@@ -82,7 +91,7 @@ export const CATEGORIES = [
     channels: [
       { key: 'general', name: '💬・general', access: 'open', topic: 'Talk about Arete, Minecraft and everything around it.' },
       { key: 'screenshots', name: '📸・screenshots', access: 'open', topic: 'Your worlds, builds and shaders.' },
-      { key: 'ideas', name: '💡・ideas', access: 'open', topic: 'What should Arete do next?' },
+      { key: 'ideas', name: '💡・ideas', access: 'help', topic: 'What should Arete do next? Share it with a button, and vote.' },
       { key: 'trap', name: '🚫・dont-type-here', access: 'open', topic: 'A trap for spam bots. Whoever types here can\'t talk any more.' },
     ],
   },
@@ -220,7 +229,17 @@ export const PANELS = {
   },
   general: { color: COLORS.green, parts: () => [text('Talk about Arete, Minecraft and everything around it.')] },
   screenshots: { color: COLORS.gold, parts: () => [text('Show your worlds, builds and shaders.')] },
-  ideas: { color: COLORS.violet, parts: () => [text('What should Arete do next? One idea per message, so people can react to it.')] },
+  ideas: {
+    color: COLORS.violet,
+    parts: ({ icons }) => [
+      text('**What should Arete do next?**\nFill in the form, and your idea comes here for everyone. Vote for the ideas you want too.'),
+      line,
+      beside('**The launcher**\nSomething new in Arete itself.', button('idea-new:launcher', 'Share an idea', icons.launcher)),
+      beside('**In the game**\nMenus, mods or how it looks.', button('idea-new:game', 'Share an idea', icons.game)),
+      beside('**Something else**\nThe website, this server or anything else.', button('idea-new:other', 'Share an idea', icons.ideas)),
+      text('-# The team says when an idea is planned or done, and you get a ping when it is yours.'),
+    ],
+  },
   help: {
     color: COLORS.sky,
     parts: ({ icons }) => [

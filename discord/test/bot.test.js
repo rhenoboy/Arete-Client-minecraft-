@@ -113,6 +113,9 @@ test('an empty server is built by itself, and no run costs more than the free pl
   assert.equal(world.guild.system_channel_flags & 1, 0);
   assert.equal(BigInt(role('@everyone').permissions) & P.MentionEveryone, 0n);
   assert.deepEqual(world.members[OWNER], [role('Founder').id]);
+  assert.ok(world.members[BOT].includes(role('Official bot').id));
+  assert.ok(world.profile.banner);
+  assert.match(world.app.description, /clean and fast/);
 
   const denied = (name) => BigInt(channel(name).permission_overwrites.find((o) => o.id === GUILD)?.deny ?? 0);
   assert.ok(denied('welcome') & P.SendMessages);
@@ -197,7 +200,7 @@ test('a bug report comes from a form, gets its own thread, and the team says how
     return world.replies.at(-1).content;
   };
   assert.match(await send({ did: 'join discord.gg/abc' }), /invite/);
-  assert.match(await send(), /Your report is in/);
+  assert.match(await send(), /It is in/);
   assert.match(await send(), /Wait a minute/);
   const report = world.messages.filter((m) => m.channel_id === id).at(-1);
   const [thread] = world.threads;
@@ -214,6 +217,34 @@ test('a bug report comes from a form, gets its own thread, and the team says how
   assert.match(JSON.stringify(world.messages.at(-1).components), /<@1001> this is fixed/);
   assert.ok(thread.archived);
   assert.match(JSON.stringify((await discord.press('quick', PLAYER, id)).data), /Quick answers/);
+  assert.deepEqual(world.refused, []);
+});
+
+test('an idea comes from a form, gets votes, and the team says how far it is', async () => {
+  const { world, env, build, press, channel, panel, discord, settle, role } = await start();
+  await build();
+  const { id } = channel('ideas');
+  assert.equal(buttons(panel('ideas')).length, 3);
+  const form = await discord.press('idea-new:game', PLAYER, id);
+  assert.ok(form.data.components.length <= 5 && form.data.components.every((c) => c.label.length <= 45 && (c.description ?? '').length <= 100));
+  await discord.submit('idea-send:game', PLAYER, { title: 'More colors', what: 'Pick your own', why: '', files: [] }, id);
+  await settle();
+  const idea = world.messages.filter((m) => m.channel_id === id).at(-1);
+  assert.match(JSON.stringify(idea.components), /More colors.*For in the game.*Pick your own.*Open for votes.*Idea of <@1001>/);
+  assert.doesNotMatch(JSON.stringify(idea.components), /Why/);
+  assert.equal(world.threads.length, 1);
+  assert.match(await press('idea-vote', HELPER, id, { message: idea }), /can't count your vote now/);
+  env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async () => Response.json({ amount: 7 }) }) };
+  const voted = await discord.press('idea-vote', HELPER, id, { message: idea });
+  assert.equal(voted.type, 7);
+  assert.match(JSON.stringify(voted.data.components), /I want this {2}7/);
+  assert.match(await press('idea-state:planned', PLAYER, id, { message: idea }), /Only the team/);
+  world.members[HELPER].push(role('Team').id);
+  const changed = await discord.press('idea-state:planned', HELPER, id, { message: { ...idea, components: voted.data.components } });
+  await settle();
+  assert.match(JSON.stringify(changed.data.components), /Status\*\*  Planned.*I want this {2}7/);
+  assert.match(JSON.stringify(world.messages.at(-1).components), /<@1001> your idea is planned/);
+  assert.ok(!world.threads[0].archived);
   assert.deepEqual(world.refused, []);
 });
 
@@ -689,7 +720,8 @@ test('the lock stops everyone but the team, and opens again', async () => {
   assert.equal(of('general', GUILD), undefined);
   await use('admin:lock-now:on');
   assert.ok(BigInt(of('bug-reports', GUILD).deny) & P.SendMessagesInThreads);
-  for (const name of ['general', 'screenshots', 'ideas']) {
+  assert.ok(BigInt(of('ideas', GUILD).deny) & P.SendMessagesInThreads);
+  for (const name of ['general', 'screenshots']) {
     assert.ok(BigInt(of(name, GUILD).deny) & P.SendMessages, name);
     assert.ok(BigInt(of(name, role('Team').id).allow) & P.SendMessages, name);
   }
