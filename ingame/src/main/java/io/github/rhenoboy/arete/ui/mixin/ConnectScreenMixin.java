@@ -1,6 +1,7 @@
 package io.github.rhenoboy.arete.ui.mixin;
 
 import io.github.rhenoboy.arete.ui.AreteUi;
+import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.screen.Travel;
@@ -45,6 +46,7 @@ abstract class ConnectScreenMixin extends Screen {
         float gui = Canvas.guiUnit();
         for (var child : this.children()) {
             if (child instanceof AbstractWidget cancel) {
+                cancel.setMessage(Words.of("gui.cancel"));
                 cancel.setRectangle(Math.round(ARETE_CANCEL * gui), Math.round(54 * gui),
                     this.width - Math.round((ARETE_CANCEL + Look.EDGE) * gui), this.height - Math.round((54 + Look.EDGE) * gui));
             }

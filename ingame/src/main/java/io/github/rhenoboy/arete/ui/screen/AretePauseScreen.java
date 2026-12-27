@@ -1,7 +1,7 @@
 package io.github.rhenoboy.arete.ui.screen;
 
 import static io.github.rhenoboy.arete.ui.screen.RoundButton.Style;
-
+import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
@@ -17,7 +17,6 @@ import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.social.SocialInteractionsScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 //#if 26.3
@@ -55,10 +54,10 @@ public class AretePauseScreen extends PauseScreen {
     protected void init() {
         float unit = Canvas.unitNow();
         float width = this.minecraft.getWindow().getWidth() / unit, height = this.minecraft.getWindow().getHeight() / unit;
-        this.topStep = 80 + Canvas.textWidth(I18n.get("menu.paused"), 20, Letters.WIDE, unit) + 32;
+        this.topStep = 80 + Canvas.textWidth(Words.get("menu.paused"), 20, Letters.WIDE, unit) + 32;
 
         RoundButton leave = RoundButton.text(Style.SOFT, "leave",
-            CommonComponents.disconnectButtonLabel(this.minecraft.isLocalServer()), this::leave);
+            Component.literal(Words.english(CommonComponents.disconnectButtonLabel(this.minecraft.isLocalServer()))), this::leave);
         float leaveWidth = leave.wants();
         this.addRenderableWidget(leave.place(width - Look.EDGE - 14 - leaveWidth, 26, leaveWidth, 42));
 
@@ -80,7 +79,7 @@ public class AretePauseScreen extends PauseScreen {
             //#endif
             ))));
 
-        RoundButton back = RoundButton.text(Style.GOLD, "play", Component.translatable("menu.returnToGame"), this::onClose);
+        RoundButton back = RoundButton.text(Style.GOLD, "play", Words.of("menu.returnToGame"), this::onClose);
         float backWidth = Math.max(210, back.wants()), top = height - STEP_HEIGHT;
         this.addRenderableWidget(back.place(width - Look.EDGE - backWidth, height - Look.EDGE - 68, backWidth, 68));
         this.bottomStep = Look.EDGE + backWidth + 24 + choices.size() * SPACE;
@@ -137,7 +136,7 @@ public class AretePauseScreen extends PauseScreen {
             canvas.shade(0, canvas.height * 0.45f, canvas.width, canvas.height * 0.55f, Look.fade(Look.PAGE, 0), Look.fade(Look.PAGE, 0.7f));
             canvas.steps(this.topStep, 70, this.bottomStep, STEP_HEIGHT);
             canvas.icon("logo", 42, 35, 32, Look.GOLD);
-            canvas.text(I18n.get("menu.paused"), 68, 36, 20, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
+            canvas.text(Words.get("menu.paused"), 68, 36, 20, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
             this.drawPlace(canvas);
         }
         for (var child : this.children()) {
@@ -164,7 +163,7 @@ public class AretePauseScreen extends PauseScreen {
         float size = Math.clamp(46 * room / canvas.textWidth(name, 46, Letters.WIDE), 26, 46);
         canvas.text(canvas.fit(name, size, Letters.WIDE, room), x, bottom - 74, size, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
         long time = mc.level.getOverworldClockTime();
-        String day = I18n.get("arete.day", time / 24000 + 1);
+        String day = Words.get("arete.day", time / 24000 + 1);
         canvas.text(day, x, bottom - 36, 17, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
         canvas.text(clock(time), x + canvas.textWidth(day, 17, Letters.SEMI) + 12, bottom - 36, 17, Letters.SEMI,
             Look.TEXT_SOFT, Canvas.Align.LEFT);
@@ -181,7 +180,7 @@ public class AretePauseScreen extends PauseScreen {
         private final String icon;
 
         Labelled(Choice choice) {
-            super(Style.SOFT, choice.icon, Component.translatable(choice.label), () -> false, choice.action);
+            super(Style.SOFT, choice.icon, Words.of(choice.label), () -> false, choice.action);
             this.icon = choice.icon;
         }
 

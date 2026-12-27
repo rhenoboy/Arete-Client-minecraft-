@@ -1,9 +1,9 @@
 package io.github.rhenoboy.arete.ui.screen;
 
 import static io.github.rhenoboy.arete.ui.screen.RoundButton.Style;
-
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import io.github.rhenoboy.arete.ui.AreteUi;
+import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
@@ -26,8 +26,6 @@ import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.network.EventLoopGroupHolder;
 import com.mojang.realmsclient.RealmsMainScreen;
 //#if 26.2
@@ -118,7 +116,7 @@ public class AreteTitleScreen extends TitleScreen {
 
         boolean empty = this.recents == null || this.recents.isEmpty();
         RoundButton play = RoundButton.text(Style.GOLD, empty ? "plus" : "play",
-            Component.translatable(empty ? "arete.new_world" : "arete.play"), this::play);
+            Words.of(empty ? "arete.new_world" : "arete.play"), this::play);
         float playWidth = Math.max(190, play.wants());
         float top = height - STEP_HEIGHT;
         this.addRenderableWidget(play.place(width - Look.EDGE - playWidth, top + 14, playWidth, BUBBLE));
@@ -136,14 +134,14 @@ public class AreteTitleScreen extends TitleScreen {
     }
 
     private float nav(float x, String label, Runnable action, boolean active) {
-        RoundButton button = RoundButton.text(Style.BARE, null, Component.translatable(label), action);
+        RoundButton button = RoundButton.text(Style.BARE, null, Words.of(label), action);
         float wide = button.wants();
         this.addRenderableWidget(button.place(x, 15, wide, 40)).active = active;
         return x + wide + 4;
     }
 
     private float small(float x, String icon, String label, Runnable action, boolean active) {
-        RoundButton button = RoundButton.icon(Style.BARE, icon, Component.translatable(label), action);
+        RoundButton button = RoundButton.icon(Style.BARE, icon, Words.of(label), action);
         this.addRenderableWidget(button.place(x - 38, 25, 38, 38)).active = active;
         this.smallLeft = x - 38;
         return x - 42;
@@ -249,19 +247,19 @@ public class AreteTitleScreen extends TitleScreen {
         float room = canvas.width - this.bottomStep - Look.ROUND - x;
         if (recent == null) {
             if (this.recents != null) {
-                String first = canvas.fit(I18n.get("arete.first"), 50, Letters.WIDE, room);
+                String first = canvas.fit(Words.get("arete.first"), 50, Letters.WIDE, room);
                 canvas.text(first, x, bottom - 98, 50, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
-                canvas.text(I18n.get("arete.first.more"), x, bottom - 58, 17, Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.LEFT);
+                canvas.text(Words.get("arete.first.more"), x, bottom - 58, 17, Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.LEFT);
             }
             return;
         }
         // Long names get smaller before they are cut off
         float size = Math.clamp(58 * room / canvas.textWidth(recent.name, 58, Letters.WIDE), 34, 58);
         canvas.text(canvas.fit(recent.name, size, Letters.WIDE, room), x, bottom - 98, size, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
-        String kind = I18n.get(recent.world != null ? "menu.singleplayer" : "menu.multiplayer");
+        String kind = Words.get(recent.world != null ? "menu.singleplayer" : "menu.multiplayer");
         String more = recent.time > 0 ? Recent.ago(recent.time).getString() : "";
         if (recent.server != null && recent.server.players != null) {
-            kind = I18n.get("arete.online", String.format("%,d", recent.server.players.online()));
+            kind = Words.get("arete.online", String.format("%,d", recent.server.players.online()));
             more = recent.server.ping > 0 ? recent.server.ping + " ms" : more;
         }
         canvas.text(kind, x, bottom - 58, 17, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
@@ -271,13 +269,13 @@ public class AreteTitleScreen extends TitleScreen {
     /** The version, and the line about Mojang that belongs on every title screen. */
     private static final class CreditsButton extends RoundButton {
         CreditsButton(Runnable action) {
-            super(Style.BARE, null, Component.translatable("title.credits"), () -> false, action);
+            super(Style.BARE, null, Words.of("title.credits"), () -> false, action);
         }
 
         @Override
         protected void draw(Canvas canvas) {
             String version = "Minecraft " + SharedConstants.getCurrentVersion().name()
-                + (Minecraft.checkModStatus().shouldReportAsModified() ? I18n.get("menu.modded") : "");
+                + (Minecraft.checkModStatus().shouldReportAsModified() ? Words.get("menu.modded") : "");
             int color = Look.mix(Look.TEXT_SOFT, Look.TEXT, this.glow);
             canvas.text(version, this.left, this.top + 8, 11, Letters.MEDIUM, color, Canvas.Align.LEFT);
             canvas.text(this.getMessage().getString(), this.left + canvas.textWidth(version, 11, Letters.MEDIUM) + 14,
