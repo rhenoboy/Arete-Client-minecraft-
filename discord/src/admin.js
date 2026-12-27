@@ -1,9 +1,10 @@
 // The admin panel in #admin-panel. Every button answers with a message only the person who
 // pressed it can see, and everything that changes something is written in the bot's log channel.
 import {
-  GOLD, P, PRIVATE_THREAD, ROLES, TEXT_CHANNEL, button, line, link, message, row, text,
+  GOLD, P, ROLES, TEXT_CHANNEL, button, line, link, message, row, text,
 } from './layout.js';
 import { findChannels, sameName } from './setup.js';
+import { openTickets } from './tickets.js';
 
 const EPHEMERAL = 64;
 const ADMIN = 1n << 3n;
@@ -22,6 +23,13 @@ const isLocked = (channel, everyone) => Boolean(BigInt(channel.permission_overwr
 
 const pickMember = row({ type: 5, custom_id: 'admin:member', placeholder: 'Choose a member' });
 const pickChannel = row({ type: 8, custom_id: 'admin:channel', placeholder: 'Choose a channel', channel_types: [TEXT_CHANNEL] });
+
+const pickStats = row({ type: 5, custom_id: 'admin:stats-of', placeholder: 'See the stats of one member' });
+const number = (n) => (n ?? 0).toLocaleString('en-US');
+const hours = (seconds) => (seconds < 3600 ? `${Math.floor(seconds / 60)} min` : `${(seconds / 3600).toFixed(1)} h`);
+const top = (list, name, amount) => list.map((one, i) => `${i + 1}. ${name(one.name)}  **${amount(one.amount)}**`).join('\n') || 'Nothing yet';
+const since = (stats) => `-# The last 30 days, counted since <t:${Math.floor(stats.since / 1000)}:D>.`;
+const NOT_LIVE = 'I can\'t reach the counted numbers now. Try again in a few minutes.';
 
 const newsForm = {
   type: 9,
@@ -42,7 +50,7 @@ const withoutIds = (part) => {
 };
 
 /** Handles everything whose custom_id starts with "admin:". */
-export function admin(interaction, { discord, app, ctx }) {
+export function admin(interaction, { discord, app, ctx, live }) {
   const { member, guild_id: guildId, data } = interaction;
   const mine = BigInt(member.permissions);
   if (!(mine & (P.ManageThreads | ADMIN))) return json({ type: 4, data: { content: 'Only the team can use this.', flags: EPHEMERAL } });
@@ -79,8 +87,6 @@ export function admin(interaction, { discord, app, ctx }) {
     const { log: channel } = list ?? await channels();
     if (channel) await discord.send(channel.id, card(text(`<@${me}> ${what}`))).catch((error) => console.error(`Log: ${error.message}`));
   };
-  const tickets = async (help) => (await discord.get(`${base}/threads/active`)).threads
-    .filter((t) => t.type === PRIVATE_THREAD && t.parent_id === help?.id && t.name.startsWith('ticket-'));
 
   async function memberCard(userId, done) {
     const [person, roles] = await Promise.all([discord.get(`${base}/members/${userId}`), discord.get(`${base}/roles`)]);
@@ -195,30 +201,67 @@ export function admin(interaction, { discord, app, ctx }) {
       return channelCard(target, ids.length ? `Deleted: ${ids.length}.` : 'There was nothing to delete.');
     });
     case 'tickets': return openLater(async () => {
-      const { help } = await channels();
-      const list = await tickets(help);
+      const list = openTickets((await channels()).all);
       if (!list.length) return note('**No open tickets**\nNobody is waiting for help.');
       const shown = list.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1)).slice(0, 20);
       return card(text(`**Open tickets: ${list.length}**\nThe longest waiting is on top.`), line, text(shown.map((t) => `<#${t.id}>  opened <t:${born(t.id)}:R>`).join('\n')));
     });
-    case 'numbers': return openLater(async () => {
-      const [guild, { help }] = await Promise.all([discord.get(`${base}?with_counts=true`), channels()]);
-      return card(text([
-        '### The server now',
-        `**${guild.approximate_member_count}** members`,
-        `**${guild.approximate_presence_count}** online`,
-        `**${(await tickets(help)).length}** open tickets`,
-      ].join('\n')));
+    case 'stats': return openLater(async () => {
+      const [guild, stats, { all }] = await Promise.all([discord.get(`${base}?with_counts=true`), live('/stats'), channels()]);
+      return card(
+        text(`### ${guild.name}\n**${number(guild.approximate_member_count)}** members, **${number(guild.approximate_presence_count)}** online, **${openTickets(all).length}** open tickets`),
+        ...(stats ? [
+          line,
+          text(`**Messages**  ${number(stats.messages)}\n${top(stats.writers, (id) => `<@${id}>`, number)}`),
+          ...(stats.channels.length ? [text(`**Busiest channels**\n${top(stats.channels, (id) => `<#${id}>`, number)}`)] : []),
+          text(`**Voice**  ${hours(stats.voice)}\n${top(stats.talkers, (id) => `<@${id}>`, hours)}`),
+          text(`**Emoji**\n${top(stats.emoji, (sign) => sign, number)}`),
+          text(since(stats)),
+        ] : [text(NOT_LIVE)]),
+        line, pickStats,
+      );
+    });
+    case 'stats-of': return changeLater(async () => {
+      const [userId] = data.values;
+      const [person, stats, ever] = await Promise.all([
+        discord.get(`${base}/members/${userId}`), live(`/stats?user=${userId}`),
+        discord.get(`${base}/messages/search?author_id=${userId}&limit=1`).catch(() => null),
+      ]);
+      const status = { online: '🟢 Online', idle: '🌙 Idle', dnd: '⛔ Do not disturb', offline: 'Offline' }[stats?.status];
+      return card(
+        text([
+          `### <@${userId}>`,
+          ...(status ? [status + (stats.inVoice ? ` in <#${stats.inVoice}>` : '')] : []),
+          `Joined the server <t:${Math.floor(Date.parse(person.joined_at) / 1000)}:R>`,
+          // Discord first has to make a list of all messages, and says so instead of giving a number
+          ...(ever?.total_results === undefined ? [] : [`**${number(ever.total_results)}** messages ever`]),
+        ].join('\n')),
+        line,
+        ...(stats ? [
+          text(`**Messages**  ${number(stats.messages)}\n${top(stats.channels, (id) => `<#${id}>`, number)}`),
+          text(`**Voice**  ${hours(stats.voice)}\n${top(stats.voiceChannels, (id) => `<#${id}>`, hours)}`),
+          text(`**Emoji**\n${top(stats.emoji, (sign) => sign, number)}`),
+          text(since(stats)),
+        ] : [text(NOT_LIVE)]),
+        line, pickStats,
+      );
     });
     case 'lock': return openLater(async () => {
-      const list = await channels();
+      const [guild, list] = await Promise.all([discord.get(base), channels()]);
+      const paused = Date.parse(guild.incidents_data?.invites_disabled_until ?? 0) > Date.now();
       const locked = LOCKABLE.some((key) => list[key] && isLocked(list[key], guildId));
-      return locked
-        ? card(text('**The server is locked**\nOnly the team can write now.'), row(button('admin:lock-now:off', 'Open the server')))
-        : card(
-          text('**Lock the server?**\nFor when many people spam at once. Nobody can write in the open channels, only the team. Nothing is deleted, and you open it again with the same button.'),
-          row(button('admin:lock-now:on', 'Lock the server', null, RED), button('admin:close', 'Not now', null, GREY)),
-        );
+      return card(
+        ...(locked
+          ? [text('**The server is locked**\nOnly the team can write now.'), row(button('admin:lock-now:off', 'Open the server'))]
+          : [
+            text('**Lock the server?**\nNobody can write in the open channels, only the team. Nothing is deleted, and you open it again here.'),
+            row(button('admin:lock-now:on', 'Lock the server', null, RED)),
+          ]),
+        line,
+        ...(paused
+          ? [text('**Nobody can join now**\nThe invites are paused.'), row(button('admin:invites:open', 'Let people in again'))]
+          : [text('**Pause the invites?**\nNobody can join for an hour. In a raid I do this by myself.'), row(button('admin:invites:pause', 'Pause for 1 hour', null, RED))]),
+      );
     });
     case 'lock-now': return changeLater(async () => {
       const on = target === 'on';
@@ -233,7 +276,19 @@ export function admin(interaction, { discord, app, ctx }) {
         await set(guildId, on ? BigInt(everyone.allow) & ~TALK : BigInt(everyone.allow), on ? BigInt(everyone.deny) | TALK : BigInt(everyone.deny) & ~TALK);
       }
       await log(on ? 'locked the server' : 'opened the server', list);
-      return note(on ? '**The server is locked**\nPress Lock again to open it.' : '**The server is open again**');
+      return note(on ? '**The server is locked**\nPress Emergency again to open it.' : '**The server is open again**');
+    });
+    case 'invites': return openLater(async () => {
+      const until = target === 'pause' ? new Date(Date.now() + 3_600_000).toISOString() : null;
+      await discord.put(`${base}/incident-actions`, { invites_disabled_until: until, dms_disabled_until: null }, `Admin panel, by ${me}`);
+      await log(until ? 'paused the invites for an hour' : 'opened the invites again');
+      return note(until ? '**Nobody can join for an hour**' : '**People can join again**');
+    });
+    // Under a message in the log, so this answers with a message of its own
+    case 'free': return openLater(async () => {
+      await discord.patch(`${base}/members/${target}`, { communication_disabled_until: null }, `Admin panel, by ${me}`);
+      await log(`let <@${target}> talk again`);
+      return note(`<@${target}> can talk again.`);
     });
     case 'close': return change(note('Closed.'));
     default: return json({ type: 4, data: { content: 'This button does not work any more.', flags: EPHEMERAL } });

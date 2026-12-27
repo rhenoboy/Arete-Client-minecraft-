@@ -20,14 +20,14 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
   const role = (rid, name, permissions, extra = {}) => ({ id: rid, name, permissions: String(permissions), ...extra });
   const world = {
     app: {
-      id: BOT, name: 'Arete Client', owner: { id: OWNER }, team: null, interactions_endpoint_url: null,
+      id: BOT, name: 'Arete Client', owner: { id: OWNER }, team: null, interactions_endpoint_url: null, flags: 1 << 23,
       verify_key: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex'),
     },
     guild: { id: GUILD, name: 'Arete test', owner_id: OWNER, features: ['BANNER', 'ENHANCED_ROLE_COLORS'], banner: null, system_channel_id: null, system_channel_flags: 1 },
-    roles: [role(GUILD, '@everyone', (1n << 17n) | (1n << 10n) | (1n << 11n)), role(BOT_ROLE, 'Arete Client', allowed)],
+    roles: [role(GUILD, '@everyone', (1n << 17n) | (1n << 20n) | (1n << 10n) | (1n << 11n)), role(BOT_ROLE, 'Arete Client', allowed)],
     channels: [], messages: [], rules: [], threads: [], replies: [], commands: [], requests: [], refused: [], releases: [], emojis: [],
     members: { [OWNER]: [], [PLAYER]: [], [HELPER]: [], [BOT]: [BOT_ROLE] },
-    timeouts: {}, slowDown: 0,
+    timeouts: {}, incidents: {}, files: {}, uploads: [], closedDms: new Set(), slowDown: 0,
   };
 
   async function deliver(payload, tamper = false) {
@@ -60,6 +60,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       letters += c.content?.length ?? 0;
       if (c.type === 10 && !c.content) wrong = 'empty text';
       if (c.type === 9 && !c.accessory) wrong = 'a section needs something beside it';
+      if (c.type === 13 && !message.attachments?.some((a) => c.file.url === `attachment://${a.filename}`)) wrong = 'unknown file';
       if (c.emoji && !world.emojis.some((e) => e.id === c.emoji.id)) wrong = 'unknown emoji';
       for (const child of [...(c.components ?? []), ...(c.accessory ? [c.accessory] : [])]) look(child);
     };
@@ -68,7 +69,8 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     return wrong;
   }
 
-  async function answer(method, path, body, token) {
+  async function answer(method, path, body, token, query) {
+    if (path.startsWith('/files/')) return world.files[path] ? [200, world.files[path]] : [404, {}];
     if (path.startsWith('/repos/')) return world.feed ? [403, { message: 'API rate limit exceeded' }] : [200, world.releases];
     if (path.endsWith('/releases.atom')) return [200, world.feed];
     if (token !== 'Bot good' && !path.startsWith('/webhooks/')) return [401, { message: '401: Unauthorized' }];
@@ -78,7 +80,8 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     }
     const p = path.split('/').filter(Boolean);
     if (path === '/applications/@me') {
-      if (method === 'PATCH') {
+      if (method === 'PATCH' && 'flags' in body) world.app.flags = body.flags;
+      if (method === 'PATCH' && body.interactions_endpoint_url) {
         const before = world.app.interactions_endpoint_url;
         world.app.interactions_endpoint_url = body.interactions_endpoint_url;
         const pong = await deliver({ type: 1 });
@@ -104,11 +107,13 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       world.replies.push(body);
       return [200, {}];
     }
+    if (path === '/users/@me/channels') return [200, { id: `dm-${body.recipient_id}` }];
+    if (p[1]?.startsWith('dm-') && world.closedDms.has(p[1].slice(3))) return [403, { code: 50007, message: 'Cannot send messages to this user' }];
     if (path === '/users/@me/guilds') return [200, [{ id: GUILD }]];
     if (p[0] === 'guilds') {
       if (p.length === 2) {
         if (method === 'PATCH') Object.assign(world.guild, body);
-        return [200, { ...world.guild, approximate_member_count: 12, approximate_presence_count: 5, roles: world.roles }];
+        return [200, { ...world.guild, incidents_data: world.incidents, approximate_member_count: 12, approximate_presence_count: 5, roles: world.roles }];
       }
       if (p[2] === 'roles') {
         if (method === 'GET') return [200, world.roles];
@@ -133,7 +138,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
           return [204];
         }
         for (const o of body.permission_overwrites) {
-          if ((BigInt(o.allow) | BigInt(o.deny)) & ~allowed) return refuse(`channel ${body.name}`);
+          if ((BigInt(o.allow) | BigInt(o.deny)) & ~(allowed | BigInt(world.roles[0].permissions))) return refuse(`channel ${body.name}`);
         }
         world.channels.push({ ...body, id: id() });
         return [201, world.channels.at(-1)];
@@ -153,16 +158,32 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
           communication_disabled_until: world.timeouts[p[3]] ?? null,
         }];
       }
+      if (['welcome-screen', 'member-verification'].includes(p[2])) {
+        if (!world.guild.features.includes('COMMUNITY')) return refuse(p[2]);
+        world[p[2]] = body;
+        return [200, body];
+      }
+      if (p[2] === 'incident-actions') return [200, Object.assign(world.incidents, body)];
+      if (p[2] === 'messages') return [200, { total_results: 321, messages: [] }];
       if (p[2] === 'threads') return [200, { threads: world.threads.filter((t) => !t.archived) }];
       if (p[2] === 'auto-moderation') {
+        // Only these two kinds can silence someone
+        if (body?.actions.some((a) => a.type === 3) && ![1, 5].includes(body.trigger_type ?? world.rules.find((r) => r.id === p[4]).trigger_type)) return refuse('timeout rule');
+        if (method === 'PATCH') return [200, Object.assign(world.rules.find((r) => r.id === p[4]), body)];
         if (method === 'POST') world.rules.push({ ...body, id: id() });
         return [200, method === 'POST' ? world.rules.at(-1) : world.rules];
       }
     }
     if (p[0] === 'channels') {
       if (p[2] === 'messages') {
-        // Newest first, like the real one
-        if (method === 'GET') return [200, world.messages.filter((m) => m.channel_id === p[1]).reverse()];
+        // Newest first, like the real one, and empty without the right to read them
+        if (method === 'GET') {
+          const may = world.app.flags & (1 << 19);
+          const all = world.messages.filter((m) => m.channel_id === p[1]).reverse();
+          const from = query.get('before') ? all.findIndex((m) => m.id === query.get('before')) + 1 : 0;
+          return [200, all.slice(from, from + Number(query.get('limit') ?? 50))
+            .map((m) => (may || m.author.id === BOT ? m : { ...m, content: '', attachments: [], embeds: [] }))];
+        }
         if (p[3] === 'bulk-delete') {
           const old = body.messages.some((m) => Date.now() - Number((BigInt(m) >> 22n) + 1420070400000n) > 14 * DAY);
           if (old || body.messages.length < 2 || body.messages.length > 100) return [400, { message: 'bulk delete refused' }];
@@ -182,7 +203,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
           Object.assign(world.messages.find((m) => m.id === p[3]), body);
           return [200, {}];
         }
-        world.messages.push({ embeds: [], ...body, id: id(), channel_id: p[1], author: { id: BOT } });
+        world.messages.push({ embeds: [], ...body, id: id(), channel_id: p[1], author: { id: BOT }, timestamp: new Date().toISOString() });
         return [200, world.messages.at(-1)];
       }
       if (p[2] === 'threads') {
@@ -190,6 +211,10 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         return [201, world.threads.at(-1)];
       }
       const channel = world.channels.find((c) => c.id === p[1]);
+      if (channel && method === 'DELETE') {
+        world.channels = world.channels.filter((c) => c !== channel);
+        return [200, channel];
+      }
       if (p[2] === 'permissions') {
         if ((BigInt(body.allow) | BigInt(body.deny)) & ~allowed) return refuse(`permissions of ${channel.name}`);
         channel.permission_overwrites = [...channel.permission_overwrites.filter((o) => o.id !== p[3]), { ...body, id: p[3] }];
@@ -207,19 +232,26 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
   const server = createServer(async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
-    const raw = Buffer.concat(chunks).toString();
+    const type = request.headers['content-type'] ?? '';
+    let body;
+    if (type.startsWith('multipart/')) {
+      const form = await new Response(Buffer.concat(chunks), { headers: { 'content-type': type } }).formData();
+      body = JSON.parse(form.get('payload_json'));
+      for (const file of [...form.values()].slice(1)) world.uploads.push({ to: request.url.split('/')[2], name: file.name, bytes: Buffer.from(await file.arrayBuffer()) });
+    } else if (chunks.length) body = JSON.parse(Buffer.concat(chunks).toString());
+    const query = new URL(request.url, 'http://x').searchParams;
     const path = request.url.split('?')[0];
     world.requests.push(`${request.method} ${path}`);
     let status;
     let data;
     try {
-      [status, data] = await answer(request.method, path, raw ? JSON.parse(raw) : undefined, request.headers.authorization);
+      [status, data] = await answer(request.method, path, body, request.headers.authorization, query);
     } catch (error) {
       world.refused.push(error.message);
       [status, data] = [400, { message: error.message }];
     }
     response.writeHead(status, { 'content-type': 'application/json' });
-    response.end(status === 204 ? undefined : typeof data === 'string' ? data : JSON.stringify(data));
+    response.end(status === 204 ? undefined : typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data));
   });
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
 
@@ -230,11 +262,11 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     return world.members[who].includes(team?.id) ? team.permissions : '0';
   };
   const interact = (type, who, channelId, data, message) => deliver({
-    type, data, message, id: id(), token: 'tok', application_id: BOT, guild_id: GUILD, channel: { id: channelId },
+    type, data, message, id: id(), token: 'tok', application_id: BOT, guild_id: GUILD, channel: { id: channelId, name: world.channels.find((c) => c.id === channelId)?.name },
     member: { user: { id: who, username: who === OWNER ? 'owner' : 'player' }, roles: world.members[who], permissions: powerOf(who) },
   }).then((r) => r.json());
   return {
-    world, deliver, url: `http://127.0.0.1:${server.address().port}`,
+    world, deliver, id, url: `http://127.0.0.1:${server.address().port}`,
     command: (name, who) => interact(2, who, '1', { name }),
     press: (customId, who, channelId, { values, message } = {}) => interact(3, who, channelId, { custom_id: customId, values }, message),
     submit: (customId, who, fields) => interact(5, who, '1', {

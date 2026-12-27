@@ -11,11 +11,10 @@ export const GITHUB = `https://github.com/${REPO}`;
 export const TEXT_CHANNEL = 0;
 export const VOICE_CHANNEL = 2;
 export const CATEGORY = 4;
-export const PRIVATE_THREAD = 12;
 
 // The names and bits are Discord's own
 export const P = {
-  ManageChannels: 1n << 4n, ManageGuild: 1n << 5n, AddReactions: 1n << 6n, ViewChannel: 1n << 10n,
+  ManageChannels: 1n << 4n, ManageGuild: 1n << 5n, AddReactions: 1n << 6n, ViewChannel: 1n << 10n, Connect: 1n << 20n,
   SendMessages: 1n << 11n, ManageMessages: 1n << 13n, EmbedLinks: 1n << 14n, AttachFiles: 1n << 15n,
   ReadMessageHistory: 1n << 16n, MentionEveryone: 1n << 17n, ManageRoles: 1n << 28n, ManageThreads: 1n << 34n,
   CreatePublicThreads: 1n << 35n, CreatePrivateThreads: 1n << 36n, SendMessagesInThreads: 1n << 38n, ModerateMembers: 1n << 40n,
@@ -26,7 +25,7 @@ export const bits = (...list) => list.reduce((all, bit) => all | bit, 0n);
 // so the ones of the Team role are in here too. No Administrator, no kick, no ban.
 export const BOT_PERMISSIONS = bits(...Object.values(P));
 
-const COLORS = {
+export const COLORS = {
   gold: 0xf4b942, brown: 0xc98352, green: 0x7fa65a, plum: 0xc07bb2, blue: 0x7f8ce0, copper: 0xe07a45,
   teal: 0x3fb3a8, violet: 0xa98ae0, sky: 0x5fa3e0, red: 0xe0685f,
 };
@@ -41,8 +40,17 @@ export const ROLES = {
 export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: true };
 
 // access: 'open' = everyone talks, 'read' = only the team posts, 'help' = tickets only, 'team' = hidden, 'panel' = hidden and only the bot posts
+// 'locked' = a voice channel that nobody can join. counted: how to know one whose name has numbers in it
 // was: the name in an older look, so the channel is renamed and not made again
 export const CATEGORIES = [
+  {
+    // No category, so these are at the very top
+    channels: [
+      { key: 'members', name: '👥 Members: –', access: 'locked', type: VOICE_CHANNEL, counted: /Members: / },
+      { key: 'online', name: '🟢 –  ⛔ –  🌙 –', access: 'locked', type: VOICE_CHANNEL, counted: /^🟢/u },
+      { key: 'voice', name: '🔊 In voice: –', access: 'locked', type: VOICE_CHANNEL, counted: /In voice: / },
+    ],
+  },
   {
     name: '✨ Arete',
     channels: [
@@ -60,6 +68,7 @@ export const CATEGORIES = [
       { key: 'general', name: '💬・general', access: 'open', topic: 'Talk about Arete, Minecraft and everything around it.' },
       { key: 'screenshots', name: '📸・screenshots', access: 'open', topic: 'Your worlds, builds and shaders.' },
       { key: 'ideas', name: '💡・ideas', access: 'open', topic: 'What should Arete do next?' },
+      { key: 'trap', name: '🚫・dont-type-here', access: 'open', topic: 'A trap for spam bots. Whoever types here can\'t talk any more.' },
     ],
   },
   {
@@ -81,11 +90,32 @@ export const CATEGORIES = [
     channels: [
       { key: 'admin', name: '🎛️・admin-panel', access: 'panel', topic: 'Run the server with buttons. Only the team sees this.' },
       { key: 'team', name: '🔧・team-chat', access: 'team', topic: 'Only the team sees this.' },
-      { key: 'log', name: '🧹・bot-log', access: 'team', topic: 'What the spam filter stopped.' },
+      { key: 'ticketlogs', name: '🗂️・ticket-logs', access: 'panel', topic: 'Every closed ticket as a PDF.' },
+      { key: 'log', name: '🧹・bot-log', access: 'team', topic: 'What was stopped, and what the team changed.' },
     ],
   },
 ];
-export const lookTopic = (topic) => `${topic} Look ${LOOK}.`;
+// With Community on there is more to set, so the bot then goes over everything once more
+export const lookTopic = (topic, guild) => `${topic} Look ${LOOK}.${guild.features.includes('COMMUNITY') ? ' Community.' : ''}`;
+
+const RULES = [
+  ['Be kind', 'No hate, harassment or threats.'],
+  ['No cheats', 'Arete is a clean client. Don\'t ask for hacks or share them.'],
+  ['No spam or ads', 'That includes server invites and unasked DMs.'],
+  ['Keep it safe for everyone', 'No NSFW, no scams, no pirated accounts.'],
+  ['Protect your account', 'The team never asks for your password, code or token.'],
+];
+// The same rules, for the page where new members agree to them
+export const SERVER_RULES = RULES.map(([title, more]) => `${title}. ${more}`);
+
+// What new members see in a Community server. Discord shows five channels at most
+export const WELCOME = {
+  description: 'A clean and fast Minecraft launcher. Pick a version and press Play.',
+  channels: [
+    ['rules', '📜', 'Read these first'], ['roles', '🔔', 'Choose what you hear about'], ['releases', '🚀', 'Get the newest version'],
+    ['general', '💬', 'Say hi'], ['help', '🎫', 'Private help from the team'],
+  ],
+};
 
 export const COMMANDS = [
   {
@@ -133,15 +163,7 @@ export const PANELS = {
   },
   rules: {
     color: COLORS.green,
-    parts: () => [
-      text([
-        '**1. Be kind**\nNo hate, harassment or threats.',
-        '**2. No cheats**\nArete is a clean client. Don\'t ask for hacks or share them.',
-        '**3. No spam or ads**\nThat includes server invites and unasked DMs.',
-        '**4. Keep it safe for everyone**\nNo NSFW, no scams, no pirated accounts.',
-        '**5. Protect your account**\nThe team never asks for your password, code or token.',
-      ].join('\n\n')),
-    ],
+    parts: () => [text(RULES.map(([title, more], i) => `**${i + 1}. ${title}**\n${more}`).join('\n\n'))],
   },
   roles: {
     color: COLORS.plum,
@@ -189,6 +211,14 @@ export const PANELS = {
     color: COLORS.red,
     parts: () => [text('**Tell us three things**\n1. Your Minecraft version\n2. What you did\n3. What happened\n\nA screenshot helps a lot.')],
   },
+  trap: {
+    color: COLORS.red,
+    parts: () => [text('**This is a trap for spam bots**\nWhoever types here can\'t talk for 28 days, and their messages are deleted. Just leave it empty.')],
+  },
+  ticketlogs: {
+    color: COLORS.sky,
+    parts: () => [text('Every closed ticket is kept here as a PDF. Only the team sees this.')],
+  },
   admin: {
     color: COLORS.gold,
     parts: ({ icons }) => [
@@ -198,9 +228,9 @@ export const PANELS = {
       beside('**Members**\nMute someone, or change the team.', button('admin:members', 'Members', icons.members)),
       beside('**Channels**\nSlow mode, and cleaning up messages.', button('admin:channels', 'Channels', icons.channels)),
       beside('**Tickets**\nWho is waiting for help.', button('admin:tickets', 'Open tickets', icons.help)),
-      beside('**Numbers**\nMembers, online and tickets.', button('admin:numbers', 'Numbers', icons.numbers)),
+      beside('**Stats**\nMessages, voice and emoji, of everyone or one member.', button('admin:stats', 'Stats', icons.numbers)),
       line,
-      beside('**Emergency**\nStop everyone from writing, and open it again.', button('admin:lock', 'Lock', icons.lock, 4)),
+      beside('**Emergency**\nStop everyone from writing, or stop new people from joining.', button('admin:lock', 'Emergency', icons.lock, 4)),
     ],
   },
 };

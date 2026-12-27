@@ -1,0 +1,99 @@
+// The trap for spam bots, raids, people who flood the chat, and the numbers at the top of the server.
+// Discord's own AutoMod (in setup.js) stops spam at once, before anyone sees it.
+import {
+  COLORS, ROLES, button, message, row, text,
+} from './layout.js';
+import { findChannels, sameName } from './setup.js';
+
+const HOUR = 3_600_000;
+const LONGEST = 28 * 24 * HOUR - 60_000; // the longest that Discord allows
+const RAID = { joins: 10, within: 2 * 60_000 };
+const JOINED = 7; // the type of Discord's own welcome message
+const REASON = 'Arete protection';
+
+const attempt = (name, action) => action().catch((error) => console.error(`${name}: ${error.message}`));
+
+export async function guard(discord, { guild, channels, app }) {
+  const found = findChannels(channels);
+  const team = guild.roles.find((r) => sameName(r.name, ROLES.team.name));
+  const tell = (body, pings) => found.log && discord.send(found.log.id, body, pings);
+
+  if (found.trap) await attempt('Trap', trap);
+  if (guild.system_channel_id) await attempt('Raid', raid);
+
+  async function trap() {
+    const typed = (await discord.get(`/channels/${found.trap.id}/messages?limit=50`)).filter((m) => m.author.id !== app.id);
+    for (const [id, { author }] of new Map(typed.map((m) => [m.author.id, m]))) {
+      const person = author.bot ? null : await discord.get(`/guilds/${guild.id}/members/${id}`).catch((error) => {
+        if (error.status === 404) return null;
+        throw error;
+      });
+      if (person && id !== guild.owner_id && !person.roles.includes(team?.id)) {
+        await discord.patch(`/guilds/${guild.id}/members/${id}`, { communication_disabled_until: new Date(Date.now() + LONGEST).toISOString() }, REASON);
+        await tell(message(
+          COLORS.red,
+          text(`**Caught in the trap**\n<@${id}> typed in <#${found.trap.id}>. They can't talk for 28 days, and what they wrote in the last hour is deleted.`),
+          row(button(`admin:free:${id}`, 'It was a mistake', null, 2)),
+        ));
+        for (const key of ['general', 'screenshots', 'ideas', 'bugs']) if (found[key]) await wipe(found[key].id, id);
+      }
+      // Last, so that a run that fails halfway is done again
+      for (const m of typed.filter((one) => one.author.id === id)) await discord.call('DELETE', `/channels/${found.trap.id}/messages/${m.id}`, undefined, REASON);
+    }
+  }
+
+  async function wipe(channelId, userId) {
+    const recent = await discord.get(`/channels/${channelId}/messages?limit=100`);
+    const ids = recent.filter((m) => m.author.id === userId && Date.now() - Date.parse(m.timestamp) < HOUR).map((m) => m.id);
+    if (ids.length > 1) await discord.post(`/channels/${channelId}/messages/bulk-delete`, { messages: ids }, REASON);
+    else if (ids.length) await discord.call('DELETE', `/channels/${channelId}/messages/${ids[0]}`, undefined, REASON);
+  }
+
+  async function raid() {
+    if (Date.parse(guild.incidents_data?.invites_disabled_until ?? 0) > Date.now()) return;
+    const recent = await discord.get(`/channels/${guild.system_channel_id}/messages?limit=100`);
+    const joins = recent.filter((m) => m.type === JOINED && Date.now() - Date.parse(m.timestamp) < RAID.within);
+    if (joins.length < RAID.joins) return;
+    const until = Date.now() + HOUR;
+    const time = new Date(until).toISOString();
+    await discord.put(`/guilds/${guild.id}/incident-actions`, { invites_disabled_until: time, dms_disabled_until: time }, REASON);
+    await tell(message(
+      COLORS.red,
+      text(`**This looks like a raid**\n${joins.length} people joined within 2 minutes. Nobody can join until <t:${Math.floor(until / 1000)}:t>, and members can't DM each other.${team ? `\n<@&${team.id}>` : ''}`),
+      row(button('admin:invites:open', 'Let people in again')),
+    ), team ? { roles: [team.id] } : {});
+  }
+}
+
+/** Ten minutes of silence for someone who floods the chat, and their last messages are deleted. */
+export async function punish(discord, { guildId, logId, userId, messages }) {
+  await discord.patch(`/guilds/${guildId}/members/${userId}`, { communication_disabled_until: new Date(Date.now() + 600_000).toISOString() }, REASON);
+  for (const channel of new Set(messages.map((m) => m.channel))) {
+    const ids = messages.filter((m) => m.channel === channel).map((m) => m.id);
+    await attempt('Spam', () => (ids.length > 1
+      ? discord.post(`/channels/${channel}/messages/bulk-delete`, { messages: ids }, REASON)
+      : discord.call('DELETE', `/channels/${channel}/messages/${ids[0]}`, undefined, REASON)));
+  }
+  if (logId) await discord.send(logId, message(
+    COLORS.red,
+    text(`**Stopped for spam**\n<@${userId}> sent too much at once. They can't talk for 10 minutes, and those messages are deleted.`),
+    row(button(`admin:free:${userId}`, 'It was a mistake', null, 2)),
+  ));
+}
+
+/** Puts the numbers in the names at the top. `live` is what the live connection knows, or nothing. */
+export async function count(discord, { guild, channels, live, minute }) {
+  const found = findChannels(channels);
+  const known = live?.connected;
+  const names = {
+    members: `👥 Members: ${guild.approximate_member_count ?? '–'}`,
+    online: known ? `🟢 ${live.online}  ⛔ ${live.dnd}  🌙 ${live.idle}` : '🟢 –  ⛔ –  🌙 –',
+    voice: `🔊 In voice: ${known ? live.voice : '–'}`,
+  };
+  for (const [key, name] of Object.entries(names)) {
+    const channel = found[key];
+    // Discord allows two new names in 10 minutes. The first number does not have to wait
+    if (!channel || channel.name === name || (minute % 6 && /\d/.test(channel.name))) continue;
+    await attempt('Numbers', () => discord.patch(`/channels/${channel.id}`, { name }));
+  }
+}

@@ -5,15 +5,21 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 
 | What | How |
 |---|---|
-| Build the server | An empty server is built within 10 minutes after the bot is added: roles, channels, messages, pings and AutoMod from [`src/layout.js`](src/layout.js). The owner can type `/setup` to add what is missing later. Nothing is ever deleted |
+| Build the server | An empty server is built within a few minutes after the bot is added: roles, channels, messages, pings and AutoMod from [`src/layout.js`](src/layout.js). The owner can type `/setup` to add what is missing later. Nothing is ever deleted |
 | Welcome | Discord's own welcome messages, in `#general` |
 | Pings | Buttons in `#pings` turn the release and news pings on and off |
-| Support | A button in `#help` opens a private ticket with the team |
-| Admin panel | Buttons in `#admin-panel`, only for the team: post news, mute members, slow mode, clean up, open tickets, numbers, and a lock for emergencies. Adding someone to the team needs an administrator. Changes are written in `#bot-log` |
+| Support | A button in `#help` opens a private channel with the team. Closing it deletes the channel and sends the conversation as a PDF to the person and to `#ticket-logs` |
+| Admin panel | Buttons in `#admin-panel`, only for the team: news, members, channels, tickets, stats, and an emergency lock. Adding someone to the team needs an administrator. Changes are written in `#bot-log` |
+| Stats | Messages, voice time and emoji of the last 30 days, of everyone or of one member. Only ids and counts are kept, not what people write |
+| Numbers | Locked voice channels at the top show the members, who is online and who is in voice. Discord allows a new name about every 5 minutes |
+| Protection | AutoMod stops spam, scams, invites and mass pings. Whoever types in `#dont-type-here` or floods the chat is muted. When 10 people join within 2 minutes, the invites are paused for an hour |
+| Community | When the owner turns Community on, the bot fills in the channels, the welcome screen and the rules |
 | New versions | Looks at the GitHub releases every 5 minutes and posts new ones in `#releases` |
 | `/download` | The newest public version |
 
-Discord calls the bot when something happens, so the bot shows as offline in the member list. That is normal.
+Discord calls the bot when something happens, and one Durable Object ([`src/live.js`](src/live.js)) stays connected
+for what has to be live: who is online, voice, and spam. That uses most of what the free plan gives in a day (10,800 of 13,000 GB-s), so
+there is no room for a second one. When it is not connected, the bot looks every minute.
 
 ## Put it online
 
@@ -23,12 +29,14 @@ Discord calls the bot when something happens, so the bot shows as offline in the
    [Discord developer site](https://discord.com/developers/applications). Never put it in a file or on GitHub.
 3. Open the address of the Worker once. That connects it to Discord and shows the link to add the bot to a server.
 
-The bot asks for exactly the permissions in `P` in `src/layout.js`, not for Administrator. It only builds servers of its owner.
+The bot asks for exactly the permissions in `P` in `src/layout.js`, not for Administrator. It turns on
+**Message Content** and **Presence** for itself, for the PDF, the stats and the numbers. It only builds servers of its owner.
 
 ## Change it
 
 - Names, colors and texts are in [`src/layout.js`](src/layout.js). Give `LOOK` a new number after a change: the bot then updates
   the server by itself. It renames its own channels and edits its own messages, and leaves everything else alone.
+- `python3 art/fonts.py` makes the fonts of the PDF again (needs `fonttools`). They have the SIL Open Font License, see `public/pdf/OFL.txt`.
 - `python3 art/make.py` draws the moving banners and the icons again (needs `pillow`, `cairosvg` and `ffmpeg`). The icons are from [Lucide](https://lucide.dev)
   (ISC, see `art/icons/LICENSE`), the pictures are our own Minecraft screenshots.
 - `npm test` runs the bot against a small stand-in for Discord.

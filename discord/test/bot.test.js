@@ -12,6 +12,11 @@ import { BOT, GUILD, HELPER, OWNER, PLAYER, fakeDiscord } from './fake-discord.j
 const buttons = (part) => [part, ...(part.components ?? []).flatMap(buttons), ...(part.accessory ? [part.accessory] : [])].filter((c) => c.type === 2);
 const plain = (name) => name.replace(/[^\w-]/g, '');
 
+const NAMES = CATEGORIES.flatMap((c) => [...(c.name ? [c.name] : []), ...c.channels.map((x) => x.name)]);
+const NUMBERS = ['👥 Members: 12', '🟢 –  ⛔ –  🌙 –', '🔊 In voice: –'];
+
+const snowflake = (ageMs, n = 0) => String((BigInt(Date.now() - ageMs - 1420070400000) << 22n) + BigInt(n));
+
 let open = [];
 afterEach(() => {
   for (const stop of open) stop();
@@ -50,9 +55,10 @@ async function start({ permissions = BOT_PERMISSIONS, token = 'good' } = {}) {
   const home = await fetch(`${address}/`);
   return {
     discord, world, env, address, home, settle,
-    tick: () => worker.scheduled({}, env),
-    // A whole server takes two runs
+    tick: (minute = 0) => worker.scheduled({ scheduledTime: minute * 60_000 }, env),
+    // A whole server takes two runs, and the last one puts the numbers in
     build: async () => {
+      await worker.scheduled({}, env);
       await worker.scheduled({}, env);
       await worker.scheduled({}, env);
     },
@@ -97,8 +103,10 @@ test('an empty server is built by itself, and no run costs more than the free pl
     assert.ok(world.requests.length <= 48, `${world.requests.length} requests`);
   }
   assert.deepEqual(world.refused, []);
-  assert.deepEqual(world.channels.map((c) => c.name), CATEGORIES.flatMap((c) => [c.name, ...c.channels.map((x) => x.name)]));
-  assert.equal(world.rules.length, 4);
+  assert.deepEqual(world.channels.map((c) => c.name), NAMES);
+  assert.equal(world.rules.length, 5);
+  assert.equal(world.guild.verification_level, 2);
+  assert.ok(world.app.flags & (1 << 19) && world.app.flags & (1 << 13) && world.app.flags & (1 << 23));
   assert.match(world.guild.banner, /^data:image\/jpeg;base64,\/9j/);
   assert.equal(world.guild.system_channel_id, channel('general').id);
   assert.equal(world.guild.system_channel_flags & 1, 0);
@@ -142,7 +150,7 @@ test('a server with the first look gets the new one, and keeps its channels', as
   await build();
   // Back to how the first version left it
   const added = ['rules', 'pings', 'is-it-safe'];
-  world.channels = world.channels.filter((c) => !added.includes(plain(c.name)));
+  world.channels = world.channels.filter((c) => !added.includes(plain(c.name)) && !NUMBERS.includes(c.name));
   for (const c of world.channels) c.name = c.name.replace(/^[^\w]+/, '').replace(/^welcome$/, 'start-here');
   channel('bot-log').topic = 'What the spam filter stopped.';
   role('Founder').colors = { primary_color: 0xf4b942 };
@@ -152,7 +160,7 @@ test('a server with the first look gets the new one, and keeps its channels', as
   world.channels.unshift({ id: '9', name: 'jk', type: 0 });
   world.emojis = [];
 
-  for (let run = 0; run < 3; run++) {
+  for (let run = 0; run < 4; run++) {
     world.requests.length = 0;
     await tick();
     assert.ok(world.requests.length <= 48, `${world.requests.length} requests`);
@@ -161,7 +169,7 @@ test('a server with the first look gets the new one, and keeps its channels', as
   assert.deepEqual(world.refused, []);
   assert.equal(channel('welcome').id, before.start);
   for (const id of before.channels) assert.ok(world.channels.some((c) => c.id === id));
-  const names = CATEGORIES.flatMap((c) => [c.name, ...c.channels.map((x) => x.name)]);
+  const names = [...NUMBERS, ...NAMES.slice(3)];
   assert.deepEqual(world.channels.filter((c) => c.id !== '9').sort((a, b) => a.position - b.position).map((c) => c.name), names);
   assert.equal(world.channels.find((c) => c.id === '9').name, 'jk');
   assert.equal(panel('welcome').id, '70');
@@ -170,6 +178,28 @@ test('a server with the first look gets the new one, and keeps its channels', as
   assert.equal(world.messages.length, Object.keys(PANELS).length);
   assert.ok(role('Founder').colors.secondary_color);
   assert.doesNotMatch(JSON.stringify(world.messages), /undefined/);
+});
+
+test('once the owner turns Community on, the bot fills in the rest, once', async () => {
+  const { world, build, tick, channel } = await start();
+  await build();
+  assert.deepEqual([world.guild.explicit_content_filter, world.guild.default_message_notifications], [2, 1]);
+  assert.equal(world.guild.rules_channel_id, undefined);
+  world.guild.features.push('COMMUNITY');
+  const count = [world.channels.length, world.messages.length, world.rules.length];
+  world.requests.length = 0;
+  await tick();
+  assert.ok(world.requests.length <= 48);
+  assert.equal(world.guild.rules_channel_id, channel('rules').id);
+  assert.equal(world.guild.public_updates_channel_id, channel('team-chat').id);
+  assert.equal(world['welcome-screen'].welcome_channels.length, 5);
+  assert.ok(world['welcome-screen'].welcome_channels.every((c) => c.channel_id && c.description.length <= 42));
+  assert.equal(world['member-verification'].form_fields[0].values.length, 5);
+  assert.deepEqual([world.channels.length, world.messages.length, world.rules.length], count);
+  assert.deepEqual(world.refused, []);
+  world.requests.length = 0;
+  await tick();
+  assert.ok(world.requests.every((r) => r.startsWith('GET')), world.requests.join());
 });
 
 test('a server that rheno filled is only changed by /setup', async () => {
@@ -214,24 +244,141 @@ test('ping buttons turn a role on and off', async () => {
   assert.deepEqual(world.members[PLAYER], []);
 });
 
-test('a ticket is private, opens once and can be closed by the right people', async () => {
-  const { world, build, press, channel, role, panel } = await start();
+test('a ticket is a private channel, opens once, and only the right people can close it', async () => {
+  const { world, build, press, channel, role, panel, discord } = await start();
   await build();
-  const help = channel('help').id;
+  const help = channel('help');
   const { custom_id: button } = buttons(panel('help'))[0];
-  assert.match(await press(button, PLAYER, help), /is open/);
-  const [thread] = world.threads;
-  assert.equal(thread.type, 12);
-  assert.deepEqual(thread.members, [PLAYER]);
+  assert.match(await press(button, PLAYER, help.id), /is open/);
+  const ticket = channel('ticket-player');
+  assert.equal(ticket.parent_id, help.parent_id);
+  const of = (id) => ticket.permission_overwrites.find((o) => o.id === id);
+  assert.ok(BigInt(of(GUILD).deny) & P.ViewChannel);
+  for (const id of [PLAYER, role('Team').id, BOT]) assert.ok(BigInt(of(id).allow) & P.ViewChannel);
   const hello = world.messages.at(-1);
   assert.deepEqual(hello.allowed_mentions, { parse: [], users: [PLAYER], roles: [role('Team').id] });
+  assert.match(await press(button, PLAYER, help.id), /already have/);
 
-  assert.match(await press(button, PLAYER, help), /already have/);
-  assert.match(await press('ticket-close:someone-else', PLAYER, thread.id), /Only the team/);
-  await press(buttons(hello)[0].custom_id, PLAYER, thread.id);
-  assert.ok(thread.locked && thread.archived);
-  assert.match(await press(button, PLAYER, help), /is open/);
-  assert.equal(world.threads.length, 2);
+  const { custom_id: close } = buttons(hello)[0];
+  assert.match(await press(close, HELPER, ticket.id), /Only the team/);
+  assert.match(await press(close.replace('close', 'close-now'), HELPER, ticket.id), /Only the team/);
+  const ask = await discord.press(close, PLAYER, ticket.id);
+  assert.equal(ask.data.flags, 32768 | 64);
+  assert.ok(world.channels.includes(ticket), 'nothing is deleted before the second button');
+});
+
+// A ticket with a conversation in it
+async function startTicket(says = () => {}) {
+  const all = await start();
+  await all.build();
+  const { world, press, channel, panel, discord, settle } = all;
+  await press(buttons(panel('help'))[0].custom_id, PLAYER, channel('help').id);
+  const ticket = channel('ticket-player');
+  const say = (who, content, extra) => world.messages.push({
+    id: snowflake(1000, world.messages.length), channel_id: ticket.id, type: 0, content, attachments: [], embeds: [],
+    author: { id: who, username: who === PLAYER ? 'player' : 'helper', global_name: who === PLAYER ? 'Steve' : 'Alex' }, ...extra,
+  });
+  says(say, all);
+  const close = async () => {
+    await discord.press(`ticket-close-now:${PLAYER}`, PLAYER, ticket.id);
+    await settle();
+  };
+  return { ...all, ticket, say, close };
+}
+
+test('closing a ticket sends the whole conversation as a PDF, and then deletes the channel', async () => {
+  const jpeg = Buffer.from('ffd8ffc0000b080010002001011100ffd9', 'hex');
+  const { world, ticket, close, channel, discord } = await startTicket((say, { world: w, discord: d }) => {
+    w.files['/files/shot'] = jpeg;
+    w.files['/files/log'] = Buffer.from('the log');
+    for (let i = 0; i < 130; i++) say(PLAYER, `line ${i}`);
+    say(HELPER, `Hi <@${PLAYER}> 😀 Привет 日本`, { mentions: [{ id: PLAYER, username: 'player', global_name: 'Steve' }] });
+    say(PLAYER, '', { attachments: [
+      { filename: 'shot.png', content_type: 'image/png', width: 32, height: 16, size: 9, url: `${d.url}/files/none`, proxy_url: `${d.url}/files/shot?ex=1` },
+      { filename: 'latest log.txt', content_type: 'text/plain', size: 7, url: `${d.url}/files/log`, proxy_url: `${d.url}/files/none` },
+    ] });
+  });
+  await close();
+  assert.deepEqual(world.refused, []);
+  assert.ok(!world.channels.includes(ticket));
+  const sent = (to) => world.uploads.filter((u) => u.to === to);
+  assert.deepEqual(sent(`dm-${PLAYER}`).map((u) => u.name), ['ticket-player.pdf', '1-latest_log.txt', 'ticket.txt']);
+  assert.equal(sent(channel('ticket-logs').id).length, 3);
+  assert.ok(sent(`dm-${PLAYER}`)[1].bytes.equals(Buffer.from('the log')));
+  assert.match(sent(`dm-${PLAYER}`)[2].bytes.toString(), /Alex: Hi @Steve 😀 Привет 日本/);
+  const pdf = sent(`dm-${PLAYER}`)[0].bytes;
+  assert.ok(pdf.includes(jpeg));
+  // The table at the end says exactly where everything starts
+  const raw = pdf.toString('latin1');
+  const table = Number(raw.match(/startxref\n(\d+)/)[1]);
+  assert.ok(raw.startsWith('xref', table));
+  raw.slice(table).match(/\d{10} 00000 n/g).forEach((line, i) => assert.ok(raw.startsWith(`${i + 1} 0 obj`, Number(line.slice(0, 10)))));
+  assert.ok(discord.url);
+});
+
+test('a conversation is never deleted before it is saved', async () => {
+  const closed = await startTicket((say) => say(PLAYER, 'hello'));
+  closed.world.closedDms.add(PLAYER);
+  await closed.close();
+  assert.equal(closed.world.uploads.filter((u) => !u.to.startsWith('dm-')).length, 1, 'the team has it');
+  assert.ok(!closed.world.channels.includes(closed.ticket));
+
+  const nowhere = await startTicket((say) => say(PLAYER, 'hello'));
+  nowhere.world.closedDms.add(PLAYER);
+  nowhere.world.channels = nowhere.world.channels.filter((c) => !c.name.includes('ticket-logs'));
+  await nowhere.close();
+  assert.ok(nowhere.world.channels.includes(nowhere.ticket));
+  assert.match(JSON.stringify(nowhere.world.replies.at(-1)), /left everything as it is/);
+
+  const long = await startTicket((say) => { for (let i = 0; i < 1100; i++) say(PLAYER, 'x'); });
+  await long.close();
+  assert.ok(long.world.channels.includes(long.ticket));
+});
+
+test('without the live connection, the trap and raids are looked at every minute', async () => {
+  const { world, build, tick, channel, role } = await start();
+  await build();
+  world.members[HELPER].push(role('Team').id);
+  const trap = channel('dont-type-here').id;
+  const say = (who, place, type = 0, n = world.messages.length) => world.messages.push({
+    id: snowflake(1000, n), type, channel_id: place, content: 'spam', author: { id: who }, timestamp: new Date().toISOString(),
+  });
+  say(PLAYER, trap);
+  say(PLAYER, channel('general').id);
+  say(HELPER, trap);
+  say(OWNER, trap);
+  await tick(1);
+  assert.ok(Date.parse(world.timeouts[PLAYER]) > Date.now() + 27 * 86_400_000);
+  assert.deepEqual(Object.keys(world.timeouts), [PLAYER], 'never the team or the owner');
+  assert.equal(world.messages.filter((m) => m.content === 'spam').length, 0);
+  assert.ok(world.messages.some((m) => m.channel_id === trap), 'the text in the trap stays');
+
+  for (let i = 0; i < 9; i++) say(String(3000 + i), channel('general').id, 7);
+  await tick(2);
+  assert.equal(world.incidents.invites_disabled_until, undefined);
+  say('3010', channel('general').id, 7);
+  await tick(3);
+  assert.ok(Date.parse(world.incidents.invites_disabled_until) > Date.now());
+  const count = world.messages.length;
+  await tick(4);
+  assert.equal(world.messages.length, count, 'said once');
+  assert.deepEqual(world.refused, []);
+});
+
+test('the numbers at the top follow the server, and are never guessed', async () => {
+  const { world, build, tick, env } = await start();
+  await build();
+  const names = () => world.channels.filter((c) => /^[👥🟢🔊]/u.test(c.name) && c.type === 2).map((c) => c.name);
+  assert.deepEqual(names(), NUMBERS);
+  let live = { connected: true, online: 3, dnd: 1, idle: 2, voice: 4 };
+  env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async () => Response.json(live) }) };
+  await tick(1);
+  assert.deepEqual(names(), ['👥 Members: 12', '🟢 3  ⛔ 1  🌙 2', '🔊 In voice: 4']);
+  live = { connected: false };
+  await tick(2);
+  assert.equal(names()[2], '🔊 In voice: 4', 'Discord allows a new name only now and then');
+  await tick(6);
+  assert.deepEqual(names(), NUMBERS);
 });
 
 test('only recent releases are posted, once, and ping only who asked', async () => {
@@ -285,7 +432,6 @@ async function startAdmin() {
   const logged = () => JSON.stringify(world.messages.filter((m) => m.channel_id === all.channel('bot-log').id).at(-1)?.components ?? '');
   return { ...all, use, logged };
 }
-const snowflake = (ageMs, n = 0) => String((BigInt(Date.now() - ageMs - 1420070400000) << 22n) + BigInt(n));
 
 test('the admin panel is hidden, and its buttons only work for the team', async () => {
   const { world, channel, panel, discord } = await startAdmin();
@@ -380,10 +526,18 @@ test('the lock stops everyone but the team, and opens again', async () => {
   assert.deepEqual(world.refused, []);
 });
 
-test('open tickets and numbers', async () => {
-  const { use, press, channel, panel } = await startAdmin();
+test('open tickets, stats, and what works without the live connection', async () => {
+  const { use, press, channel, panel, world } = await startAdmin();
   assert.match((await use('admin:tickets')).last, /No open tickets/);
   await press(buttons(panel('help'))[0].custom_id, PLAYER, channel('help').id);
   assert.match((await use('admin:tickets')).last, /Open tickets: 1/);
-  assert.match((await use('admin:numbers')).last, /\*\*12\*\* members.*\*\*1\*\* open tickets/);
+  assert.match((await use('admin:stats')).last, /\*\*12\*\* members.*\*\*1\*\* open tickets.*can't reach/);
+  assert.match((await use('admin:stats-of', HELPER, { values: [PLAYER] })).last, /\*\*321\*\* messages ever/);
+  await use('admin:invites:pause');
+  assert.ok(Date.parse(world.incidents.invites_disabled_until) > Date.now());
+  await use('admin:invites:open');
+  assert.equal(world.incidents.invites_disabled_until, null);
+  world.timeouts[PLAYER] = 'x';
+  await use(`admin:free:${PLAYER}`);
+  assert.equal(world.timeouts[PLAYER], null);
 });
