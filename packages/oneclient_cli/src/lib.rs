@@ -162,7 +162,7 @@ pub fn parse() -> Cli {
 /// What a command line asks for, after [`cli::CliCommand::lower`]. This is what runs and what goes over IPC.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Command {
-    /// Set OneClient up for the first time, or finish setting it up
+    /// Set Arete Client up for the first time, or finish setting it up
     Setup(SetupArgs),
     /// Bring over game folders from another launcher
     Import(ImportCommand),
@@ -178,7 +178,7 @@ pub enum Command {
     Modpack(ModpackCommand),
     /// Share clusters by code and sync them to the cloud
     Share(ShareCommand),
-    /// Manage the bundles OneClient clusters are built from
+    /// Manage the bundles Arete Client clusters are built from
     Bundle(BundleCommand),
     /// Manage a cluster's worlds and their data packs
     World(WorldCommand),
@@ -206,18 +206,18 @@ pub enum Command {
     Storage(StorageCommand),
     /// Restore or reset a damaged database
     Recovery(RecoveryCommand),
-    /// Show what changed in the latest OneClient release
+    /// Show what changed in the latest Arete Client release
     Changelog {
         /// Every release instead of only the latest
         all: bool,
     },
     /// Print version and system details for bug reports
     Info,
-    /// Check for a OneClient update
+    /// Check for an Arete Client update
     Update,
-    /// Bring the OneClient window to the front
+    /// Bring the Arete Client window to the front
     Focus,
-    /// Quit OneClient
+    /// Quit Arete Client
     Quit,
 }
 

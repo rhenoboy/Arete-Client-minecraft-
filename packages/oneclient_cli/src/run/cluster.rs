@@ -177,7 +177,7 @@ pub enum ClusterCommand {
         #[arg(skip)]
         cluster: String,
     },
-    /// Save a cluster as a .mrpack that OneClient and other launchers can open
+    /// Save a cluster as a .mrpack that Arete Client and other launchers can open
     Export {
         #[arg(skip)]
         cluster: String,
@@ -221,7 +221,7 @@ pub enum ClusterCommand {
 
 #[derive(Debug, Clone, Default, Args, Serialize, Deserialize)]
 pub struct ExportArgs {
-    /// Put every file in so launchers without OneClient's bundles can use it
+    /// Put every file in so launchers without Arete Client's bundles can use it
     #[arg(long)]
     pub compatible: bool,
     /// Include the cluster's settings files, like options.txt and mod configs
@@ -323,7 +323,7 @@ pub struct CreateArgs {
     /// Vanilla or modded by default, depending on the loader
     #[arg(short, long, value_enum)]
     pub kind: Option<Kind>,
-    /// Bundles to take, for OneClient clusters, see `bundle available`
+    /// Bundles to take, for Arete Client clusters, see `bundle available`
     #[arg(short, long = "bundle")]
     pub bundles: Vec<String>,
     #[arg(short, long)]
@@ -333,7 +333,7 @@ pub struct CreateArgs {
     /// Image to use as the cover
     #[arg(long)]
     pub cover: Option<PathBuf>,
-    /// Give a OneClient cluster its own game folder instead of the shared one
+    /// Give an Arete Client cluster its own game folder instead of the shared one
     #[arg(long)]
     pub dedicated: bool,
     /// Download the game files now instead of on first launch

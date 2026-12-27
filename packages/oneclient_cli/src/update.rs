@@ -9,7 +9,8 @@ pub const UPDATER_PUBKEY: &str = match option_env!("ARETE_UPDATER_PUBKEY") {
 };
 pub const UPDATER_ENDPOINT: &str =
     "https://github.com/rhenoboy/Arete-Client-minecraft-/releases/latest/download/latest.json";
-pub const RELEASES_URL: &str = "https://github.com/rhenoboy/Arete-Client-minecraft-/releases/latest";
+pub const RELEASES_URL: &str =
+    "https://github.com/rhenoboy/Arete-Client-minecraft-/releases/latest";
 
 pub fn can_self_update() -> bool {
     if cfg!(debug_assertions) {

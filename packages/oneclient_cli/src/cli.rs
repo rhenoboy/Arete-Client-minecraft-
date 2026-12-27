@@ -17,7 +17,7 @@ use crate::{
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum CliCommand {
-    /// Set OneClient up for the first time, or finish setting it up
+    /// Set Arete Client up for the first time, or finish setting it up
     Setup(SetupArgs),
     /// Bring in a modpack, a shared cluster or another launcher's game folders
     #[command(subcommand)]
@@ -39,7 +39,7 @@ pub enum CliCommand {
     /// Clusters synced to the cloud
     #[command(subcommand)]
     Cloud(CloudTop),
-    /// The bundles OneClient clusters are built from
+    /// The bundles Arete Client clusters are built from
     #[command(subcommand)]
     Bundle(BundleTop),
     /// Manage Minecraft accounts
@@ -66,11 +66,11 @@ pub enum CliCommand {
     },
     /// Print version and system details for bug reports
     Info,
-    /// Check for a OneClient update
+    /// Check for an Arete Client update
     SelfUpdate,
-    /// Bring the OneClient window to the front
+    /// Bring the Arete Client window to the front
     Focus,
-    /// Quit OneClient
+    /// Quit Arete Client
     Quit,
 }
 
@@ -443,7 +443,9 @@ mod tests {
 
     #[test]
     fn browsing_is_not_offered_inside_a_cluster() {
-        assert!(Cli::try_parse_from(["arete", "cluster", "PvP", "package", "search", "x"]).is_err());
+        assert!(
+            Cli::try_parse_from(["arete", "cluster", "PvP", "package", "search", "x"]).is_err()
+        );
         assert!(Cli::try_parse_from(["arete", "cluster", "PvP", "create", "x"]).is_err());
     }
 }

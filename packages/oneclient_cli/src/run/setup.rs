@@ -65,7 +65,7 @@ pub enum ImportCommand {
         #[arg(long)]
         force: bool,
     },
-    /// Copy an old OneClient's or the vanilla launcher's game folder into OneClient
+    /// Copy an old OneClient's or the vanilla launcher's game folder into Arete Client
     Run {
         /// Folder name, see `import detect`
         folder: String,

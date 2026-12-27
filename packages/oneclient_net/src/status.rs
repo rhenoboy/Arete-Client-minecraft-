@@ -124,8 +124,5 @@ pub async fn check_service_status(requester: &RequestClient) -> ServiceStatus {
 
     let online = connectivity_up || mc_auth_up;
 
-    ServiceStatus {
-        online,
-        mc_auth_up,
-    }
+    ServiceStatus { online, mc_auth_up }
 }
