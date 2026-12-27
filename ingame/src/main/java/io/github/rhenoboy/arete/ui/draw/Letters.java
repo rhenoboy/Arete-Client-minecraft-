@@ -22,11 +22,13 @@ public enum Letters {
     private static final int BIG = 40;
     private static final int KEEP = 24;
     private static final String COMMON = common();
+    private static final int LINES = 512;
     private static final Map<Key, Sheet> SHEETS = new LinkedHashMap<>(16, 0.75f, true);
 
     private final String file;
     private STBTTFontinfo font;
     private ByteBuffer data;
+    private final LinkedHashMap<String, Line> lines = new LinkedHashMap<>(16, 0.75f, true);
 
     Letters(String file) {
         this.file = file;
@@ -67,9 +69,42 @@ public enum Letters {
         return this.font;
     }
 
+    /** What is known of a text, so the next frame does not have to ask the font again. Widths are in font units. */
+    private record Line(boolean known, boolean common, int[] points, int[] widths, long width) {
+    }
+
+    private Line line(String text) {
+        Line line = this.lines.get(text);
+        if (line == null) {
+            int[] points = text.codePoints().toArray(), widths = new int[points.length];
+            boolean known = true, common = true;
+            long width = 0;
+            for (int i = 0; i < points.length; i++) {
+                known &= this.has(points[i]);
+                common &= COMMON.indexOf(points[i]) >= 0;
+                widths[i] = this.advance(points[i], i + 1 < points.length ? points[i + 1] : -1);
+                width += widths[i];
+            }
+            line = new Line(known, common, points, widths, width);
+            this.lines.put(text, line);
+            if (this.lines.size() > LINES) {
+                this.lines.pollFirstEntry();
+            }
+        }
+        return line;
+    }
+
     /** If every letter is in the font. Names in other scripts fall back to Minecraft's letters. */
     boolean has(String text) {
-        return text.codePoints().allMatch(c -> STBTruetype.stbtt_FindGlyphIndex(this.font(), c) != 0);
+        return this.line(text).known;
+    }
+
+    int[] points(String text) {
+        return this.line(text).points;
+    }
+
+    int[] widths(String text) {
+        return this.line(text).widths;
     }
 
     boolean has(int letter) {
@@ -80,27 +115,22 @@ public enum Letters {
         return STBTruetype.stbtt_ScaleForMappingEmToPixels(this.font(), size);
     }
 
-    float advance(int c, int next, float scale) {
+    private int advance(int c, int next) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             var wide = stack.mallocInt(1);
             STBTruetype.stbtt_GetCodepointHMetrics(this.font(), c, wide, null);
             int kern = next < 0 ? 0 : STBTruetype.stbtt_GetCodepointKernAdvance(this.font(), c, next);
-            return (wide.get(0) + kern) * scale;
+            return wide.get(0) + kern;
         }
     }
 
     float width(String text, int size) {
-        float width = 0, scale = this.scale(size);
-        int[] points = text.codePoints().toArray();
-        for (int i = 0; i < points.length; i++) {
-            width += this.advance(points[i], i + 1 < points.length ? points[i + 1] : -1, scale);
-        }
-        return width;
+        return this.line(text).width * this.scale(size);
     }
 
     Sheet sheet(String text, int size) {
         String letters = COMMON;
-        if (size > BIG || text.chars().anyMatch(c -> COMMON.indexOf(c) < 0)) {
+        if (size > BIG || !this.line(text).common) {
             int[] own = text.codePoints().sorted().distinct().toArray();
             letters = new String(own, 0, own.length);
         }

@@ -1,7 +1,9 @@
 package io.github.rhenoboy.arete.ui.draw;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -16,6 +18,9 @@ public final class Canvas implements AutoCloseable {
     public enum Align {
         LEFT, CENTER, RIGHT
     }
+
+    private static final Map<Integer, Identifier> DISCS = new HashMap<>();
+    private static final Map<Integer, Identifier> HOLES = new HashMap<>();
 
     public final GuiGraphicsExtractor graphics;
     /** Pixels in a point. */
@@ -138,11 +143,11 @@ public final class Canvas implements AutoCloseable {
     }
 
     private static Identifier disc(int r) {
-        return Textures.keep("disc" + r, () -> disc(r, false));
+        return DISCS.computeIfAbsent(r, size -> Textures.upload(disc(size, false), false));
     }
 
     private static Identifier hole(int r) {
-        return Textures.keep("hole" + r, () -> disc(r, true));
+        return HOLES.computeIfAbsent(r, size -> Textures.upload(disc(size, true), false));
     }
 
     private static Pixels disc(int r, boolean outside) {
@@ -349,12 +354,12 @@ public final class Canvas implements AutoCloseable {
         Letters.Sheet sheet = face.sheet(text, px);
         float scale = face.scale(px);
         int base = Math.round(middleY * this.unit + px * 0.355f);
-        int[] points = text.codePoints().toArray();
+        int[] points = face.points(text), widths = face.widths(text);
         for (int i = 0; i < points.length; i++) {
             Letters.Glyph glyph = sheet.glyphs().get(points[i]);
             this.blit(sheet.texture(), Math.round(left) + glyph.x(), base + glyph.y(), glyph.w(), glyph.h(),
                 glyph.u(), glyph.v(), glyph.w(), glyph.h(), sheet.width(), sheet.height(), color);
-            left += face.advance(points[i], i + 1 < points.length ? points[i + 1] : -1, scale);
+            left += widths[i] * scale;
         }
     }
 
@@ -418,6 +423,9 @@ public final class Canvas implements AutoCloseable {
     }
 
     private static String clean(String text) {
+        if (text.indexOf('\u00A7') < 0 && text.indexOf('\n') < 0) {
+            return text;
+        }
         String plain = ChatFormatting.stripFormatting(text);
         return plain == null ? "" : plain.replace('\n', ' ');
     }
