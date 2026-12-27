@@ -10,6 +10,12 @@ One page of plain HTML, CSS and JavaScript in [`public`](public). There is nothi
   color. A new picture needs its own line in `SKY`. `--base` in the CSS says how high the letters stand.
 - **Going sideways:** a `.ride` moves its `.track` sideways while the page scrolls down. On a phone, and for people who
   asked for less motion, the parts are just below each other.
+- **No hard edges:** every part is `--blend` taller than the screen and the next one fades in over that piece. In a ride,
+  the pictures are mirrored at their sides for this.
+- **The launch:** `data-soon` on `<html>` in `index.html` is the launch. Until then the page says "Coming soon", after that
+  the download buttons are there by themselves. `/download` itself is not closed before that time.
+- **Less motion:** when a computer asks for less motion (in Windows: animation effects off), the page stands still and has
+  a "Turn on motion" button.
 - **Bigger or smaller:** everything is in `rem`, so `font-size` of `html` in the CSS changes the whole site.
 - **A new Minecraft version:** add it to `VERSIONS` in `make.py` and to `versions` in [`public/site.js`](public/site.js).
 

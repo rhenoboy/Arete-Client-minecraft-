@@ -1,74 +1,164 @@
 {
   const $ = (query) => document.querySelector(query);
   const all = (query) => [...document.querySelectorAll(query)];
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const small = matchMedia('(max-width: 760px)');
 
   // ---- Rides: scrolling down moves these parts sideways ----
 
-  const rides = all('.ride').map((ride) => ({ ride, track: ride.querySelector('.track'), back: ride.classList.contains('back'), way: 0 }));
-  const words = all('.ride .scene').map((scene) => ({ scene, word: scene.querySelector('.word') }));
-  const move = () => {
-    for (const { ride, track, back, way } of rides) {
-      if (!way) continue;
-      const done = Math.min(Math.max(-ride.getBoundingClientRect().top, 0), way);
-      track.style.transform = `translate3d(${back ? done - way : -done}px, 0, 0)`;
+  const asked = matchMedia('(prefers-reduced-motion: reduce)');
+  const small = matchMedia('(max-width: 760px)');
+  let chosen = false; // someone whose computer asks for less motion can still turn it on
+  try { chosen = localStorage.getItem('motion') === 'on'; } catch {}
+  const calm = () => asked.matches && !chosen;
+
+  const rides = all('.ride').map((ride) => ({ ride, track: ride.querySelector('.track'), back: ride.classList.contains('back'), way: 0, top: 0 }));
+  const words = all('.ride .scene').map((scene) => ({ scene, word: scene.querySelector('.word'), left: 0 }));
+  // A scene is mirrored at its sides, so that there is something to dissolve into the next one
+  for (const image of all('.ride .land:not(.front) img')) {
+    for (const side of ['before', 'after']) {
+      if (side === 'before' && image.closest('.hill')) continue;
+      const mirror = image.cloneNode();
+      mirror.alt = '';
+      mirror.className = `mirror ${side}`;
+      image.parentNode.append(mirror);
     }
+  }
+  // Everything is measured beforehand, so moving never has to ask the browser where things are
+  let wide = 1;
+  const move = (y) => {
+    for (const { track, back, way, top } of rides) {
+      if (!way) continue;
+      const done = Math.min(Math.max(y - top, 0), way);
+      track.style.transform = `translate3d(${(back ? done - way : -done).toFixed(2)}px, 0, 0)`;
+    }
+    if (!rides[0].way) return;
     // The words are far away, so they pass more slowly than the land
-    for (const { scene, word } of words) {
-      const place = rides[0].way ? scene.getBoundingClientRect().left / innerWidth : 0;
-      if (Math.abs(place) <= 1) word.style.transform = `translate3d(${(place * -22).toFixed(3)}vw, 0, 0)`;
+    const along = Math.min(Math.max(y - rides[0].top, 0), rides[0].way);
+    for (const { word, left } of words) {
+      const place = (left - along) / wide;
+      if (Math.abs(place) <= 1.3) word.style.transform = `translate3d(${Math.round(place * wide * -0.22)}px, 0, 0)`;
     }
   };
   const measure = () => {
-    const on = !calm.matches && !small.matches;
+    const on = !calm() && !small.matches;
+    wide = document.documentElement.clientWidth;
     for (const item of rides) {
       item.ride.classList.toggle('on', on);
-      item.way = on ? item.track.offsetWidth - document.documentElement.clientWidth : 0;
-      item.ride.style.height = on ? `${item.way + innerHeight}px` : '';
+      item.way = on ? item.track.offsetWidth - wide : 0;
+      // It stands still at the end, while the next part fades in over it
+      item.ride.style.height = on ? `${item.way + innerHeight * 1.24}px` : '';
       if (!on) item.track.style.transform = '';
     }
-    move();
+    for (const item of rides) item.top = item.ride.getBoundingClientRect().top + scrollY;
+    for (const item of words) {
+      item.left = item.scene.offsetLeft;
+      if (!on) item.word.style.transform = '';
+    }
+    move(scrollY);
   };
   new ResizeObserver(measure).observe(document.documentElement);
   for (const { track } of rides) new ResizeObserver(measure).observe(track);
-  calm.addEventListener('change', measure);
-  addEventListener('scroll', move, { passive: true });
+  asked.addEventListener('change', measure);
+
+  const motion = $('#motion');
+  const label = () => {
+    motion.hidden = !asked.matches || small.matches;
+    motion.textContent = chosen ? 'Turn off motion' : 'Turn on motion';
+  };
+  motion.addEventListener('click', () => {
+    chosen = !chosen;
+    try { localStorage.setItem('motion', chosen ? 'on' : 'off'); } catch {}
+    label();
+    flow();
+    measure();
+  });
+  // ---- Streaming in ----
+
+  const pieces = all('.say, .paper dl > div, .paper .note, .over, .chip, .keys, .controls, .gallery h2, .gallery header p, figure, .picks, .questions h2, details');
+  for (const piece of pieces) {
+    piece.classList.add('stream');
+    if (piece.matches('dl > div, details, .chip')) piece.style.setProperty('--turn', [...piece.parentNode.children].indexOf(piece));
+  }
+  for (const word of all('.ride .word, .end .word')) {
+    word.setAttribute('aria-label', word.textContent);
+    word.replaceChildren(...[...word.textContent].map((sign, turn) => {
+      const letter = document.createElement('span');
+      letter.className = 'letter';
+      letter.setAttribute('aria-hidden', 'true');
+      letter.textContent = sign;
+      letter.style.setProperty('--turn', turn);
+      return letter;
+    }));
+    pieces.push(word);
+  }
+  const arrive = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add('here');
+      arrive.unobserve(target);
+    }
+  }, { rootMargin: '0px -3% -5% -3%' });
+  for (const piece of pieces) arrive.observe(piece);
+  const flow = () => document.documentElement.classList.toggle('flow', !calm());
+  flow();
+  asked.addEventListener('change', flow);
+
+  for (const query of [asked, small]) query.addEventListener('change', label);
+  label();
+
+  // Big pictures are unpacked before they are needed, one by one. Doing that in the middle of a scroll makes it stutter
+  addEventListener('load', async () => {
+    if (small.matches) return;
+    for (const image of all('.land img:not(.mirror), .game > img, .gallery img')) {
+      image.loading = 'eager';
+      await image.decode().catch(() => {});
+    }
+  });
 
   // ---- Soft scrolling ----
 
-  // The page glides to where the wheel wants it. Touch, the keyboard and the scroll bar stay as the browser does them
-  let goal = null, here = 0, last = 0, slow = 1;
-  const stop = () => { goal = null; };
+  // The page follows the wheel like a weight on a spring: it starts softly and stops softly.
+  // Touch, the keyboard and the scroll bar stay as the browser does them
+  let goal = null, here = 0, speed = 0, last = 0, pull = 10;
+  const stop = () => { goal = null; speed = 0; };
+  addEventListener('scroll', () => {
+    if (goal !== null && Math.abs(scrollY - here) <= 2) return; // this is our own step
+    stop();
+    move(scrollY);
+  }, { passive: true });
   const step = (now) => {
     if (goal === null) return;
-    if (Math.abs(scrollY - here) > 3) return stop(); // something else scrolled
-    const time = Math.min(now - last, 50);
+    const time = Math.min(Math.max(now - last, 0), 50) / 1000;
     last = now;
-    here += (goal - here) * (1 - Math.exp(-time / slow));
-    if (Math.abs(goal - here) < 0.5) here = goal;
+    // The exact answer for a spring that never swings past its goal, so slow frames can't make it jump
+    const away = here - goal, push = speed + pull * away, fade = Math.exp(-pull * time);
+    here = goal + (away + push * time) * fade;
+    speed = (speed - pull * push * time) * fade;
+    const done = Math.abs(goal - here) < 0.3 && Math.abs(speed) < 8;
+    if (done) here = goal;
     scrollTo(0, here);
-    move();
-    if (here === goal) stop(); else requestAnimationFrame(step);
+    move(here);
+    if (done) stop(); else requestAnimationFrame(step);
   };
-  const glide = (place, speed) => {
+  const glide = (place, strength) => {
     const start = goal === null;
     goal = Math.min(Math.max(place, 0), document.documentElement.scrollHeight - innerHeight);
-    slow = speed;
+    pull = strength;
     if (!start) return;
     here = scrollY;
+    speed = 0;
     last = performance.now();
     requestAnimationFrame(step);
   };
   addEventListener('wheel', (event) => {
-    if (calm.matches || event.ctrlKey || event.shiftKey) return;
+    if (calm() || event.ctrlKey || event.shiftKey) return;
     const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
     // Sideways on a touchpad also moves a ride along, but not the rest of the page
-    const riding = rides.find(({ ride, way }) => way && ride.getBoundingClientRect().top <= 1 && ride.getBoundingClientRect().bottom >= innerHeight - 1);
+    const riding = rides.find(({ way, top }) => way && scrollY >= top - 1 && scrollY <= top + way + 1);
     if (sideways && !riding) return;
     event.preventDefault();
-    const by = sideways ? event.deltaX * (riding.back ? -1 : 1) : event.deltaY;
-    glide((goal ?? scrollY) + by * [1, 36, innerHeight][event.deltaMode], 130);
+    const by = (sideways ? event.deltaX * (riding.back ? -1 : 1) : event.deltaY) * [1, 36, innerHeight][event.deltaMode];
+    // A touchpad sends many small steps that are soft already, so follow those closely
+    glide((goal ?? scrollY) + by, Math.abs(by) < 40 ? 28 : 9);
   }, { passive: false });
   addEventListener('keydown', stop);
   addEventListener('pointerdown', stop);
@@ -76,14 +166,15 @@
   // Where the page has to be to see something, also when it is inside a ride
   const placeOf = (element) => {
     const item = rides.find(({ ride, way }) => way && ride !== element && ride.contains(element));
-    if (!item) return element.getBoundingClientRect().top + scrollY;
+    // A part starts with a piece that fades in over the one before it
+    if (!item) return element.getBoundingClientRect().top + scrollY + (element.matches('.scene:not(.hill), .screen') ? parseFloat(getComputedStyle(element).marginTop) * -1 : 0);
     const box = element.getBoundingClientRect();
     const left = box.left - item.track.getBoundingClientRect().left - Math.max(0, (innerWidth - box.width) / 2);
     const along = Math.min(Math.max(left, 0), item.way);
-    return item.ride.getBoundingClientRect().top + scrollY + (item.back ? item.way - along : along);
+    return item.top + (item.back ? item.way - along : along);
   };
   const show = (element) => {
-    if (calm.matches) scrollTo(0, placeOf(element)); else glide(placeOf(element), 260);
+    if (calm()) scrollTo(0, placeOf(element)); else glide(placeOf(element), 6);
   };
   document.addEventListener('click', (event) => {
     const link = event.target.closest('a[href^="#"]');
@@ -258,5 +349,12 @@
       $('#get').textContent = 'Download again';
     });
   };
-  findRelease().catch(() => {}); // no answer: the page stays as it is
+  const launch = new Date(document.documentElement.dataset.soon);
+  const open = () => {
+    if (launch > Date.now()) return setTimeout(open, Math.min(launch - Date.now(), 1e9));
+    delete document.documentElement.dataset.soon;
+    findRelease().catch(() => {}); // no answer: the page stays as it is
+  };
+  $('#launch').textContent = launch.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+  open();
 }
