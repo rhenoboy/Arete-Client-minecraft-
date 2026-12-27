@@ -10,7 +10,8 @@
   try { chosen = localStorage.getItem('motion') === 'on'; } catch {}
   const calm = () => asked.matches && !chosen;
 
-  const rides = all('.ride').map((ride) => ({ ride, track: ride.querySelector('.track'), back: ride.classList.contains('back'), way: 0, top: 0 }));
+  const rides = all('.ride').map((ride) => ({ ride, pin: ride.querySelector('.pin'), track: ride.querySelector('.track'), back: ride.classList.contains('back'), before: ride.previousElementSibling, after: ride.nextElementSibling, way: 0, top: 0 }));
+  for (const part of all('.screen, .worlds')) part.glide = part.querySelector('.glide');
   const words = all('.ride .scene').map((scene) => ({ scene, word: scene.querySelector('.word'), left: 0 }));
   // A scene is mirrored at its sides, so that there is something to dissolve into the next one
   for (const image of all('.ride .land:not(.front) img')) {
@@ -22,33 +23,84 @@
       image.parentNode.append(mirror);
     }
   }
+  // The part after the first ride glides in from the right, so its mirror image is on the left
+  const twin = (image) => {
+    const mirror = image.cloneNode();
+    mirror.alt = '';
+    mirror.classList.add('mirror');
+    image.after(mirror);
+    return mirror;
+  };
+  twin($('.game > img'));
+  twin($('#view img'));
+
   // Everything is measured beforehand, so moving never has to ask the browser where things are
-  let wide = 1;
+  let wide = 1, bend = 0;
+  const quarter = Math.PI / 2;
+  const between = (least, value, most) => Math.min(Math.max(value, least), most);
+  const push = (element, x, y) => {
+    element.style.transform = x || y ? `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)` : '';
+  };
+  // The page travels along a line: down, a quarter circle, sideways, a quarter circle, down.
+  // `item.start` is where its first bend begins, or its sideways part when nothing comes before it
   const move = (y) => {
-    for (const { track, back, way, top } of rides) {
+    for (const { ride, pin, track, back, way, start, straight, before, after } of rides) {
       if (!way) continue;
-      const done = Math.min(Math.max(y - top, 0), way);
-      track.style.transform = `translate3d(${(back ? done - way : -done).toFixed(2)}px, 0, 0)`;
+      const side = back ? 1 : -1;
+      const first = before ? bend * quarter : 0;
+      let along = y - start, gone = 0;
+      if (before) {
+        const turn = between(0, along / bend, quarter);
+        gone = bend * (1 - Math.cos(turn));
+        // Scrolling already moves everything up by itself, so this is only the difference
+        push(ride, 0, bend * (1 - Math.sin(turn)) - between(0, bend - along, bend));
+        push(before, 0, turn * bend - bend * Math.sin(turn));
+        if (along > 0 && along < first) push(before.glide, side * gone, 0);
+        else if (along >= first || before.moved === ride) push(before.glide, 0, 0);
+        before.moved = along > 0 && along < first ? ride : null;
+      }
+      gone += between(0, along - first, straight);
+      const turn = between(0, (along - first - straight) / bend, quarter);
+      gone += bend * Math.sin(turn);
+      push(pin, 0, -bend * (1 - Math.cos(turn)));
+      push(after, 0, turn < quarter ? bend * Math.cos(turn) - bend * (quarter - turn) : 0);
+      if (turn < quarter) push(after.glide, -side * bend * (1 - Math.sin(turn)), 0);
+      else if (after.turning) push(after.glide, 0, 0);
+      after.turning = turn < quarter;
+      track.style.transform = `translate3d(${(back ? gone - way : -gone).toFixed(2)}px, 0, 0)`;
+      if (back) continue;
+      // The words are far away, so they pass more slowly than the land
+      for (const { word, left } of words) {
+        const place = left - gone;
+        if (Math.abs(place) <= wide * 1.3) word.style.transform = `translate3d(${Math.round(place * -0.22)}px, 0, 0)`;
+      }
     }
-    if (!rides[0].way) return;
-    // The words are far away, so they pass more slowly than the land
-    const along = Math.min(Math.max(y - rides[0].top, 0), rides[0].way);
-    for (const { word, left } of words) {
-      const place = (left - along) / wide;
-      if (Math.abs(place) <= 1.3) word.style.transform = `translate3d(${Math.round(place * wide * -0.22)}px, 0, 0)`;
-    }
+  };
+  // The other way around: where to scroll to have `gone` pixels of a ride behind you
+  const scrollFor = ({ way, start, straight, before }, gone) => {
+    const first = before ? bend : 0;
+    if (gone < first) return start + bend * Math.acos(1 - gone / bend);
+    const rest = Math.min(gone - first - straight, bend);
+    const from = start + first * quarter;
+    return rest <= 0 ? from + gone - first : from + straight + bend * Math.asin(rest / bend);
   };
   const measure = () => {
     const on = !calm() && !small.matches;
     wide = document.documentElement.clientWidth;
+    bend = Math.min(innerHeight * 0.7, wide * 0.34);
     for (const item of rides) {
       item.ride.classList.toggle('on', on);
       item.way = on ? item.track.offsetWidth - wide : 0;
-      // It stands still at the end, while the next part fades in over it
-      item.ride.style.height = on ? `${item.way + innerHeight * 1.24}px` : '';
-      if (!on) item.track.style.transform = '';
+      item.straight = item.way - bend * (item.before ? 2 : 1);
+      // How far you scroll while it stands still. The first bend starts before that
+      item.still = item.straight + bend * quarter + (item.before ? bend * (quarter - 1) : 0);
+      item.ride.style.height = on ? `${item.still + innerHeight}px` : '';
+      if (!on) for (const element of [item.ride, item.pin, item.track, item.before, item.before?.glide, item.after, item.after.glide]) if (element) element.style.transform = '';
     }
-    for (const item of rides) item.top = item.ride.getBoundingClientRect().top + scrollY;
+    for (const item of rides) {
+      item.top = item.ride.offsetTop;
+      item.start = item.top - (item.before ? bend : 0);
+    }
     for (const item of words) {
       item.left = item.scene.offsetLeft;
       if (!on) item.word.style.transform = '';
@@ -153,7 +205,7 @@
     if (calm() || event.ctrlKey || event.shiftKey) return;
     const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
     // Sideways on a touchpad also moves a ride along, but not the rest of the page
-    const riding = rides.find(({ way, top }) => way && scrollY >= top - 1 && scrollY <= top + way + 1);
+    const riding = rides.find(({ way, top, still }) => way && scrollY >= top - 1 && scrollY <= top + still + 1);
     if (sideways && !riding) return;
     event.preventDefault();
     const by = (sideways ? event.deltaX * (riding.back ? -1 : 1) : event.deltaY) * [1, 36, innerHeight][event.deltaMode];
@@ -166,12 +218,15 @@
   // Where the page has to be to see something, also when it is inside a ride
   const placeOf = (element) => {
     const item = rides.find(({ ride, way }) => way && ride !== element && ride.contains(element));
-    // A part starts with a piece that fades in over the one before it
-    if (!item) return element.getBoundingClientRect().top + scrollY + (element.matches('.scene:not(.hill), .screen') ? parseFloat(getComputedStyle(element).marginTop) * -1 : 0);
+    if (!item) {
+      const ride = rides.find((other) => other.ride === element);
+      if (ride?.way) return ride.before ? ride.start + bend * quarter : ride.top;
+      return element.offsetTop;
+    }
     const box = element.getBoundingClientRect();
-    const left = box.left - item.track.getBoundingClientRect().left - Math.max(0, (innerWidth - box.width) / 2);
-    const along = Math.min(Math.max(left, 0), item.way);
-    return item.top + (item.back ? item.way - along : along);
+    const left = box.left - item.track.getBoundingClientRect().left - Math.max(0, (wide - box.width) / 2);
+    const along = between(0, left, item.way);
+    return scrollFor(item, item.back ? item.way - along : along);
   };
   const show = (element) => {
     if (calm()) scrollTo(0, placeOf(element)); else glide(placeOf(element), 6);
@@ -243,6 +298,7 @@
       if (wanted !== version) return; // another one was picked while this one was loading
       const old = [...$('#view').children];
       $('#view').append(back);
+      twin(back);
       $('#front').replaceChildren(...(front ? [front] : []));
       const number = $('#number');
       number.textContent = version;
