@@ -215,7 +215,7 @@ async function tick(env, minute) {
     await count(discord, { guild, channels, live, minute });
     const event = await countDown(discord, { guild, app: application, files: filesFrom(env), live: (path, body) => askLive(env, path, body) })
       .catch((error) => console.error(`Event: ${error.message}`));
-    if (event) console.log(`Made the event "${event.name}", which starts at ${event.scheduled_start_time}`);
+    if (event) console.log(`The event "${event.name}" starts at ${event.scheduled_start_time}`);
     if (minute % 60 === 7) await renewEvents(discord, { guildId: id, botId: application.id }).catch((error) => console.error(`Events: ${error.message}`));
     if (!releases.length) continue;
     const channel = channels.find((c) => c.type === TEXT_CHANNEL && c.name.endsWith('releases'));
