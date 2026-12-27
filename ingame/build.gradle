@@ -86,15 +86,18 @@ subprojects {
         def values = [version: project.version, minecraft: game]
         inputs.properties(values)
         filesMatching('fabric.mod.json') { expand(values) }
-        // The letters and the picture are the launcher's own
+        // The letters are the launcher's own
         from(rootProject.file('../packages/oneclient_app/assets/fonts/GoogleSansFlex')) {
             include 'GoogleSansFlex-Medium.ttf', 'GoogleSansFlex-SemiBold.ttf', 'GoogleSansFlex-WideBold.ttf', 'OFL.txt'
             rename { it.replace('GoogleSansFlex-', '').toLowerCase(Locale.ROOT) }
             into 'assets/arete/font'
         }
-        from(rootProject.file("../data/arete/versions/art/${game}.jpg")) {
-            rename { 'home.jpg' }
-            into 'assets/arete'
+        // The place where you stand on the title screen. A version without its own gets the default one
+        def scene = rootProject.file("scenes/${game}.json").exists() ? game : 'default'
+        from(rootProject.file('scenes')) {
+            include "${scene}.*"
+            rename { it.replace(scene, 'place') }
+            into 'assets/arete/scene'
         }
         from(rootProject.file('../LICENSE'))
     }
