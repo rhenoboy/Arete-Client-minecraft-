@@ -713,10 +713,10 @@ mod tests {
         let updated = with_setting(
             &LauncherSettings::default(),
             "launch_behaviour",
-            Value::String("hide-while-playing".into()),
+            Value::String("close-launcher".into()),
         )
         .unwrap();
-        assert_eq!(updated.launch_behaviour, LaunchBehaviour::HideWhilePlaying);
+        assert_eq!(updated.launch_behaviour, LaunchBehaviour::CloseLauncher);
         assert!(
             with_setting(
                 &LauncherSettings::default(),

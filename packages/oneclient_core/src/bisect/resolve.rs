@@ -726,6 +726,7 @@ mod tests {
     fn meta(id: &str, version: &str, depends: &[(&str, &str)]) -> ModMeta {
         let mut meta = ModMeta {
             id: id.to_string(),
+            name: None,
             version: Version::parse(version),
             provides: Vec::new(),
             depends: Ranges::new(),

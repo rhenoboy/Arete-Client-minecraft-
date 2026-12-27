@@ -8,6 +8,8 @@ pub type Ranges = BTreeMap<String, Vec<Predicate>>;
 #[derive(Debug, Clone)]
 pub struct ModMeta {
     pub id: String,
+    /// How the mod calls itself, for the player to read
+    pub name: Option<String>,
     pub version: Version,
     pub provides: Vec<String>,
     pub depends: Ranges,
@@ -30,6 +32,7 @@ impl ModMeta {
     fn bare(id: String) -> Self {
         Self {
             id,
+            name: None,
             version: Version::Unknown,
             provides: Vec::new(),
             depends: Ranges::new(),
@@ -132,6 +135,11 @@ fn id(value: &str) -> String {
     value.trim().to_ascii_lowercase()
 }
 
+fn readable(name: Option<&str>) -> Option<String> {
+    let name = name?.trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
 fn fabric_ranges(value: Option<&serde_json::Value>) -> Ranges {
     let Some(map) = value.and_then(|v| v.as_object()) else {
         return Ranges::new();
@@ -159,10 +167,11 @@ fn fabric_ranges(value: Option<&serde_json::Value>) -> Ranges {
         .collect()
 }
 
-fn parse_fabric(text: &str) -> Option<ModMeta> {
+pub(crate) fn parse_fabric(text: &str) -> Option<ModMeta> {
     let json: serde_json::Value = serde_json::from_str(text).ok()?;
     let mod_id = json.get("id")?.as_str()?;
     let mut meta = ModMeta::bare(id(mod_id));
+    meta.name = readable(json.get("name").and_then(|v| v.as_str()));
     if let Some(version) = json.get("version").and_then(|v| v.as_str()) {
         meta.version = Version::parse(version);
     }
@@ -208,6 +217,12 @@ fn parse_quilt(text: &str) -> Option<ModMeta> {
     let json: serde_json::Value = serde_json::from_str(text).ok()?;
     let loader = json.get("quilt_loader")?;
     let mut meta = ModMeta::bare(id(loader.get("id")?.as_str()?));
+    meta.name = readable(
+        loader
+            .get("metadata")
+            .and_then(|v| v.get("name"))
+            .and_then(|v| v.as_str()),
+    );
     if let Some(version) = loader.get("version").and_then(|v| v.as_str()) {
         meta.version = Version::parse(version);
     }
@@ -244,6 +259,7 @@ fn parse_forge(text: &str, jar_version: Option<&str>) -> Option<ModMeta> {
     let mods = toml.get("mods")?.as_array()?;
     let first = mods.first()?;
     let mut meta = ModMeta::bare(id(first.get("modId")?.as_str()?));
+    meta.name = readable(first.get("displayName").and_then(|v| v.as_str()));
     let version = first.get("version").and_then(|v| v.as_str()).and_then(|v| {
         if v.contains("${file.jarVersion}") {
             jar_version.map(str::to_string)
@@ -305,6 +321,7 @@ fn parse_legacy(text: &str) -> Option<ModMeta> {
         .or_else(|| json.get("modList")?.as_array())?;
     let first = mods.first()?;
     let mut meta = ModMeta::bare(id(first.get("modid")?.as_str()?));
+    meta.name = readable(first.get("name").and_then(|v| v.as_str()));
     meta.loose_id = true;
     if let Some(version) = first
         .get("version")
@@ -464,12 +481,13 @@ mod tests {
     #[test]
     fn fabric_manifest_keeps_version_ranges() {
         let meta = parse_fabric(
-            r#"{"id":"sodium","version":"0.5.8","provides":["indium-compat"],
+            r#"{"id":"sodium","name":"Sodium","version":"0.5.8","provides":["indium-compat"],
                 "depends":{"fabricloader":">=0.15","fabric-api":["^0.90","^0.91"]},
                 "breaks":{"optifabric":"*"}}"#,
         )
         .unwrap();
         assert_eq!(meta.id, "sodium");
+        assert_eq!(meta.name.as_deref(), Some("Sodium"));
         assert_eq!(meta.provides, vec!["indium-compat"]);
         assert_eq!(meta.depends["fabric-api"].len(), 2);
         assert!(meta.breaks.contains_key("optifabric"));
@@ -481,6 +499,7 @@ mod tests {
             r#"
             [[mods]]
             modId="create"
+            displayName="Create"
             version="${file.jarVersion}"
             [[dependencies.create]]
             modId="flywheel"
@@ -497,6 +516,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(meta.id, "create");
+        assert_eq!(meta.name.as_deref(), Some("Create"));
         assert_eq!(meta.version.to_string(), "0.5.1");
         assert!(meta.depends.contains_key("flywheel"));
         assert!(meta.recommends.contains_key("jei"));
@@ -520,9 +540,11 @@ mod tests {
     #[test]
     fn legacy_forge_reads_required_mods() {
         let meta = parse_legacy(
-            r#"[{"modid":"patcher","version":"1.8.0","requiredMods":["Forge@[11.15,)","oneconfig"]}]"#,
+            r#"[{"modid":"patcher","name":" ","version":"1.8.0",
+                "requiredMods":["Forge@[11.15,)","oneconfig"]}]"#,
         )
         .unwrap();
+        assert!(meta.name.is_none(), "a blank name is no name");
         assert!(meta.depends.contains_key("forge"));
         assert!(meta.depends.contains_key("oneconfig"));
         assert!(

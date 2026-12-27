@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 
@@ -53,6 +53,16 @@ impl Component for ClusterMods {
         );
         let sources = modpack_sources_map(&sources);
         let skipped: HashSet<&String> = shadowed.copies.values().flatten().collect();
+        let mut clashes: HashMap<&String, String> = shadowed
+            .clashing
+            .iter()
+            .filter_map(|(ours, theirs)| {
+                let theirs = items
+                    .iter()
+                    .find(|item| item.hash.as_ref() == Some(theirs))?;
+                Some((ours, theirs.name.clone()))
+            })
+            .collect();
         for item in &mut items {
             item.locked = bisect.is_some();
             item.modpack = item
@@ -63,6 +73,7 @@ impl Component for ClusterMods {
                 continue;
             };
             item.copy_status = skipped.contains(hash).then_some(CopyStatus::Skipped);
+            item.clashes_with = clashes.remove(hash);
             item.bisect_role = bisect.as_ref().and_then(|status| status.role_of(hash));
         }
         let present: HashSet<&String> =

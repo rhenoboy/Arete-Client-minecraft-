@@ -30,9 +30,13 @@ use crate::game::diagnosis::{
 use crate::state::LauncherState;
 pub use imcs::PlanKind as BisectPlanKind;
 use imcs::{Outcome, Plan, State, Test};
-use meta::{ClassIndex, ModMeta};
+use meta::ClassIndex;
+pub(crate) use meta::ModMeta;
+#[cfg(test)]
+pub(crate) use meta::parse_fabric as parse_fabric_meta;
+pub(crate) use resolve::is_implicit;
 use resolve::{Catalog, Set};
-use version::Predicate;
+pub(crate) use version::{Predicate, Version};
 
 #[derive(Debug, Error)]
 pub enum BisectError {
@@ -1527,15 +1531,23 @@ impl JarEntries {
 }
 
 async fn mod_meta(state: &Arc<LauncherState>, hash: &str, file_name: &str) -> Option<ModMeta> {
-    if let Some(known) = MOD_META
-        .lock()
-        .ok()
-        .and_then(|cache| cache.get(hash).cloned())
-    {
+    if let Some(known) = known_meta(hash) {
         return Some(known);
     }
     let path = artifact_path(state, hash).await?;
-    let meta = meta::read_mod(&path, file_name).await?;
+    jar_meta(hash, &path, file_name).await
+}
+
+fn known_meta(hash: &str) -> Option<ModMeta> {
+    MOD_META.lock().ok()?.get(hash).cloned()
+}
+
+/// What a mod says about itself and the mods packed in it, read from its jar once
+pub(crate) async fn jar_meta(hash: &str, path: &Path, file_name: &str) -> Option<ModMeta> {
+    if let Some(known) = known_meta(hash) {
+        return Some(known);
+    }
+    let meta = meta::read_mod(path, file_name).await?;
     if let Ok(mut cache) = MOD_META.lock() {
         cache.insert(hash.to_string(), meta.clone());
     }

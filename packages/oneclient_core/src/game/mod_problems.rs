@@ -45,9 +45,18 @@ const FABRIC_API_LEGACY_ID: &str = "fabric";
 const FABRIC_API_BASE: &str = "fabric-api-base";
 const FABRIC_REQUIRES: &str = " requires ";
 const FABRIC_MISSING_SUFFIX: &str = ", which is missing!";
-const FABRIC_WRONG_VERSION: &str = ", but only the wrong version is present: ";
+const FABRIC_WRONG_VERSION: [&str; 2] = [
+    ", but only the wrong version is present: ",
+    ", but only the wrong versions are present: ",
+];
 const FABRIC_INCOMPATIBLE: &str = " is incompatible with ";
-const FABRIC_MATCHING_PRESENT: &str = ", but a matching version is present: ";
+/// The wording up to Fabric Loader 0.19 and the two of 0.20
+const FABRIC_CONFLICTING_PRESENT: [&str; 4] = [
+    ", but a matching version is present: ",
+    ", but matching versions are present: ",
+    ", yet a conflicting version is present: ",
+    ", yet conflicting versions are present: ",
+];
 const FABRIC_LEGACY_MARKER: &str = "Could not find required mod: ";
 const FORGE_LEGACY_LISTS: [&str; 2] = ["requires mods [", "requires ["];
 const FORGE_MOD_ID: &str = "Mod ID: '";
@@ -526,11 +535,16 @@ pub(crate) fn is_mod_load_line(line: &str) -> bool {
 
 fn is_fabric_requirement_line(line: &str) -> bool {
     line.contains(FABRIC_REQUIRES)
-        && (line.contains(FABRIC_MISSING_SUFFIX) || line.contains(FABRIC_WRONG_VERSION))
+        && (line.contains(FABRIC_MISSING_SUFFIX) || split_at(line, &FABRIC_WRONG_VERSION).is_some())
 }
 
 fn is_fabric_incompatibility_line(line: &str) -> bool {
-    line.contains(FABRIC_INCOMPATIBLE) && line.contains(FABRIC_MATCHING_PRESENT)
+    line.contains(FABRIC_INCOMPATIBLE) && split_at(line, &FABRIC_CONFLICTING_PRESENT).is_some()
+}
+
+/// Splits at whichever of the markers the text has
+fn split_at<'a>(text: &'a str, markers: &[&str]) -> Option<(&'a str, &'a str)> {
+    markers.iter().find_map(|marker| text.split_once(marker))
 }
 
 #[must_use]
@@ -714,7 +728,7 @@ fn fabric_requirement(line: &str) -> Option<ModProblem> {
         if let Some(spec) = rest.trim_end().strip_suffix(FABRIC_MISSING_SUFFIX) {
             (spec, ModProblemKind::Missing, None)
         } else {
-            let (spec, present) = rest.split_once(FABRIC_WRONG_VERSION)?;
+            let (spec, present) = split_at(rest, &FABRIC_WRONG_VERSION)?;
             (spec, ModProblemKind::WrongVersion, fabric_present(present))
         };
 
@@ -731,7 +745,7 @@ fn fabric_requirement(line: &str) -> Option<ModProblem> {
 fn fabric_incompatibility(line: &str) -> Option<ModProblem> {
     let (head, rest) = line.split_once(FABRIC_INCOMPATIBLE)?;
     let required_by = fabric_requirer(head)?;
-    let (spec, present) = rest.split_once(FABRIC_MATCHING_PRESENT)?;
+    let (spec, present) = split_at(rest, &FABRIC_CONFLICTING_PRESENT)?;
 
     let (wanted, dependency) = match fabric_target(spec) {
         Some(found) => found,
@@ -1038,6 +1052,20 @@ mod tests {
                 Some("26.2")
             )]
         );
+
+        let several = "\t - Mod 'Iris' (iris) 1.8.0 requires version 0.6.0 or later of mod \
+                       'Sodium' (sodium), but only the wrong versions are present: 0.5.3, 0.5.8!";
+        assert!(is_mod_load_line(several));
+        assert_eq!(
+            brief(&problems_in(several)),
+            vec![expect(
+                WrongVersion,
+                "Sodium",
+                Some("Iris"),
+                Some("0.6.0 or later"),
+                Some("0.5.3, 0.5.8")
+            )]
+        );
     }
 
     #[test]
@@ -1053,6 +1081,41 @@ mod tests {
                 dependency: ModRef::with_id("OptiFabric", "optifabric").at(Some("1.14.3")),
                 wanted: None,
             }]
+        );
+    }
+
+    // Fabric Loader 0.20 words this differently from the versions before it
+    #[test]
+    fn newer_fabric_names_both_mods_of_an_incompatible_pair() {
+        let line = "\t - Mod 'Cull Fewer Leaves' (cull-fewer-leaves) 1.1.3 is incompatible with \
+                    any version of mod 'More Culling' (moreculling), yet a conflicting version is \
+                    present: 1.9.2!";
+
+        assert!(is_mod_load_line(line));
+        assert_eq!(
+            problems_in(line),
+            vec![ModProblem {
+                kind: Incompatible,
+                required_by: Some(
+                    ModRef::with_id("Cull Fewer Leaves", "cull-fewer-leaves").at(Some("1.1.3"))
+                ),
+                dependency: ModRef::with_id("More Culling", "moreculling").at(Some("1.9.2")),
+                wanted: None,
+            }]
+        );
+
+        let several = "\t - Mod 'Sodium' (sodium) 0.6.0 is incompatible with any version before \
+                       1.7 of mod 'Iris' (iris), yet conflicting versions are present: 1.5, 1.6!";
+        assert!(is_mod_load_line(several));
+        assert_eq!(
+            brief(&problems_in(several)),
+            vec![expect(
+                Incompatible,
+                "Iris",
+                Some("Sodium"),
+                Some("older than 1.7"),
+                Some("1.5, 1.6")
+            )]
         );
     }
 

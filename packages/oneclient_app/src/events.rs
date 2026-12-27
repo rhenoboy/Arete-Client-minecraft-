@@ -22,6 +22,10 @@ const GAME_LOG_FLUSH: Duration = Duration::from_millis(120);
 
 const COALESCE_BUDGET: usize = 1024;
 
+/// Every version of the game writes this right after it opened its window, when the loading bar
+/// starts. The process itself runs up to a minute before that, with nothing to see yet
+const GAME_WINDOW_OPEN: &str = "Reloading ResourceManager: ";
+
 pub struct EventPump {
     pub events: EventReceiver,
     pub signals: mpsc::UnboundedReceiver<PumpSignal>,
@@ -37,6 +41,7 @@ impl EventPump {
         let mut game_flush: Option<tokio::time::Instant> = None;
         let mut pending_logs = Vec::new();
         let mut launched: HashSet<i64> = HashSet::new();
+        let mut opened: HashSet<i64> = HashSet::new();
         let mut playing: Option<i64> = None;
 
         loop {
@@ -105,9 +110,11 @@ impl EventPump {
                     } else if game_flush.is_none() {
                         game_flush = Some(tokio::time::Instant::now() + GAME_LOG_FLUSH);
                     }
-                    if folded.saw_stage {
+                    if folded.saw_stage || !folded.opened.is_empty() {
                         launched.extend(&folded.launched);
-                        playing = crate::platform::follow_game(&self.station, &launched, playing);
+                        opened.retain(|id| !folded.launched.contains(id));
+                        opened.extend(folded.opened.iter().filter(|id| launched.contains(id)));
+                        playing = crate::platform::follow_game(&self.station, &opened, playing);
                     }
                     if folded.crashed {
                         crate::platform::focus_window();
@@ -196,6 +203,9 @@ impl EventPump {
                     stages.push((cluster_id, stage));
                 }
                 Event::Game(GameEvent::Log { cluster_id, line }) => {
+                    if line.contains(GAME_WINDOW_OPEN) {
+                        folded.opened.push(cluster_id);
+                    }
                     logs.push((cluster_id, line));
                 }
                 Event::Game(GameEvent::Failed {
@@ -583,6 +593,8 @@ struct Folded {
     saw_stage: bool,
     crashed: bool,
     launched: Vec<i64>,
+    /// Games whose window is on screen now
+    opened: Vec<i64>,
     clusters: bool,
     java: bool,
     accounts: bool,
