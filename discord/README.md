@@ -1,34 +1,30 @@
 # Arete Discord bot
 
-The bot of the Arete Client Discord server. It uses [discord.js](https://discord.js.org).
+The bot of the Arete Client Discord server. It runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/),
+within the free plan, so no computer has to stay on. It uses no libraries.
 
 | What | How |
 |---|---|
-| Build the server | The owner types `/setup`. It adds the roles, channels, rules, pings and AutoMod from [`src/layout.js`](src/layout.js). It is safe to run again: it only adds what is missing and never deletes anything |
-| Welcome | New members get a short message in `#general` |
+| Build the server | An empty server is built within 5 minutes after the bot is added: roles, channels, rules, pings and AutoMod from [`src/layout.js`](src/layout.js). The owner can type `/setup` to add what is missing later. Nothing is ever deleted |
+| Welcome | Discord's own welcome messages, in `#general` |
 | Pings | Buttons in `#start-here` turn the release and news pings on and off |
 | Support | A button in `#help` opens a private ticket with the team |
-| New versions | Looks at the GitHub releases every 10 minutes and posts new ones in `#releases` |
+| New versions | Looks at the GitHub releases every 5 minutes and posts new ones in `#releases` |
 | `/download` | The newest public version |
 
-## Run it
+Discord calls the bot when something happens, so the bot shows as offline in the member list. That is normal.
 
-You need [Node.js](https://nodejs.org) 22 or newer.
+## Put it online
 
-```sh
-npm ci
-npm start
-```
+1. In Cloudflare: **Workers & Pages > Create > Import a repository**. Choose this repository and set the root directory to `discord`.
+   After that, every change on `main` goes online by itself.
+2. In the Worker: **Settings > Variables and Secrets**. Add a secret `DISCORD_TOKEN` with the token from the
+   [Discord developer site](https://discord.com/developers/applications). Never put it in a file or on GitHub.
+3. Open the address of the Worker once. That connects it to Discord and shows the link to add the bot to a server.
 
-The first time it asks for the bot token. It is kept in `%APPDATA%\Arete\DiscordBot` (Linux: `~/.config/Arete/DiscordBot`),
-together with what the bot remembers. Never put the token in this folder or on GitHub. `DISCORD_TOKEN` works too.
-
-On the [Discord developer site](https://discord.com/developers/applications), turn on **Server Members Intent** under Bot.
-Without it everything works except the bot's own welcome message; Discord then posts its own.
-
-The bot asks for exactly the permissions in `BOT_PERMISSIONS`, not for Administrator. It works for as long as it runs.
+The bot asks for exactly the permissions in `P` in `src/layout.js`, not for Administrator. It only builds servers of its owner.
 
 ## Change it
 
 - `npm test` runs the bot against a small stand-in for Discord.
-- `npm run bundle` makes `dist/`: the bot in a few files that only need Node.js, with a start file for Windows.
+- `npm run check` builds it the way Cloudflare does, without putting it online.

@@ -1,195 +1,153 @@
 // Builds the server from layout.js. Safe to run again: it finds what is already there by
 // name, only adds what is missing, and never deletes a channel, role or message.
+import { OutOfTime } from './discord.js';
 import {
-  ActionRowBuilder, AttachmentBuilder, AutoModerationActionType, AutoModerationRuleEventType,
-  AutoModerationRuleKeywordPresetType, AutoModerationRuleTriggerType, ButtonBuilder, ButtonStyle,
-  ChannelType, EmbedBuilder, GuildSystemChannelFlags, PermissionFlagsBits as P,
-} from 'discord.js';
-import { BOT_PERMISSIONS, CATEGORIES, GITHUB, GOLD, ROLES, RULES, TEXT } from './layout.js';
+  BOT_PERMISSIONS, CATEGORIES, CATEGORY, FOUNDER, P, ROLES, TEXT_CHANNEL, bits, helpPanel, startPanel,
+} from './layout.js';
 
-const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
-
-export function missingPermissions(guild) {
-  return guild.members.me.permissions.missing(BOT_PERMISSIONS);
-}
+const REASON = 'Arete setup';
+// "💬・general" is still "general"
+const plain = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const sameName = (a, b) => plain(a) === plain(b);
 
 export function overwritesFor(access, ids) {
-  const bot = {
-    id: ids.bot,
-    allow: [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.AttachFiles, P.ReadMessageHistory, P.CreatePrivateThreads, P.SendMessagesInThreads],
-  };
-  const silent = [P.SendMessages, P.CreatePublicThreads, P.CreatePrivateThreads];
+  const entry = (id, type, allow, deny = 0n) => ({ id, type, allow: String(allow), deny: String(deny) });
+  const everyone = (allow, deny) => entry(ids.everyone, 0, allow, deny);
+  const bot = entry(ids.bot, 1, bits(P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory, P.CreatePrivateThreads, P.SendMessagesInThreads));
+  const silent = bits(P.SendMessages, P.CreatePublicThreads, P.CreatePrivateThreads);
   switch (access) {
-    case 'read':
-      return [{ id: ids.everyone, deny: silent }, { id: ids.team, allow: [P.SendMessages] }, bot];
-    case 'help':
-      return [{ id: ids.everyone, deny: silent, allow: [P.SendMessagesInThreads] }, bot];
-    case 'team':
-      return [{ id: ids.everyone, deny: [P.ViewChannel] }, { id: ids.team, allow: [P.ViewChannel] }, bot];
-    default:
-      return [];
+    case 'read': return [everyone(0n, silent), entry(ids.team, 0, P.SendMessages), bot];
+    case 'help': return [everyone(P.SendMessagesInThreads, silent), bot];
+    case 'team': return [everyone(0n, P.ViewChannel), entry(ids.team, 0, P.ViewChannel), bot];
+    default: return [];
   }
 }
 
-export function startMessage(banner) {
-  const files = banner ? [new AttachmentBuilder(banner, { name: 'arete.gif' })] : [];
-  const about = new EmbedBuilder().setColor(GOLD).setTitle(TEXT.startTitle).setDescription(TEXT.start);
-  if (banner) about.setImage('attachment://arete.gif');
-  const rules = new EmbedBuilder().setColor(GOLD).setTitle('Rules')
-    .setDescription(RULES.map((rule, i) => `${i + 1}. ${rule}`).join('\n'));
-  const pings = new EmbedBuilder().setColor(GOLD).setTitle('Your pings')
-    .setDescription(TEXT.pings).setFooter({ text: TEXT.disclaimer });
-  const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('ping:releases').setLabel('Releases').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('ping:news').setLabel('News').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setLabel('GitHub').setStyle(ButtonStyle.Link).setURL(GITHUB),
-  );
-  return { embeds: [about, rules, pings], components: [row], files };
+const roleBody = (spec) => ({
+  name: spec.name, permissions: String(spec.permissions ?? 0n), hoist: spec.hoist ?? false,
+  ...(spec.color ? { colors: { primary_color: spec.color } } : {}),
+});
+
+const RULES = [
+  { name: 'Arete: no invites', trigger_type: 1, trigger_metadata: { keyword_filter: ['*discord.gg/*', '*discord.com/invite/*', '*discordapp.com/invite/*'] } },
+  { name: 'Arete: no spam', trigger_type: 3 },
+  { name: 'Arete: no mass pings', trigger_type: 5, trigger_metadata: { mention_total_limit: 6 } },
+  { name: 'Arete: no slurs or NSFW', trigger_type: 4, trigger_metadata: { presets: [2, 3] } },
+];
+
+// True for a server that is still empty, or where a build was cut off
+export function needsBuild(guild, channels) {
+  const has = (name) => guild.roles.some((r) => sameName(r.name, name));
+  return !channels.some((c) => c.type === TEXT_CHANNEL) || (has(ROLES.team.name) && !has(FOUNDER.name));
 }
 
-export function helpMessage() {
-  return {
-    embeds: [new EmbedBuilder().setColor(GOLD).setTitle(TEXT.helpTitle).setDescription(TEXT.help)],
-    components: [new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ticket:open').setLabel('Open a ticket').setStyle(ButtonStyle.Primary),
-    )],
-  };
+async function panel(discord, channelId, botId, prefix, message) {
+  const recent = await discord.get(`/channels/${channelId}/messages?limit=50`);
+  const old = recent.find((m) => m.author.id === botId
+    && m.components?.some((r) => r.components?.some((c) => c.custom_id?.startsWith(prefix))));
+  if (old) await discord.patch(`/channels/${channelId}/messages/${old.id}`, message);
+  else await discord.send(channelId, message);
 }
 
-async function ensureRoles(guild, saved, done) {
-  await guild.roles.fetch();
-  const roles = {};
-  for (const [key, spec] of Object.entries(ROLES)) {
-    let role = guild.roles.cache.get(saved.roles?.[key]) ?? guild.roles.cache.find((r) => sameName(r.name, spec.name));
-    if (!role) {
-      role = await guild.roles.create({
-        name: spec.name, colors: spec.color ? { primaryColor: spec.color } : undefined,
-        hoist: spec.hoist ?? false, permissions: spec.permissions, reason: 'Arete setup',
-      });
-      done.push(`role ${spec.name}`);
-    }
-    roles[key] = role.id;
-  }
-  return roles;
-}
-
-async function ensureChannels(guild, saved, ids, done) {
-  await guild.channels.fetch();
-  const channels = {};
-  for (const category of CATEGORIES) {
-    const isTeam = category.channels.every((c) => c.access === 'team');
-    let parent = guild.channels.cache.find((c) => c.type === ChannelType.GuildCategory && sameName(c.name, category.name));
-    if (!parent) {
-      parent = await guild.channels.create({
-        name: category.name, type: ChannelType.GuildCategory,
-        permissionOverwrites: isTeam ? overwritesFor('team', ids) : [], reason: 'Arete setup',
-      });
-      done.push(`category ${category.name}`);
-    }
-    for (const spec of category.channels) {
-      const type = spec.type ?? ChannelType.GuildText;
-      let channel = guild.channels.cache.get(saved.channels?.[spec.key])
-        ?? guild.channels.cache.find((c) => c.type === type && sameName(c.name, spec.name));
-      if (!channel) {
-        channel = await guild.channels.create({
-          name: spec.name, type, parent: parent.id, topic: spec.topic,
-          permissionOverwrites: overwritesFor(spec.access, ids), reason: 'Arete setup',
-        });
-        done.push(`#${spec.name}`);
-      }
-      channels[spec.key] = channel.id;
-    }
-  }
-  return channels;
-}
-
-// Edits the message from an earlier run, or posts a new one.
-async function ensurePanel(guild, channelId, messageId, payload) {
-  const channel = guild.channels.cache.get(channelId);
-  if (messageId) {
-    const old = await channel.messages.fetch(messageId).catch(() => null);
-    if (old) return (await old.edit({ ...payload, attachments: [] })).id;
-  }
-  return (await channel.send(payload)).id;
-}
-
-async function ensureAutoMod(guild, teamId, logId, done) {
-  const block = { type: AutoModerationActionType.BlockMessage };
-  const alert = { type: AutoModerationActionType.SendAlertMessage, metadata: { channel: logId } };
-  const wanted = [
-    {
-      name: 'Arete: no invites', triggerType: AutoModerationRuleTriggerType.Keyword,
-      triggerMetadata: { keywordFilter: ['*discord.gg/*', '*discord.com/invite/*', '*discordapp.com/invite/*'] },
-    },
-    { name: 'Arete: no spam', triggerType: AutoModerationRuleTriggerType.Spam },
-    {
-      name: 'Arete: no mass pings', triggerType: AutoModerationRuleTriggerType.MentionSpam,
-      triggerMetadata: { mentionTotalLimit: 6 },
-    },
-    {
-      name: 'Arete: no slurs or NSFW', triggerType: AutoModerationRuleTriggerType.KeywordPreset,
-      triggerMetadata: { presets: [AutoModerationRuleKeywordPresetType.Slurs, AutoModerationRuleKeywordPresetType.SexualContent] },
-    },
-  ];
-  const existing = await guild.autoModerationRules.fetch();
-  const problems = [];
-  for (const rule of wanted) {
-    const single = rule.triggerType !== AutoModerationRuleTriggerType.Keyword;
-    if (existing.some((r) => r.name === rule.name || (single && r.triggerType === rule.triggerType))) continue;
-    try {
-      await guild.autoModerationRules.create({
-        ...rule, eventType: AutoModerationRuleEventType.MessageSend, actions: [block, alert],
-        enabled: true, exemptRoles: [teamId], reason: 'Arete setup',
-      });
-      done.push(rule.name);
-    } catch (error) {
-      problems.push(`${rule.name}: ${error.message}`);
-    }
-  }
-  return problems;
-}
-
-export async function setupGuild(guild, saved, { startBanner, serverBanner, welcomesItself }) {
-  const missing = missingPermissions(guild);
-  if (missing.length) throw new Error(`I miss these permissions: ${missing.join(', ')}. Invite me again with the link from the bot window.`);
-
+/** Returns what was added, what did not work, and whether the build is finished. */
+export async function buildServer(discord, { guild, channels, app, origin, banner }) {
   const done = [];
   const problems = [];
-  const roles = await ensureRoles(guild, saved, done);
-  const ids = { everyone: guild.roles.everyone.id, team: roles.team, bot: guild.members.me.id };
-
-  const everyone = guild.roles.everyone;
-  if (everyone.permissions.has(P.MentionEveryone)) {
-    await everyone.setPermissions(everyone.permissions.remove(P.MentionEveryone), 'Arete setup');
-    done.push('@everyone pings only for the team');
+  try {
+    await build();
+    return { done, problems, finished: true };
+  } catch (error) {
+    if (!(error instanceof OutOfTime)) throw error;
+    return { done, problems, finished: false };
   }
 
-  const owner = await guild.fetchOwner();
-  if (!owner.roles.cache.has(roles.founder)) await owner.roles.add(roles.founder, 'Arete setup');
+  async function build() {
+    const base = `/guilds/${guild.id}`;
+    const me = await discord.get(`${base}/members/${app.id}`);
+    const everyone = guild.roles.find((r) => r.id === guild.id);
+    const mine = guild.roles.filter((r) => me.roles.includes(r.id)).reduce((all, r) => all | BigInt(r.permissions), BigInt(everyone.permissions));
+    const isAdmin = mine & (1n << 3n);
+    const missing = Object.keys(P).filter((name) => !isAdmin && !(mine & P[name]));
+    if (missing.length) throw new Error(`I miss these permissions: ${missing.join(', ')}. Invite me again with the link on my page.`);
 
-  const channels = await ensureChannels(guild, saved, ids, done);
-  const messages = {
-    start: await ensurePanel(guild, channels.start, saved.messages?.start, startMessage(startBanner)),
-    help: await ensurePanel(guild, channels.help, saved.messages?.help, helpMessage()),
-  };
+    const roles = {};
+    for (const [key, spec] of Object.entries(ROLES)) {
+      let role = guild.roles.find((r) => sameName(r.name, spec.name));
+      if (!role) {
+        role = await discord.post(`${base}/roles`, roleBody(spec), REASON);
+        done.push(`role ${spec.name}`);
+      }
+      roles[key] = role.id;
+    }
+    if (BigInt(everyone.permissions) & P.MentionEveryone) {
+      await discord.patch(`${base}/roles/${guild.id}`, { permissions: String(BigInt(everyone.permissions) & ~P.MentionEveryone) }, REASON);
+      done.push('@everyone pings only for the team');
+    }
 
-  // Discord's own join messages, or the bot's: never both.
-  await guild.edit({
-    systemChannel: channels.general,
-    systemChannelFlags: welcomesItself
-      ? [GuildSystemChannelFlags.SuppressJoinNotifications, GuildSystemChannelFlags.SuppressGuildReminderNotifications]
-      : [GuildSystemChannelFlags.SuppressGuildReminderNotifications],
-    reason: 'Arete setup',
-  });
-  if (serverBanner && !guild.banner && guild.features.includes('BANNER')) {
-    try {
-      await guild.setBanner(serverBanner, 'Arete setup');
-      done.push('server banner');
-    } catch (error) {
-      problems.push(`Server banner: ${error.message}`);
+    const ids = { everyone: guild.id, team: roles.team, bot: app.id };
+    const found = {};
+    for (const category of CATEGORIES) {
+      let parent = channels.find((c) => c.type === CATEGORY && sameName(c.name, category.name));
+      const absent = category.channels.filter((spec) => {
+        const channel = channels.find((c) => c.type === (spec.type ?? TEXT_CHANNEL) && sameName(c.name, spec.name));
+        if (channel) found[spec.key] = channel.id;
+        return !channel;
+      });
+      if (!parent && absent.length) {
+        const hidden = category.channels.every((c) => c.access === 'team');
+        parent = await discord.post(`${base}/channels`, {
+          name: category.name, type: CATEGORY, permission_overwrites: hidden ? overwritesFor('team', ids) : [],
+        }, REASON);
+      }
+      for (const spec of absent) {
+        const channel = await discord.post(`${base}/channels`, {
+          name: spec.name, type: spec.type ?? TEXT_CHANNEL, parent_id: parent.id, topic: spec.topic,
+          permission_overwrites: overwritesFor(spec.access, ids),
+        }, REASON);
+        found[spec.key] = channel.id;
+        done.push(`#${spec.name}`);
+      }
+    }
+
+    await panel(discord, found.start, app.id, 'ping:', startPanel(origin, roles));
+    await panel(discord, found.help, app.id, 'ticket-open:', helpPanel(roles));
+
+    // Discord itself says hello to new members, in #general (flag 1 would turn that off)
+    if (guild.system_channel_id !== found.general || guild.system_channel_flags & 1) {
+      await discord.patch(base, { system_channel_id: found.general, system_channel_flags: guild.system_channel_flags & ~1 }, REASON);
+      done.push('welcome messages');
+    }
+    if (!guild.banner && guild.features.includes('BANNER')) {
+      const image = await banner().catch(() => null);
+      if (image) await attempt('server banner', () => discord.patch(base, { banner: image }, REASON));
+    }
+
+    const existing = await discord.get(`${base}/auto-moderation/rules`);
+    for (const rule of RULES) {
+      const once = rule.trigger_type !== 1;
+      if (existing.some((r) => r.name === rule.name || (once && r.trigger_type === rule.trigger_type))) continue;
+      await attempt(rule.name, () => discord.post(`${base}/auto-moderation/rules`, {
+        ...rule, event_type: 1, enabled: true, exempt_roles: [roles.team],
+        actions: [{ type: 1 }, { type: 2, metadata: { channel_id: found.log } }],
+      }, REASON));
+    }
+
+    // Last, because this role is the sign that everything above is there
+    let founder = guild.roles.find((r) => sameName(r.name, FOUNDER.name));
+    if (!founder) {
+      founder = await discord.post(`${base}/roles`, roleBody(FOUNDER), REASON);
+      done.push(`role ${FOUNDER.name}`);
+      await discord.put(`${base}/members/${guild.owner_id}/roles/${founder.id}`, undefined, REASON);
     }
   }
 
-  problems.push(...await ensureAutoMod(guild, roles.team, channels.log, done));
-  return { saved: { ...saved, roles, channels, messages }, done, problems };
+  async function attempt(name, action) {
+    try {
+      await action();
+      done.push(name);
+    } catch (error) {
+      if (error instanceof OutOfTime) throw error;
+      problems.push(`${name}: ${error.message}`);
+    }
+  }
 }

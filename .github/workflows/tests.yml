@@ -37,4 +37,4 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: npm ci
       - run: npm test
-      - run: npm run bundle
+      - run: npm run check

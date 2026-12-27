@@ -1,28 +1,33 @@
-// What the server looks like: roles, channels, texts. /setup builds this.
-import { ChannelType, PermissionFlagsBits as P } from 'discord.js';
-
+// What the server looks like: roles, channels, texts. The bot builds this.
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
 export const GITHUB = `https://github.com/${REPO}`;
 
+export const TEXT_CHANNEL = 0;
+export const VOICE_CHANNEL = 2;
+export const CATEGORY = 4;
+export const PRIVATE_THREAD = 12;
+
+// The names and bits are Discord's own
+export const P = {
+  ManageChannels: 1n << 4n, ManageGuild: 1n << 5n, AddReactions: 1n << 6n, ViewChannel: 1n << 10n,
+  SendMessages: 1n << 11n, ManageMessages: 1n << 13n, EmbedLinks: 1n << 14n, AttachFiles: 1n << 15n,
+  ReadMessageHistory: 1n << 16n, MentionEveryone: 1n << 17n, ManageRoles: 1n << 28n, ManageThreads: 1n << 34n,
+  CreatePublicThreads: 1n << 35n, CreatePrivateThreads: 1n << 36n, SendMessagesInThreads: 1n << 38n, ModerateMembers: 1n << 40n,
+};
+export const bits = (...list) => list.reduce((all, bit) => all | bit, 0n);
+
 // Everything the bot needs. It can only hand out permissions that it has itself,
 // so the ones of the Team role are in here too. No Administrator, no kick, no ban.
-export const BOT_PERMISSIONS = [
-  P.ViewChannel, P.ManageChannels, P.ManageRoles, P.ManageGuild,
-  P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads, P.CreatePrivateThreads,
-  P.EmbedLinks, P.AttachFiles, P.AddReactions, P.ReadMessageHistory,
-  P.MentionEveryone, P.ManageMessages, P.ManageThreads, P.ModerateMembers,
-];
+export const BOT_PERMISSIONS = bits(...Object.values(P));
 
 export const ROLES = {
-  founder: { name: 'Founder', color: GOLD, hoist: true, permissions: [] },
-  team: {
-    name: 'Team', color: 0xe8e4da, hoist: true,
-    permissions: [P.ManageMessages, P.ManageThreads, P.ModerateMembers],
-  },
-  releases: { name: 'Release pings', permissions: [] },
-  news: { name: 'News pings', permissions: [] },
+  team: { name: 'Team', color: 0xe8e4da, hoist: true, permissions: bits(P.ManageMessages, P.ManageThreads, P.ModerateMembers) },
+  releases: { name: 'Release pings' },
+  news: { name: 'News pings' },
 };
+// Made last: as long as it is missing, the build is not finished
+export const FOUNDER = { name: 'Founder', color: GOLD, hoist: true };
 
 // access: 'open' = everyone talks, 'read' = only the team posts, 'help' = tickets only, 'team' = hidden
 export const CATEGORIES = [
@@ -52,15 +57,15 @@ export const CATEGORIES = [
   {
     name: 'Voice',
     channels: [
-      { key: 'lounge', name: 'Lounge', access: 'open', type: ChannelType.GuildVoice },
-      { key: 'party', name: 'Party', access: 'open', type: ChannelType.GuildVoice },
+      { key: 'lounge', name: 'Lounge', access: 'open', type: VOICE_CHANNEL },
+      { key: 'party', name: 'Party', access: 'open', type: VOICE_CHANNEL },
     ],
   },
   {
     name: 'Team',
     channels: [
       { key: 'team', name: 'team-chat', access: 'team', topic: 'Only the team sees this.' },
-      { key: 'log', name: 'bot-log', access: 'team', topic: 'What the bot did.' },
+      { key: 'log', name: 'bot-log', access: 'team', topic: 'What the spam filter stopped.' },
     ],
   },
 ];
@@ -82,6 +87,31 @@ export const TEXT = {
   helpTitle: 'Need a hand?',
   help: 'Press the button and a private ticket opens. Only you and the team can see it.\n\n'
     + 'Handy to have ready: your Minecraft version, what you did and what went wrong.',
-  ticket: (user) => `Hi ${user}! Tell us what is going on and add a screenshot if you can. Someone from the team will reply here.`,
-  welcome: (user, start) => `Welcome ${user}! Everything you need is in ${start}.`,
+  ticket: (userId) => `Hi <@${userId}>! Tell us what is going on and add a screenshot if you can. Someone from the team will reply here.`,
 };
+
+export const COMMANDS = [
+  {
+    name: 'setup', description: 'Build the Arete server. Adds what is missing, deletes nothing.',
+    default_member_permissions: String(1n << 3n), contexts: [0], integration_types: [0],
+  },
+  { name: 'download', description: 'Get the newest version of Arete Client.', contexts: [0], integration_types: [0] },
+];
+
+const button = (custom_id, label, style = 1) => ({ type: 2, custom_id, label, style });
+export const link = (label, url) => ({ type: 2, style: 5, label, url });
+export const row = (...components) => ({ type: 1, components });
+
+export const startPanel = (origin, roles) => ({
+  embeds: [
+    { color: GOLD, title: TEXT.startTitle, description: TEXT.start, image: origin ? { url: `${origin}/start-here.gif` } : undefined },
+    { color: GOLD, title: 'Rules', description: RULES.map((rule, i) => `${i + 1}. ${rule}`).join('\n') },
+    { color: GOLD, title: 'Your pings', description: TEXT.pings, footer: { text: TEXT.disclaimer } },
+  ],
+  components: [row(button(`ping:${roles.releases}`, 'Releases'), button(`ping:${roles.news}`, 'News'), link('GitHub', GITHUB))],
+});
+export const helpPanel = (roles) => ({
+  embeds: [{ color: GOLD, title: TEXT.helpTitle, description: TEXT.help }],
+  components: [row(button(`ticket-open:${roles.team}`, 'Open a ticket'))],
+});
+export const closeButton = (userId) => row(button(`ticket-close:${userId}`, 'Close ticket', 2));
