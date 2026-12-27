@@ -2315,7 +2315,12 @@ async fn seed_bundle_with_pack(state: &LauncherState, m: BundleManifest) {
     std::fs::create_dir_all(&dir).unwrap();
     let mut empty_zip = b"PK\x05\x06".to_vec();
     empty_zip.extend([0u8; 18]);
-    std::fs::write(dir.join(format!("{name}.mrpack")), empty_zip).unwrap();
+    // The tests run together and share this file, so it may never be seen half written
+    static COPIES: AtomicUsize = AtomicUsize::new(0);
+    let copy = COPIES.fetch_add(1, Ordering::SeqCst);
+    let staged = dir.join(format!("{name}-{copy}.staged"));
+    std::fs::write(&staged, empty_zip).unwrap();
+    std::fs::rename(staged, dir.join(format!("{name}.mrpack"))).unwrap();
 }
 
 #[tokio::test]
