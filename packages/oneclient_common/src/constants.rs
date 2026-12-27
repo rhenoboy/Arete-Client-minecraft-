@@ -4,7 +4,7 @@ pub const DUMMY_REPLACE_NEWLINE: &str = "\n";
 /// their own version of this app needs their own: docs/microsoft-login.md
 pub const MICROSOFT_CLIENT_ID: &str = match option_env!("ARETE_MICROSOFT_CLIENT_ID") {
     Some(id) if !id.is_empty() => id,
-    _ => "e1374276-452a-43f7-a1f4-4e590346d56d",
+    _ => "4e9c45d5-ab54-4b20-bd4e-9061107033a7",
 };
 pub const MINECRAFT_SCOPES: &str = "XboxLive.SignIn XboxLive.offline_access";
 /// Set at build time, or by the player under Settings > APIs

@@ -9,7 +9,7 @@ Every match, every build, a little better than the last.
 
 ![The home screen](docs/img/home.jpg)
 
-> **Early version.** Mojang still has to approve Arete Client for [Microsoft sign-in](docs/microsoft-login.md), so you can look around but not play yet.
+> **Early version.** Expect rough edges.
 
 ## What it does
 
