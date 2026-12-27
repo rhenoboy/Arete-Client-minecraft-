@@ -2630,10 +2630,8 @@ async fn launch(actions: &Actions, cluster_id: ClusterId, extra_jvm_arg: Option<
     let current = match state.auth.default_account().await {
         Ok(Some(current)) => current,
         Ok(None) => {
-            events.game_failed(
-                cluster_id,
-                t("oneclient.actions.launch.no_account").to_string(),
-            );
+            crate::account_prompt::ask_to_sign_in(actions).await;
+            events.game_stage(cluster_id, oneclient_events::LaunchStage::Exited);
             return;
         }
         Err(err) => {

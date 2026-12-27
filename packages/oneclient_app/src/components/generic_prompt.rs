@@ -1,17 +1,18 @@
 //! Fallback renderer for prompts no dedicated overlay claims
 //! Without it an unrendered prompt leaves the core blocked on `ask()` blocking all later prompts
 
-use freya::prelude::*;
+use freya::{prelude::*, router::RouterContext};
 use oneclient_events::{Answer, ChoiceInput, ChoiceStyle};
 use oneclient_java::JAVA_CHOICE_DOWNLOAD;
 
 use crate::account_prompt::{
-    ACCOUNT_CHOICE_NEVER, ACCOUNT_CHOICE_SWITCH, NICK_MARK, nick_paragraph,
+    ACCOUNT_CHOICE_NEVER, ACCOUNT_CHOICE_SIGN_IN, ACCOUNT_CHOICE_SWITCH, NICK_MARK, nick_paragraph,
 };
 use crate::components::{Button, OVERLAY_BASE_LEVEL, OverlayPopup};
 use crate::hooks::{use_dispatch, use_notifications_snapshot};
 use crate::microsoft_java::MICROSOFT_JAVA_CHOICE_INSTALL;
 use crate::notifications::PendingPromptView;
+use crate::routes::Route;
 use crate::theme::{colors, rounded, text_size};
 use crate::ui::border_all_color;
 use crate::updater::UPDATE_CHOICE_INSTALL;
@@ -109,7 +110,12 @@ impl Component for GenericPromptOverlay {
                     );
                     dispatch.answer_prompt(Answer::new(id));
                 }
-                None => dispatch.answer_prompt(Answer::new(id)),
+                None => {
+                    dispatch.answer_prompt(Answer::new(id));
+                    if id == ACCOUNT_CHOICE_SIGN_IN {
+                        let _ = RouterContext::get().push(Route::SettingsAccounts {});
+                    }
+                }
             });
             if trailing {
                 trailing_button = Some(button.width(Size::fill()));
@@ -220,6 +226,7 @@ mod tests {
             vec![Choice::new("launch", "Launch anyway")],
             vec![Choice::primary("verify", "Verify and repair")],
             vec![Choice::danger("delete", "Delete")],
+            vec![Choice::primary(ACCOUNT_CHOICE_SIGN_IN, "Sign in")],
             Vec::new(),
         ] {
             assert!(
