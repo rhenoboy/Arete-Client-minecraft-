@@ -2,6 +2,8 @@ package io.github.rhenoboy.arete.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.rhenoboy.arete.ui.hud.Clicks;
+import io.github.rhenoboy.arete.ui.party.PartyScreen;
+import io.github.rhenoboy.arete.ui.party.Social;
 import io.github.rhenoboy.arete.ui.screen.AreteMenuScreen;
 import io.github.rhenoboy.arete.ui.screen.Backdrop;
 import net.fabricmc.api.ClientModInitializer;
@@ -17,13 +19,18 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 public final class AreteUi implements ClientModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger("Arete UI");
     public static final Settings SETTINGS = Settings.load();
+    public static final KeyMapping.Category KEYS =
+        KeyMapping.Category.register(Identifier.fromNamespaceAndPath("arete", "arete"));
 
     @Override
     public void onInitializeClient() {
         Backdrop.prepare();
-        var group = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("arete", "arete"));
         KeyMapping menu = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.arete.menu", InputConstants.KEY_RSHIFT, group));
+            new KeyMapping("key.arete.menu", InputConstants.KEY_RSHIFT, KEYS));
+        if (Social.exists()) {
+            KeyMappingHelper.registerKeyMapping(PartyScreen.KEY);
+            ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Social.stop());
+        }
         if (Boolean.getBoolean("arete.check")) {
             // For testing: finds every change that does not fit this Minecraft version at the start of the game
             ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
@@ -33,6 +40,12 @@ public final class AreteUi implements ClientModInitializer {
         }
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             Clicks.tick();
+            Social.tick();
+            while (PartyScreen.KEY.consumeClick()) {
+                if (mc.gui.screen() == null) {
+                    PartyScreen.open(null);
+                }
+            }
             while (menu.consumeClick()) {
                 if (mc.gui.screen() == null) {
                     mc.gui.setScreen(new AreteMenuScreen(null));

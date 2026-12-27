@@ -11,6 +11,7 @@ Minecraft's own screen comes back.
 | `draw` | Draws round shapes, letters and pictures on real pixels, sharp at every GUI scale |
 | `screen` | Arete's own screens |
 | `hud` | What you see while you play, and the logo before names |
+| `party` | Friends and the party, with the small online service in [`service`](../service) |
 | `mixin` | Hangs all of it in Minecraft |
 
 The words on Arete's own screens are always English, whatever language Minecraft is set to (`Words`).

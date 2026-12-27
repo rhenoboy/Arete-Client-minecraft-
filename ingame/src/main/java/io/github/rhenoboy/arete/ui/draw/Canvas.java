@@ -140,12 +140,17 @@ public final class Canvas implements AutoCloseable {
 
     /** The face of a player skin with its hat, round on the dark edge. */
     public void face(Identifier skin, float x, float y, float size) {
+        this.face(skin, x, y, size, Look.PAGE);
+    }
+
+    /** The face of a player skin, round on something of the color `behind`. */
+    public void face(Identifier skin, float x, float y, float size, int behind) {
         int px = this.pixels(size), x0 = this.px(x), y0 = this.px(y);
         this.blit(skin, x0, y0, px, px, 8, 8, 8, 8, 64, 64, -1);
         this.blit(skin, x0, y0, px, px, 40, 8, 8, 8, 64, 64, -1);
         Identifier outside = hole((px + 1) / 2);
         int full = (px + 1) / 2 * 2;
-        this.blit(outside, x0, y0, full, full, 0, 0, full, full, full, full, Look.PAGE);
+        this.blit(outside, x0, y0, full, full, 0, 0, full, full, full, full, behind);
     }
 
     /** A round line. */

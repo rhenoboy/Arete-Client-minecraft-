@@ -20,6 +20,10 @@ public final class Words {
         return Component.literal(get(key, with));
     }
 
+    public static boolean has(String key) {
+        return ENGLISH.containsKey(key);
+    }
+
     public static String get(String key, Object... with) {
         String text = ENGLISH.get(key);
         if (text == null) {
