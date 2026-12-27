@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 
 /** What the player chose, saved in config/arete-ui.json. */
@@ -30,6 +32,8 @@ public final class Settings {
     public boolean ownName = true;
     /** Things on the screen while you play, by name. */
     public Map<String, Place> hud = new HashMap<>();
+    /** What has a star in the Mods screen. */
+    public Set<String> favourites = new HashSet<>();
     /** When you last joined a server, by address. */
     public Map<String, Long> servers = new HashMap<>();
 
@@ -38,6 +42,15 @@ public final class Settings {
         public boolean on;
         public float x;
         public float y;
+        public float size = 1;
+        /** The dark pill behind it. */
+        public boolean glass = true;
+        /** Which of {@link io.github.rhenoboy.arete.ui.hud.HudPart#INKS}. */
+        public int ink;
+
+        /** For Gson: what an older file does not have keeps its value from here. */
+        private Place() {
+        }
 
         public Place(boolean on, float x, float y) {
             this.on = on;
@@ -51,6 +64,7 @@ public final class Settings {
             Settings settings = GSON.fromJson(Files.readString(FILE), Settings.class);
             if (settings != null) {
                 settings.hud = settings.hud == null ? new HashMap<>() : settings.hud;
+                settings.favourites = settings.favourites == null ? new HashSet<>() : settings.favourites;
                 settings.servers = settings.servers == null ? new HashMap<>() : settings.servers;
                 return settings;
             }

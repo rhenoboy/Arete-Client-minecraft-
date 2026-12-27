@@ -98,6 +98,42 @@ public record Pixels(int width, int height, int[] argb) {
         return out;
     }
 
+    /** A part of the picture. */
+    public Pixels cut(int x, int y, int w, int h) {
+        Pixels out = new Pixels(w, h);
+        for (int row = 0; row < h; row++) {
+            System.arraycopy(this.argb, (y + row) * this.width + x, out.argb, row * w, w);
+        }
+        return out;
+    }
+
+    /** The same picture with round corners. */
+    public Pixels rounded(float r) {
+        Pixels out = new Pixels(this.width, this.height);
+        for (int i = 0; i < this.argb.length; i++) {
+            float x = i % this.width + 0.5f, y = i / this.width + 0.5f;
+            float outX = Math.max(0, r - Math.min(x, this.width - x)), outY = Math.max(0, r - Math.min(y, this.height - y));
+            float in = Math.clamp(r + 0.5f - (float) Math.hypot(outX, outY), 0, 1);
+            out.argb[i] = this.argb[i] & 0xFFFFFF | Math.round((this.argb[i] >>> 24) * in) << 24;
+        }
+        return out;
+    }
+
+    /** The color of the picture. Bright colors count for more than grey. */
+    public int mainColor() {
+        double r = 0, g = 0, b = 0, all = 0;
+        for (int color : this.argb) {
+            int cr = color >> 16 & 255, cg = color >> 8 & 255, cb = color & 255;
+            double weight = (color >>> 24) / 255.0 * (Math.max(cr, Math.max(cg, cb)) - Math.min(cr, Math.min(cg, cb)) + 4);
+            r += cr * weight;
+            g += cg * weight;
+            b += cb * weight;
+            all += weight;
+        }
+        return all == 0 ? 0xFF808080
+            : 0xFF000000 | (int) Math.round(r / all) << 16 | (int) Math.round(g / all) << 8 | (int) Math.round(b / all);
+    }
+
     /** How much of a pixel lies in the circle with radius r that touches the top left corner. */
     static float covered(int x, int y, float r) {
         return Math.clamp(r + 0.5f - (float) Math.hypot(x + 0.5f - r, y + 0.5f - r), 0, 1);

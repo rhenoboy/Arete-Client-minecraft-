@@ -33,9 +33,13 @@ public final class Textures {
 
     /** Makes a picture once and keeps it. */
     public static Identifier keep(String name, Supplier<Pixels> make) {
+        return keep(name, make, false);
+    }
+
+    public static Identifier keep(String name, Supplier<Pixels> make, boolean smooth) {
         Identifier id = KEPT.get(name);
         if (id == null) {
-            id = upload(make.get(), false);
+            id = upload(make.get(), smooth);
             KEPT.put(name, id);
         }
         return id;

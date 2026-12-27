@@ -43,33 +43,39 @@ public enum HudPart {
         void content(Canvas canvas, Minecraft mc, float x, float y) {
             String text = mc.player == null ? "120  64  -38"
                 : mc.player.getBlockX() + "  " + mc.player.getBlockY() + "  " + mc.player.getBlockZ();
-            canvas.text(text, x + this.width / 2, y + this.height / 2, 15, Letters.SEMI, Look.TEXT, Canvas.Align.CENTER);
+            this.write(canvas, text, x + this.width / 2, y + this.height / 2, 15, this.ink(), Canvas.Align.CENTER);
         }
     },
     KEYS(0.01f, 0.6f, 132, 132) {
         @Override
         void draw(Canvas canvas, Minecraft mc, float x, float y) {
             var options = mc.options;
-            key(canvas, x + 46, y, 40, options.keyUp);
-            key(canvas, x, y + 46, 40, options.keyLeft);
-            key(canvas, x + 46, y + 46, 40, options.keyDown);
-            key(canvas, x + 92, y + 46, 40, options.keyRight);
-            key(canvas, x, y + 92, 132, options.keyJump);
+            this.key(canvas, x + 46, y, 40, options.keyUp);
+            this.key(canvas, x, y + 46, 40, options.keyLeft);
+            this.key(canvas, x + 46, y + 46, 40, options.keyDown);
+            this.key(canvas, x + 92, y + 46, 40, options.keyRight);
+            this.key(canvas, x, y + 92, 132, options.keyJump);
         }
 
-        private static void key(Canvas canvas, float x, float y, float wide, KeyMapping key) {
+        private void key(Canvas canvas, float x, float y, float wide, KeyMapping key) {
             boolean down = key.isDown();
-            canvas.round(x, y, wide, 40, 14, down ? Look.GOLD : Look.GLASS);
-            int color = down ? Look.INK : Look.TEXT;
+            if (down || this.place().glass) {
+                canvas.round(x, y, wide, 40, 14, down ? Look.GOLD : Look.GLASS);
+            }
+            int color = down ? Look.INK : this.ink();
             if (wide > 40) {
                 canvas.pill(x + wide / 2 - 22, y + 18, 44, 4, color);
             } else {
                 String name = canvas.fit(key.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT), 16, Letters.SEMI, 34);
-                canvas.text(name, x + 20, y + 20, 16, Letters.SEMI, color, Canvas.Align.CENTER);
+                this.write(canvas, name, x + 20, y + 20, 16, color, Canvas.Align.CENTER);
             }
         }
     };
 
+    /** The colors a player can choose from. */
+    public static final int[] INKS = {Look.TEXT, Look.GOLD, 0xFF8FD6FF, 0xFF9BE28B, 0xFFFF9C8A, 0xFFD3AEFF};
+
+    private final String id = this.name().toLowerCase(Locale.ROOT);
     private final float startX;
     private final float startY;
     public final float width;
@@ -83,23 +89,45 @@ public enum HudPart {
     }
 
     public String id() {
-        return this.name().toLowerCase(Locale.ROOT);
+        return this.id;
     }
 
     public Place place() {
-        return AreteUi.SETTINGS.hud.computeIfAbsent(this.id(), id -> new Place(false, this.startX, this.startY));
+        return AreteUi.SETTINGS.hud.computeIfAbsent(this.id, id -> new Place(false, this.startX, this.startY));
+    }
+
+    public float wide() {
+        return this.width * this.place().size;
+    }
+
+    public float high() {
+        return this.height * this.place().size;
+    }
+
+    int ink() {
+        return INKS[Math.clamp(this.place().ink, 0, INKS.length - 1)];
+    }
+
+    /** Letters, with a shadow when there is no pill behind them. */
+    void write(Canvas canvas, String text, float x, float y, float size, int color, Canvas.Align align) {
+        if (!this.place().glass) {
+            canvas.text(text, x + 1.2f, y + 1.2f, size, Letters.SEMI, Look.fade(Look.PAGE, 0.75f), align);
+        }
+        canvas.text(text, x, y, size, Letters.SEMI, color, align);
     }
 
     public float x(Canvas canvas) {
-        return this.place().x * (canvas.width - this.width);
+        return this.place().x * (canvas.width - this.wide());
     }
 
     public float y(Canvas canvas) {
-        return this.place().y * (canvas.height - this.height);
+        return this.place().y * (canvas.height - this.high());
     }
 
     void draw(Canvas canvas, Minecraft mc, float x, float y) {
-        canvas.pill(x, y, this.width, this.height, Look.GLASS);
+        if (this.place().glass) {
+            canvas.pill(x, y, this.width, this.height, Look.GLASS);
+        }
         this.content(canvas, mc, x, y);
     }
 
@@ -110,8 +138,8 @@ public enum HudPart {
     void value(Canvas canvas, float x, float y, String number, String unit) {
         float first = canvas.textWidth(number, 16, Letters.SEMI), second = canvas.textWidth(unit, 12, Letters.SEMI);
         float left = x + (this.width - first - second - 6) / 2, middle = y + this.height / 2;
-        canvas.text(number, left, middle, 16, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
-        canvas.text(unit, left + first + 6, middle, 12, Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.LEFT);
+        this.write(canvas, number, left, middle, 16, this.ink(), Canvas.Align.LEFT);
+        this.write(canvas, unit, left + first + 6, middle, 12, Look.mix(this.ink(), Look.TEXT_DIM, 0.45f), Canvas.Align.LEFT);
     }
 
     /** In the game: everything that is on. */
@@ -127,14 +155,15 @@ public enum HudPart {
         try (Canvas canvas = Canvas.open(graphics)) {
             for (HudPart part : values()) {
                 if (part.place().on) {
-                    part.draw(canvas, mc, part.x(canvas), part.y(canvas));
+                    part.preview(canvas, part.x(canvas), part.y(canvas), part.place().size);
                 }
             }
         }
     }
 
-    /** On a card or while moving it. */
-    public void preview(Canvas canvas, float x, float y) {
-        this.draw(canvas, Minecraft.getInstance(), x, y);
+    public void preview(Canvas canvas, float x, float y, float size) {
+        try (Canvas own = canvas.zoomed(x, y, size)) {
+            this.draw(own, Minecraft.getInstance(), 0, 0);
+        }
     }
 }

@@ -1,5 +1,7 @@
 package io.github.rhenoboy.arete.ui.draw;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -33,6 +35,21 @@ public final class Canvas implements AutoCloseable {
         graphics.pose().scale(pixel, pixel);
     }
 
+    private Canvas(Canvas from, float x, float y, float zoom) {
+        this.graphics = from.graphics;
+        this.unit = from.unit * zoom;
+        this.width = from.width / zoom;
+        this.height = from.height / zoom;
+        this.alpha = from.alpha;
+        this.graphics.pose().pushMatrix();
+        this.graphics.pose().translate(from.px(x), from.px(y));
+    }
+
+    /** A canvas on this one that starts at x, y and draws everything bigger or smaller. */
+    public Canvas zoomed(float x, float y, float zoom) {
+        return new Canvas(this, x, y, zoom);
+    }
+
     public static Canvas open(GuiGraphicsExtractor graphics) {
         return new Canvas(graphics, unitNow());
     }
@@ -58,6 +75,15 @@ public final class Canvas implements AutoCloseable {
     @Override
     public void close() {
         this.graphics.pose().popMatrix();
+    }
+
+    /** Nothing outside this shows, until {@link #unclip()}. */
+    public void clip(float x, float y, float w, float h) {
+        this.graphics.enableScissor(this.px(x), this.px(y), this.px(x + w), this.px(y + h));
+    }
+
+    public void unclip() {
+        this.graphics.disableScissor();
     }
 
     /** Everything drawn from now on is this see-through. */
@@ -91,6 +117,24 @@ public final class Canvas implements AutoCloseable {
     public void shade(float x, float y, float w, float h, int top, int bottom) {
         this.graphics.fillGradient(this.px(x), this.px(y), this.px(x + w), this.px(y + h),
             Look.fade(top, this.alpha), Look.fade(bottom, this.alpha));
+    }
+
+    /** From this color at the left to nothing at the right. */
+    public void sideShade(float x, float y, float w, float h, int color) {
+        Identifier ramp = Textures.keep("ramp", () -> {
+            Pixels out = new Pixels(256, 1);
+            for (int i = 0; i < 256; i++) {
+                float left = 1 - i / 255f;
+                out.argb()[i] = Math.round(255 * left * left * (3 - 2 * left)) << 24 | 0xFFFFFF;
+            }
+            return out;
+        });
+        this.blit(ramp, this.px(x), this.px(y), this.px(w), this.px(h), 0, 0, 256, 1, 256, 1, color);
+    }
+
+    /** A picture in any size. */
+    public void picture(Identifier id, int w, int h, float x, float y, float wide, float high) {
+        this.blit(id, this.px(x), this.px(y), this.px(x + wide) - this.px(x), this.px(y + high) - this.px(y), 0, 0, w, h, w, h, -1);
     }
 
     private static Identifier disc(int r) {
@@ -130,6 +174,12 @@ public final class Canvas implements AutoCloseable {
 
     public void pill(float x, float y, float w, float h, int color) {
         this.round(x, y, w, h, Math.min(w, h) / 2, color);
+    }
+
+    /** A picture that was made for exactly this size, see {@link #pixels(float)}. */
+    public void image(Identifier id, float x, float y, float w, float h) {
+        int wide = this.pixels(w), high = this.pixels(h);
+        this.blit(id, this.px(x), this.px(y), wide, high, 0, 0, wide, high, wide, high, -1);
     }
 
     /** A round picture that was made for exactly this size, see {@link #pixels(float)}. */
@@ -237,6 +287,28 @@ public final class Canvas implements AutoCloseable {
         this.hollow(right - step, bottom - step, cut, color);
     }
 
+    /** A panel with a round step for a button cut out of the top right corner. */
+    public void panel(float x, float y, float w, float h, float r, float step, int color) {
+        this.round(x, y, w - step, h, r, color);
+        this.round(x, y + step, w, h - step, r, color);
+        this.rect(x + w - step - r, y + step, r, h - step - r, color);
+        int c = this.px(Math.min(r, step / 2));
+        this.blit(hole(c), this.px(x + w - step), this.px(y + step) - c, c, c, 0, c, c, c, 2 * c, 2 * c, color);
+    }
+
+    /** Soft light from the middle that is gone at the edges. */
+    public void glow(float x, float y, float w, float h, int color) {
+        Identifier id = Textures.keep("glow", () -> {
+            Pixels out = new Pixels(128, 128);
+            for (int i = 0; i < out.argb().length; i++) {
+                float far = (float) Math.min(1, Math.hypot(i % 128 - 63.5, i / 128 - 63.5) / 64);
+                out.argb()[i] = Math.round(255 * (1 - far) * (1 - far) * (1 + 2 * far)) << 24 | 0xFFFFFF;
+            }
+            return out;
+        }, true);
+        this.blit(id, this.px(x), this.px(y), this.px(w), this.px(h), 0, 0, 128, 128, 128, 128, color);
+    }
+
     private void hollow(float x, float y, float r, int color) {
         int c = this.px(r);
         this.blit(hole(c), this.px(x), this.px(y), c, c, 0, 0, c, c, 2 * c, 2 * c, color);
@@ -320,6 +392,29 @@ public final class Canvas implements AutoCloseable {
             text = text.substring(0, text.offsetByCodePoints(text.length(), -1)).stripTrailing();
         }
         return text + "\u2026";
+    }
+
+    /** Cuts a text into lines. What does not fit in the last line ends with dots. */
+    public List<String> lines(String text, float size, Letters face, float width, int most) {
+        List<String> lines = new ArrayList<>();
+        String line = "";
+        String[] words = clean(text).strip().split("\\s+");
+        for (int i = 0; i < words.length; i++) {
+            String longer = line.isEmpty() ? words[i] : line + " " + words[i];
+            if (line.isEmpty() || this.textWidth(longer, size, face) <= width) {
+                line = longer;
+                continue;
+            }
+            if (lines.size() == most - 1) {
+                line = longer + " \u2026";
+                break;
+            }
+            lines.add(line);
+            line = words[i];
+        }
+        lines.add(line);
+        lines.replaceAll(each -> this.fit(each, size, face, width));
+        return lines;
     }
 
     private static String clean(String text) {
