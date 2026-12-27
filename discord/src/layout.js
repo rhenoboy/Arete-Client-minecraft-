@@ -12,7 +12,7 @@ export const GITHUB = `https://github.com/${REPO}`;
 // GitHub are not posted. On the day itself: make this true and raise LOOK
 export const OUT = false;
 // The moment it comes out, like '2027-01-31T20:00:00+01:00'. The welcome channel then counts down to it
-export const LAUNCH = null;
+export const LAUNCH = '2026-12-29T20:00:00+01:00';
 // A video in public/ for the welcome channel, shown as long as Arete is not out
 const VIDEO = null;
 
