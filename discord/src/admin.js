@@ -199,7 +199,7 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
     case 'event-make': return changeLater(async () => {
       try {
         const event = await makeEvent(discord, {
-          guildId, fields: readPreview(interaction.message), starts: target, lasts: extra, image: await files.picture('event'), reason: `Admin panel, by ${me}`,
+          guildId, fields: readPreview(interaction.message), starts: target, lasts: extra, image: await files.picture('event.jpg'), reason: `Admin panel, by ${me}`,
         });
         await log(`made the event **${event.name}**`);
         return note(`**The event is there**\nhttps://discord.com/events/${guildId}/${event.id}`);

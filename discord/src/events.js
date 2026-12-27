@@ -93,7 +93,7 @@ export async function countDown(discord, { guild, app, files, live }) {
   // Someone of the team was first
   const there = events.some((e) => Date.parse(e.scheduled_start_time) === Date.parse(LAUNCH));
   const event = there ? null : await makeEvent(discord, {
-    guildId: guild.id, fields: { ...COMING, link: GITHUB }, starts: 'launch', lasts: DAY, image: await files.picture('event'), reason: 'Counting down to the launch',
+    guildId: guild.id, fields: { ...COMING, link: GITHUB }, starts: 'launch', lasts: DAY, image: await files.picture('event.jpg'), reason: 'Counting down to the launch',
   });
   await live('/made', { name: LAUNCH, done: true });
   return event;

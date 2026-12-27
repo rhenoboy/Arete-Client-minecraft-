@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 4;
+export const LOOK = 5;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -53,6 +53,15 @@ export const ROLES = {
 };
 // Made last: as long as it is missing, the build is not finished
 export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: true };
+
+// The bot's own role "Arete Client" can only be changed by a person. This one gives its name a color
+export const BOT_ROLE = { name: 'Official bot', color: 0xd9982b, second: 0xffdd8c, hoist: true, icon: 'role.png' };
+// "About me" on the bot's profile
+export const ABOUT = () => [
+  '**Minecraft, clean and fast.**', 'The ART of a Minecraft client.', '',
+  OUT ? 'Out now, free for Windows.' : `${LAUNCH ? `Out <t:${Date.parse(LAUNCH) / 1000}:R>` : 'Coming soon'}. Free, for Windows.`,
+  `[See the code on GitHub](${GITHUB})`,
+].join('\n');
 
 // access: 'open' = everyone talks, 'read' = only the team posts, 'help' = only the bot posts, and people talk in threads, 'team' = hidden, 'panel' = hidden and only the bot posts
 // 'locked' = a voice channel that nobody can join. counted: how to know one whose name has numbers in it

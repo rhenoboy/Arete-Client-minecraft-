@@ -113,6 +113,9 @@ test('an empty server is built by itself, and no run costs more than the free pl
   assert.equal(world.guild.system_channel_flags & 1, 0);
   assert.equal(BigInt(role('@everyone').permissions) & P.MentionEveryone, 0n);
   assert.deepEqual(world.members[OWNER], [role('Founder').id]);
+  assert.ok(world.members[BOT].includes(role('Official bot').id));
+  assert.ok(world.profile.banner);
+  assert.match(world.app.description, /clean and fast/);
 
   const denied = (name) => BigInt(channel(name).permission_overwrites.find((o) => o.id === GUILD)?.deny ?? 0);
   assert.ok(denied('welcome') & P.SendMessages);
@@ -689,7 +692,8 @@ test('the lock stops everyone but the team, and opens again', async () => {
   assert.equal(of('general', GUILD), undefined);
   await use('admin:lock-now:on');
   assert.ok(BigInt(of('bug-reports', GUILD).deny) & P.SendMessagesInThreads);
-  for (const name of ['general', 'screenshots', 'ideas']) {
+  assert.ok(BigInt(of('ideas', GUILD).deny) & P.SendMessagesInThreads);
+  for (const name of ['general', 'screenshots']) {
     assert.ok(BigInt(of(name, GUILD).deny) & P.SendMessages, name);
     assert.ok(BigInt(of(name, role('Team').id).allow) & P.SendMessages, name);
   }
