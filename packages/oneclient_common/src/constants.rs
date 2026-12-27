@@ -1,10 +1,10 @@
 pub const DUMMY_REPLACE_NEWLINE: &str = "\n";
 
-/// Arete Client's own Microsoft app id. It is public by design, but it has to be ours:
-/// sign-in stays off until a build sets `ARETE_MICROSOFT_CLIENT_ID`
+/// The Microsoft app of Arete Client. It is public by design, but whoever makes
+/// their own version of this app needs their own: docs/microsoft-login.md
 pub const MICROSOFT_CLIENT_ID: &str = match option_env!("ARETE_MICROSOFT_CLIENT_ID") {
-    Some(id) => id,
-    None => "",
+    Some(id) if !id.is_empty() => id,
+    _ => "e1374276-452a-43f7-a1f4-4e590346d56d",
 };
 pub const MINECRAFT_SCOPES: &str = "XboxLive.SignIn XboxLive.offline_access";
 /// Set at build time, or by the player under Settings > APIs

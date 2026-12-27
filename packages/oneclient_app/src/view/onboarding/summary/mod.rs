@@ -2,7 +2,7 @@ use freya::prelude::*;
 use freya::router::RouterContext;
 use oneclient_core::clusters::Cluster;
 use oneclient_core::images::BACKGROUND_IMAGE_EDGE;
-use oneclient_core::{ImportTarget, MigrationSource, SentryExclusion};
+use oneclient_core::{BundleArchive, ImportTarget, MigrationSource, SentryExclusion};
 use oneclient_db::models::OverrideType;
 
 use crate::components::ART_PREVIEW_EDGE;
@@ -20,12 +20,12 @@ use crate::view::onboarding::{bundle_plan, matching_new_cluster_id};
 mod view;
 use view::{SummaryView, summary_view};
 
-#[derive(Clone, PartialEq)]
 struct ClusterPlan {
     cluster_id: i64,
     /// `(bundle_name, package_id, override)` for every file whose fate differs from the manifest default
     overrides: Vec<(String, String, OverrideType)>,
     choices: Vec<(String, bool)>,
+    archives: Vec<BundleArchive>,
 }
 
 #[derive(PartialEq)]
@@ -181,6 +181,7 @@ fn build_plans(
                 cluster_id: cb.cluster.id,
                 overrides,
                 choices,
+                archives: cb.archives.clone(),
             }
         })
         .collect()
@@ -306,6 +307,12 @@ async fn apply_overrides(plan: &ClusterPlan) -> oneclient_core::LauncherResult<(
         &state.services.content(),
     )
     .await?;
+    oneclient_content::bundles::leave_off_optional_mods(
+        plan.cluster_id,
+        &plan.archives,
+        &state.services.content(),
+    )
+    .await?;
     Ok(())
 }
 
@@ -314,7 +321,6 @@ mod tests {
     use super::*;
     use crate::view::onboarding::pkg_key;
     use crate::view::onboarding::test_support::{archive, cluster, file};
-    use oneclient_core::BundleArchive;
     use std::collections::HashSet;
 
     fn skyblock() -> BundleArchive {

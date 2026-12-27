@@ -191,7 +191,7 @@ fn main() {
 
     // Debug builds emit unoptimized async code that can overflow the default 2MB stack
     #[cfg(debug_assertions)]
-    builder.thread_stack_size(3 * 1024 * 1024);
+    builder.thread_stack_size(16 * 1024 * 1024);
 
     crash_report::stage("starting the async runtime");
     let rt = builder.build().unwrap();

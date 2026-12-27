@@ -1,25 +1,55 @@
-name: Try the installer
+name: Try another sign-in app
 
 on:
   push:
     branches: [try-windows]
 
 permissions:
-  actions: read
-  contents: write
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_PROFILE_RELEASE_LTO: thin
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+  # A public app id, not a secret: Settings > Secrets and variables > Actions > Variables
+  ARETE_MICROSOFT_CLIENT_ID: 4e9c45d5-ab54-4b20-bd4e-9061107033a7
 
 jobs:
-  try:
+  build:
     runs-on: windows-latest
-    timeout-minutes: 12
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Get the installer
-        run: gh run download 52045690617 -R $env:GITHUB_REPOSITORY -n Arete-Client-Windows -D target/release
-      - name: Check it
-        run: |
-          $t = Get-Date
-          ./distribution/windows/check-installer.ps1 *>&1 | Tee-Object out.txt
-          Write-Host "::notice title=check::$((Get-Content out.txt) -join ' %0A') in $([int]((Get-Date)-$t).TotalSeconds) s, left: $(Test-Path "$env:LOCALAPPDATA/Arete Client/arete-client.exe")"
+
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          cache-namespace: windows
+
+      - name: Install cargo-packager
+        uses: ./.github/actions/install-cargo-tool
+        with:
+          tool: cargo-packager
+          version: 0.11.8
+
+      - name: Build
+        run: cargo build --locked --release -p oneclient_app
+
+      - name: Add the Visual C++ runtime
+        run: python distribution/windows/bundle-crt.py --arch x64
+
+      - name: Make the installer
+        env:
+          CI: 'true'
+        run: cargo packager --release --formats nsis --verbose
+
+      - name: Install, open and remove it
+        run: ./distribution/windows/check-installer.ps1
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Arete-Client-Windows
+          path: target/release/*-setup.exe
+          if-no-files-found: error

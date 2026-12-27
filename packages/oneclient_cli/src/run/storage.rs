@@ -15,7 +15,7 @@ const LISTED_CLUSTERS: usize = 10;
 
 #[derive(Debug, Clone, Subcommand, Serialize, Deserialize)]
 pub enum StorageCommand {
-    /// Show how much space OneClient uses
+    /// Show how much space Arete Client uses
     Report {
         #[arg(long)]
         json: bool,

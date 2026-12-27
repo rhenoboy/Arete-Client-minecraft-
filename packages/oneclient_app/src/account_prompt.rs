@@ -1,5 +1,7 @@
+use std::sync::atomic::AtomicBool;
+
 use freya::prelude::*;
-use oneclient_auth::{AuthResult, MinecraftAccount, sign_in_available};
+use oneclient_auth::{AuthResult, MinecraftAccount};
 use oneclient_core::LauncherState;
 use oneclient_core::clusters::{account_prompt_skipped, last_account, set_account_prompt_skipped};
 use oneclient_db::models::ClusterId;
@@ -14,6 +16,9 @@ use crate::theme::MINECRAFT_FONT;
 pub const ACCOUNT_CHOICE_SWITCH: &str = "account.switch";
 pub const ACCOUNT_CHOICE_NEVER: &str = "account.never";
 pub const ACCOUNT_CHOICE_SIGN_IN: &str = "account.sign_in";
+
+/// The player chose to sign in on Play, the accounts page starts with that instead of asking again
+pub static SIGN_IN_REQUEST: AtomicBool = AtomicBool::new(false);
 
 pub const NICK_MARK: char = '\u{2}';
 
@@ -101,38 +106,20 @@ pub async fn choose_before_launch(
 
 /// Play without an account is no error the player only has to sign in first
 pub async fn ask_to_sign_in(actions: &Actions) {
-    if let Err(err) = actions
-        .events()
-        .ask(sign_in_prompt(sign_in_available()))
-        .await
-    {
+    let prompt = Prompt::new(
+        t("oneclient.account_prompt.sign_in.title"),
+        t("oneclient.account_prompt.sign_in.body"),
+    )
+    .option(
+        Choice::primary(
+            ACCOUNT_CHOICE_SIGN_IN,
+            t("oneclient.account_prompt.sign_in.button"),
+        ),
+        (),
+    )
+    .dismiss(t("oneclient.account_prompt.cancel"));
+    if let Err(err) = actions.events().ask(prompt).await {
         tracing::warn!(error = %err, "could not ask to sign in");
-    }
-}
-
-fn sign_in_prompt(available: bool) -> Prompt<()> {
-    if available {
-        Prompt::new(
-            t("oneclient.account_prompt.sign_in.title"),
-            t("oneclient.account_prompt.sign_in.body"),
-        )
-        .option(
-            Choice::primary(
-                ACCOUNT_CHOICE_SIGN_IN,
-                t("oneclient.account_prompt.sign_in.button"),
-            ),
-            (),
-        )
-        .dismiss(t("oneclient.account_prompt.cancel"))
-    } else {
-        Prompt::new(
-            t("oneclient.account_prompt.not_ready.title"),
-            t("oneclient.onboarding.account.unavailable"),
-        )
-        .option(
-            Choice::primary("account.ok", t("oneclient.account_prompt.not_ready.ok")),
-            (),
-        )
     }
 }
 

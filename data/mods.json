@@ -1,5 +1,5 @@
 {
-  "about": "The mods Arete Client offers. A name is a Modrinth slug, or a list to try in order. 'on' decides if the player gets it by default. build.py picks the pinned version from versions/<minecraft>.json.",
+  "about": "The mods Arete Client offers. A name is a Modrinth slug, or a list to try in order. 'on' decides if the player gets it by default. build.py picks the pinned version from versions/<minecraft>.json. 'needs' names the helpers a mod forgets on its Modrinth page, check.py finds them.",
   "bundles": {
     "Performance": {
       "on": true,
@@ -13,7 +13,7 @@
         "off": ["iris"]
       },
       "ornithe": {
-        "on": ["argentum", "argentum-extras", "cera", "sarcio", "exploint"],
+        "on": ["pylon", "argentum", "argentum-extras", "cera", "sarcio", "exploint"],
         "off": []
       }
     },
@@ -39,10 +39,8 @@
       }
     }
   },
-  "skip": {
-    "26.4.1": {
-      "sodium-extra": "not made for this Minecraft version yet",
-      "simple-voice-chat": "not made for this Minecraft version yet"
-    }
-  }
+  "needs": {
+    "status-effect-bars": ["cloth-config"]
+  },
+  "skip": {}
 }

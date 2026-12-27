@@ -54,12 +54,38 @@ pub fn wanted_bundle_files<'a>(
     manifests
         .into_iter()
         .flat_map(|manifest| {
-            let taken = takes_manifest(manifest, accepted);
-            let override_for = &override_for;
-            manifest.files.iter().filter(move |file| {
-                let user_override = override_for(&manifest.name, &file.kind.package_id());
-                wants_file(file, user_override, taken)
+            wanted_files(manifest, takes_manifest(manifest, accepted), |package_id| {
+                override_for(&manifest.name, package_id)
             })
+        })
+        .collect()
+}
+
+/// The files of one bundle the cluster should hold. Hidden helpers come along with the first mod of
+/// their bundle that is on. The player never sees them so `Removed` on one is no choice of theirs, it
+/// is what turning the whole bundle down at the first start left behind
+fn wanted_files(
+    manifest: &BundleManifest,
+    taken: bool,
+    override_for: impl Fn(&str) -> Option<OverrideType>,
+) -> Vec<&BundleFile> {
+    let wants = |file: &BundleFile| wants_file(file, override_for(&file.kind.package_id()), taken);
+    let helped: std::collections::HashSet<ContentType> = manifest
+        .files
+        .iter()
+        .filter(|file| !file.hidden && wants(file))
+        .map(BundleFile::content_type)
+        .collect();
+
+    manifest
+        .files
+        .iter()
+        .filter(|file| {
+            wants(file)
+                || (file.hidden
+                    && file.enabled
+                    && helped.contains(&file.content_type())
+                    && override_for(&file.kind.package_id()) != Some(OverrideType::Disabled))
         })
         .collect()
 }
@@ -1275,22 +1301,24 @@ pub async fn install_enabled_bundle_files(
     // reinstall everything
     let present = PresentContent::load_without(cluster_id, &outdated, ctx).await?;
 
-    let to_install: Vec<BundleFile> = archive
-        .manifest
-        .files
+    let shown = shown_packages(all_archives);
+    let left_out: std::collections::HashSet<String> = overrides
         .iter()
-        .filter(|file| {
-            let package_id = file.kind.package_id();
-            wants_file(
-                file,
-                find_override(&overrides, &bundle_name, &package_id)
-                    .or_else(|| find_user_suppression(&suppressors, &package_id)),
-                taken,
-            ) && find_user_suppression(&overrides, &package_id) != Some(OverrideType::Removed)
-                && !present.contains(file)
-        })
-        .cloned()
+        .filter(|row| OverrideType::parse(&row.override_type) == Some(OverrideType::Removed))
+        .map(|row| row.package_id.clone())
         .collect();
+    let to_install: Vec<BundleFile> = wanted_files(&archive.manifest, taken, |package_id| {
+        find_override(&overrides, &bundle_name, package_id)
+            .or_else(|| find_user_suppression(&suppressors, package_id))
+    })
+    .into_iter()
+    .filter(|file| {
+        let package_id = file.kind.package_id();
+        (!left_out.contains(&package_id) || (file.hidden && !shown.contains(&package_id)))
+            && !present.contains(file)
+    })
+    .cloned()
+    .collect();
 
     tracing::info!(
         cluster_id,
@@ -1314,7 +1342,14 @@ pub async fn install_enabled_bundle_files(
 
     for (file, result) in results {
         match result {
-            Ok(hash) => installed.push(hash),
+            Ok(hash) => {
+                // Left in place it would keep updates away from the helper
+                let package_id = file.kind.package_id();
+                if left_out.contains(&package_id) {
+                    clear_suppressing_overrides(cluster_id, &package_id, ctx).await?;
+                }
+                installed.push(hash);
+            }
             Err(err) => {
                 tracing::warn!(file = %file.display_name(), error = %err, "failed to install bundle file");
             }
@@ -1543,21 +1578,15 @@ pub async fn enabled_bundle_bytes(
 
     let mut total = 0u64;
     for archive in &archives {
-        let bundle_name = &archive.manifest.name;
         let taken = takes_bundle(archive, &accepted);
-        for file in &archive.manifest.files {
-            let package_id = file.kind.package_id();
-            if !wants_file(
-                file,
-                find_override(&overrides, bundle_name, &package_id)
-                    .or_else(|| find_user_suppression(&suppressors, &package_id)),
-                taken,
-            ) || present.contains(file)
-            {
-                continue;
-            }
-            total += file.size;
-        }
+        total += wanted_files(&archive.manifest, taken, |package_id| {
+            find_override(&overrides, &archive.manifest.name, package_id)
+                .or_else(|| find_user_suppression(&suppressors, package_id))
+        })
+        .into_iter()
+        .filter(|file| !present.contains(file))
+        .map(|file| file.size)
+        .sum::<u64>();
     }
 
     Ok(total)
@@ -1766,21 +1795,15 @@ pub async fn enabled_bundle_projects(
 
     let mut projects = std::collections::HashSet::new();
     for archive in &archives {
-        let bundle_name = &archive.manifest.name;
         let taken = takes_bundle(archive, &accepted);
-        for file in &archive.manifest.files {
-            let BundleFileKind::Managed { project_id, .. } = &file.kind else {
-                continue;
-            };
-            if wants_file(
-                file,
-                find_override(&overrides, bundle_name, project_id)
-                    .or_else(|| find_user_suppression(&suppressors, project_id)),
-                taken,
-            ) {
-                projects.insert(project_id.clone());
-            }
-        }
+        let wanted = wanted_files(&archive.manifest, taken, |package_id| {
+            find_override(&overrides, &archive.manifest.name, package_id)
+                .or_else(|| find_user_suppression(&suppressors, package_id))
+        });
+        projects.extend(wanted.into_iter().filter_map(|file| match &file.kind {
+            BundleFileKind::Managed { project_id, .. } => Some(project_id.clone()),
+            BundleFileKind::External { .. } => None,
+        }));
     }
 
     Ok(projects)
@@ -2292,6 +2315,39 @@ mod tests {
 
         let paths: Vec<&str> = wanted.iter().map(|file| file.path.as_str()).collect();
         assert_eq!(paths, vec!["mods/a.jar", "mods/c.jar", "mods/opted.jar"]);
+    }
+
+    #[test]
+    fn a_hidden_helper_follows_the_mods_of_its_bundle() {
+        let mut helper = named("helper", true);
+        helper.hidden = true;
+        let files = vec![named("a", true), named("b", true), helper];
+        for on_by_default in [false, true] {
+            let manifests = [manifest("Turned down", on_by_default, files.clone())];
+            let wanted = |on: &str, rest: OverrideType| -> Vec<&str> {
+                wanted_bundle_files(
+                    &manifests,
+                    &std::collections::HashSet::new(),
+                    |_, package| {
+                        Some(if package == on {
+                            OverrideType::Enabled
+                        } else {
+                            rest
+                        })
+                    },
+                )
+                .iter()
+                .map(|file| file.path.as_str())
+                .collect()
+            };
+
+            assert!(wanted("", OverrideType::Removed).is_empty());
+            assert_eq!(
+                wanted("a", OverrideType::Removed),
+                ["mods/a.jar", "mods/helper.jar"]
+            );
+            assert_eq!(wanted("a", OverrideType::Disabled), ["mods/a.jar"]);
+        }
     }
 
     #[test]

@@ -28,7 +28,7 @@
         },
         {
           "path": "/arete/bundles/stable/hud-1.21.11-fabric.mrpack",
-          "sha1": "25e5e03a4df737ee597697db40a796f094fa8b22"
+          "sha1": "6b8afa0556a03277933199fe26a6b3511ab793e0"
         },
         {
           "path": "/arete/bundles/stable/looks-1.21.11-fabric.mrpack",
@@ -44,7 +44,7 @@
       "ornithe": [
         {
           "path": "/arete/bundles/stable/performance-1.8.9-ornithe.mrpack",
-          "sha1": "0c725234e70ecef08b15d4a62dae5b6de5a38652"
+          "sha1": "c9767dced0892b0c2c518bad786f64ef8bb4531e"
         }
       ]
     },
@@ -56,7 +56,7 @@
         },
         {
           "path": "/arete/bundles/stable/hud-26.1.2-fabric.mrpack",
-          "sha1": "8cba4e72eac73df3d7d5b3ace91dfa7a6b18dfa0"
+          "sha1": "e7b689b8614fbb2b71da6486c4dca8471e941168"
         },
         {
           "path": "/arete/bundles/stable/looks-26.1.2-fabric.mrpack",
@@ -76,7 +76,7 @@
         },
         {
           "path": "/arete/bundles/stable/hud-26.2-fabric.mrpack",
-          "sha1": "d5f57e1358820fc05d9b4ea37f4912b7183fb846"
+          "sha1": "573c115d7e84df0fdb21910261e2b73f5af2a802"
         },
         {
           "path": "/arete/bundles/stable/looks-26.2-fabric.mrpack",
@@ -96,7 +96,7 @@
         },
         {
           "path": "/arete/bundles/stable/hud-26.3-fabric.mrpack",
-          "sha1": "83c35c3a8563cd8a4a7dab52fb676fcc60cdf20f"
+          "sha1": "e8dce17cdc3491310b0906428b92adc58029e3e1"
         },
         {
           "path": "/arete/bundles/stable/looks-26.3-fabric.mrpack",
@@ -112,11 +112,11 @@
       "fabric": [
         {
           "path": "/arete/bundles/stable/performance-26.4.1-fabric.mrpack",
-          "sha1": "3ffc98b70409e9fa3857c8c83f27c94fef1f220f"
+          "sha1": "79e836d95c9bd4220421ba84fe5afcb20ee2393c"
         },
         {
           "path": "/arete/bundles/stable/hud-26.4.1-fabric.mrpack",
-          "sha1": "b76990352394eb1a9f1470d36cdd21ad2ef0b85a"
+          "sha1": "66adf289af88b302524604d6979034649234b3a2"
         },
         {
           "path": "/arete/bundles/stable/looks-26.4.1-fabric.mrpack",
@@ -124,7 +124,7 @@
         },
         {
           "path": "/arete/bundles/stable/tools-26.4.1-fabric.mrpack",
-          "sha1": "9ce3ffbd648b81fe2e37914b66b4b0c8bde0cf29"
+          "sha1": "9b4f1f2371da5dbfb1053c95188743689d16344c"
         }
       ]
     }

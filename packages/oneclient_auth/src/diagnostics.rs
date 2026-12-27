@@ -36,6 +36,11 @@ pub fn diagnose_auth_error(err: &MinecraftAuthError) -> Option<AuthErrorGuidance
             Some(network_guidance(classify_network_failure(source)))
         }
 
+        MinecraftAuthError::AppNotApproved => Some(AuthErrorGuidance::new(
+            "Every new launcher needs permission from Microsoft and Mojang before players can sign in with it. Arete Client is still waiting for that. Nothing is wrong with your account.",
+            &["Sign in again once Arete Client is approved"],
+        )),
+
         MinecraftAuthError::BrowserAuthorizationExpired
         | MinecraftAuthError::BrowserLoginNotFound => Some(AuthErrorGuidance::new(
             "The Microsoft sign-in window was closed or expired before sign-in finished.",
@@ -210,6 +215,7 @@ pub fn preview_samples() -> Vec<AuthErrorSample> {
     };
 
     let errors: Vec<(&'static str, MinecraftAuthError)> = vec![
+        ("App not approved", MinecraftAuthError::AppNotApproved),
         (
             "Xbox 403 (RUST-4)",
             MinecraftAuthError::ServiceError {

@@ -1,12 +1,15 @@
 //! Fallback renderer for prompts no dedicated overlay claims
 //! Without it an unrendered prompt leaves the core blocked on `ask()` blocking all later prompts
 
+use std::sync::atomic::Ordering;
+
 use freya::{prelude::*, router::RouterContext};
 use oneclient_events::{Answer, ChoiceInput, ChoiceStyle};
 use oneclient_java::JAVA_CHOICE_DOWNLOAD;
 
 use crate::account_prompt::{
-    ACCOUNT_CHOICE_NEVER, ACCOUNT_CHOICE_SIGN_IN, ACCOUNT_CHOICE_SWITCH, NICK_MARK, nick_paragraph,
+    ACCOUNT_CHOICE_NEVER, ACCOUNT_CHOICE_SIGN_IN, ACCOUNT_CHOICE_SWITCH, NICK_MARK,
+    SIGN_IN_REQUEST, nick_paragraph,
 };
 use crate::components::{Button, OVERLAY_BASE_LEVEL, OverlayPopup};
 use crate::hooks::{use_dispatch, use_notifications_snapshot};
@@ -113,6 +116,7 @@ impl Component for GenericPromptOverlay {
                 None => {
                     dispatch.answer_prompt(Answer::new(id));
                     if id == ACCOUNT_CHOICE_SIGN_IN {
+                        SIGN_IN_REQUEST.store(true, Ordering::Relaxed);
                         let _ = RouterContext::get().push(Route::SettingsAccounts {});
                     }
                 }

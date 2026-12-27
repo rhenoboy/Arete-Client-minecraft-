@@ -294,7 +294,10 @@ async fn downscale_if_oversized(bytes: Bytes, max_edge: u32) -> Option<Bytes> {
         return Some(bytes);
     }
 
-    downscale_each_if_oversized(bytes, vec![max_edge]).await.pop().flatten()
+    downscale_each_if_oversized(bytes, vec![max_edge])
+        .await
+        .pop()
+        .flatten()
 }
 
 fn exceeds_edge(bytes: &[u8], max_edge: u32) -> bool {
@@ -395,7 +398,10 @@ mod tests {
         assert!(!exceeds_edge(&small, 384));
 
         let unknown = Bytes::from_static(b"RIFF\0\0\0\0WEBPVP8 ");
-        assert_eq!(downscale_each(&unknown, &[384]), vec![Some(unknown.clone())]);
+        assert_eq!(
+            downscale_each(&unknown, &[384]),
+            vec![Some(unknown.clone())]
+        );
     }
 }
 

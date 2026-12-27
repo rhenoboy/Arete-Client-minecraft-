@@ -9,7 +9,7 @@ Every match, every build, a little better than the last.
 
 ![The home screen](docs/img/home.jpg)
 
-> **Early version.** Microsoft sign-in is not set up yet, so you can look around but not play. See [Microsoft sign-in](docs/microsoft-login.md).
+> **Early version.** Mojang still has to approve Arete Client for [Microsoft sign-in](docs/microsoft-login.md), so you can look around but not play yet.
 
 ## What it does
 
@@ -41,7 +41,7 @@ EGL, Wayland, X11, xkbcommon and D-Bus.
 
 | Setting at build time | What it is for |
 |---|---|
-| `ARETE_MICROSOFT_CLIENT_ID` | [Microsoft sign-in](docs/microsoft-login.md) |
+| `ARETE_MICROSOFT_CLIENT_ID` | Your own app id for [Microsoft sign-in](docs/microsoft-login.md) |
 | `ARETE_CURSEFORGE_API_KEY` | Mods from CurseForge. A player can also fill in their own key in Settings |
 | `ARETE_DISCORD_CLIENT_ID` | Showing the game on Discord |
 | `ARETE_META_URL_BASE` | Reading the mod list from another address, for testing |

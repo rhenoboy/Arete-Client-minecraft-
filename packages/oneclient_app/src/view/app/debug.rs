@@ -13,7 +13,7 @@ use oneclient_net::status::{self, ServiceStatus};
 
 use crate::Actions;
 use crate::components::{
-    Button, Dropdown, Icon, IconType, ScrollArea, TextInput, login_dialog, toggle,
+    Button, Dropdown, Icon, IconType, LoginStage, ScrollArea, TextInput, login_dialog, toggle,
 };
 use crate::hooks::{
     invalidate_auth_queries, settled_or_loading, try_default_account, use_active_cluster_id,
@@ -1154,23 +1154,19 @@ impl Component for AuthGuidancePreview {
         let selected_label = options[index].clone();
 
         let popup = open().then(|| {
-            let (error, guidance) = match index.checked_sub(1) {
-                None => (None, None),
-                Some(i) => {
-                    let s = &samples[i];
-                    (Some(s.message.clone()), s.guidance.clone())
-                }
+            let stage = match index.checked_sub(1) {
+                None => LoginStage::Waiting {
+                    auth_url: "https://login.live.com/oauth20_authorize (preview)".to_string(),
+                    user_code: "ABCD-EFGH".to_string(),
+                    verification_uri: "https://www.microsoft.com/link".to_string(),
+                    status: None,
+                },
+                Some(i) => LoginStage::Failed {
+                    error: samples[i].message.clone(),
+                    guidance: samples[i].guidance.clone(),
+                },
             };
-            login_dialog(
-                "https://login.live.com/oauth20_authorize (preview)".to_string(),
-                "ABCD-EFGH".to_string(),
-                "https://www.microsoft.com/link".to_string(),
-                false,
-                None,
-                error,
-                guidance,
-                move || open.set(false),
-            )
+            login_dialog(stage, false, || {}, move || open.set(false))
         });
 
         rect()

@@ -1,5 +1,5 @@
-use freya::prelude::*;
-use oneclient_auth::{MinecraftAccount, sign_in_available};
+use freya::{prelude::*, router::RouterContext};
+use oneclient_auth::MinecraftAccount;
 
 use crate::components::{Avatar, Button, Icon, IconType, use_microsoft_login};
 use crate::hooks::{
@@ -9,7 +9,9 @@ use crate::hooks::{
 use crate::i18n::t;
 use crate::routes::Route;
 use crate::theme::{colors, text_size};
-use crate::view::onboarding::{StepPicture, onboarding_nav, onboarding_page, step_heading};
+use crate::view::onboarding::{
+    StepPicture, back_button, nav_button, nav_row, onboarding_nav, onboarding_page, step_heading,
+};
 
 #[derive(PartialEq)]
 pub struct OnboardingAccount;
@@ -28,15 +30,10 @@ impl Component for OnboardingAccount {
             .spacing(24.)
             .child(step_heading(
                 t("oneclient.onboarding.account.title"),
-                if sign_in_available() {
-                    t("oneclient.onboarding.account.subtitle")
-                } else {
-                    t("oneclient.onboarding.account.unavailable")
-                },
+                t("oneclient.onboarding.account.subtitle"),
             ))
             .child(match &account {
                 Some(account) => account_preview(account).into_element(),
-                None if !sign_in_available() => rect().into_element(),
                 None => {
                     let start = msa.clone();
                     sign_in_card(msa.pending, msa.error.clone(), move |_| start.start())
@@ -52,15 +49,16 @@ impl Component for OnboardingAccount {
             super::first_step_back(picks_location)
         };
 
-        let page = onboarding_page(
-            StepPicture::new("backgrounds/jungle.jpg"),
-            content,
-            onboarding_nav(
-                Some(back),
-                Route::OnboardingBundlePicker {},
-                has_account || !sign_in_available(),
-            ),
-        );
+        let next = Route::OnboardingBundlePicker {};
+        let nav = if has_account {
+            onboarding_nav(Some(back), next, true).into_element()
+        } else {
+            nav_row()
+                .child(back_button(back))
+                .child(skip_button(next))
+                .into_element()
+        };
+        let page = onboarding_page(StepPicture::new("backgrounds/jungle.jpg"), content, nav);
 
         rect()
             .width(Size::fill())
@@ -68,6 +66,16 @@ impl Component for OnboardingAccount {
             .child(page)
             .maybe_child(msa.popup())
     }
+}
+
+/// Looking around works without an account, Play asks for it again
+fn skip_button(next: Route) -> impl IntoElement {
+    nav_button()
+        .secondary()
+        .on_press(move |_| {
+            let _ = RouterContext::get().replace(next.clone());
+        })
+        .text(t("oneclient.onboarding.account.skip"))
 }
 
 fn account_preview(account: &MinecraftAccount) -> impl IntoElement {

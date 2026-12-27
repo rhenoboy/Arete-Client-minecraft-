@@ -137,10 +137,8 @@ where
 {
     let read = mutation.read();
     match &*read.state() {
-        MutationStateData::Settled { res: Err(err), .. }
-        | MutationStateData::Loading {
-            res: Some(Err(err)),
-        } => {
+        // While the next attempt runs the error of the previous one is old news
+        MutationStateData::Settled { res: Err(err), .. } => {
             // Cancellation arrives as an error surfacing it would persist into the next sign-in
             if err.is_login_cancelled() {
                 return None;
@@ -162,31 +160,69 @@ fn microsoft_dialog(
     guidance: Option<AuthErrorGuidance>,
 ) -> impl IntoElement {
     let close = handle.clone();
+    let retry = handle.clone();
+    let stage = match error {
+        Some(error) => LoginStage::Failed { error, guidance },
+        None => LoginStage::Waiting {
+            auth_url: login.auth_url().to_string(),
+            user_code: login.user_code().to_string(),
+            verification_uri: login.verification_uri().to_string(),
+            status,
+        },
+    };
     login_dialog(
-        login.auth_url().to_string(),
-        login.user_code().to_string(),
-        login.verification_uri().to_string(),
+        stage,
         handle.locked,
-        status,
-        error,
-        guidance,
+        move || retry.start(),
         move || close.cancel(),
     )
 }
 
-#[expect(clippy::too_many_arguments)]
+pub(crate) enum LoginStage {
+    Waiting {
+        auth_url: String,
+        user_code: String,
+        verification_uri: String,
+        status: Option<LoginProgress>,
+    },
+    /// The link and the code of a failed sign-in do nothing anymore
+    Failed {
+        error: String,
+        guidance: Option<AuthErrorGuidance>,
+    },
+}
+
 pub(crate) fn login_dialog(
-    auth_url: String,
-    user_code: String,
-    verification_uri: String,
+    stage: LoginStage,
     locked: bool,
-    status: Option<LoginProgress>,
-    error: Option<String>,
-    guidance: Option<AuthErrorGuidance>,
+    on_retry: impl FnMut() + 'static,
     on_close: impl FnMut() + Clone + 'static,
 ) -> impl IntoElement {
     let mut close_scrim = on_close.clone();
-    let mut close_cancel = on_close;
+    let mut close_button = on_close;
+    let mut retry_button = on_retry;
+    let failed = matches!(stage, LoginStage::Failed { .. });
+    let body = rect()
+        .vertical()
+        .width(Size::fill())
+        .cross_align(Alignment::Center)
+        .spacing(18.);
+    let body = match stage {
+        LoginStage::Waiting {
+            auth_url,
+            user_code,
+            verification_uri,
+            status,
+        } => body
+            .child(browser_dialog_body(auth_url))
+            .child(dialog_divider())
+            .child(device_code_dialog_body(user_code, verification_uri))
+            .child(status_row(status)),
+        LoginStage::Failed { error, guidance } => body
+            .child(error_row(error))
+            .maybe_child(guidance.map(guidance_block)),
+    };
+
     OverlayPopup::new()
         .on_close(move |()| close_scrim())
         .child(
@@ -208,7 +244,11 @@ pub(crate) fn login_dialog(
                         .border(border_all_color(1., colors::component_border()))
                         .child(
                             label()
-                                .text(t("oneclient.components.microsoft_login.title"))
+                                .text(if failed {
+                                    t("oneclient.components.microsoft_login.page.failed_heading")
+                                } else {
+                                    t("oneclient.components.microsoft_login.title")
+                                })
                                 .font_size(text_size(18.))
                                 .font_weight(FontWeight::SEMI_BOLD)
                                 .color(colors::fg_primary()),
@@ -218,26 +258,29 @@ pub(crate) fn login_dialog(
                                 .width(Size::fill())
                                 .height(Size::auto())
                                 .max_height(Size::window_percent(70.))
-                                .child(
-                                    rect()
-                                        .vertical()
-                                        .width(Size::fill())
-                                        .cross_align(Alignment::Center)
-                                        .spacing(18.)
-                                        .child(browser_dialog_body(auth_url))
-                                        .child(dialog_divider())
-                                        .child(device_code_dialog_body(user_code, verification_uri))
-                                        .child(status_row(status, error))
-                                        .maybe_child(guidance.map(guidance_block)),
-                                ),
+                                .child(body),
                         )
-                        .maybe_child((!locked).then(|| {
-                            Button::new()
-                                .ghost()
-                                .on_press(move |_| close_cancel())
-                                .text(t("oneclient.common.cancel"))
-                                .into_element()
-                        })),
+                        .child(
+                            rect()
+                                .horizontal()
+                                .spacing(8.)
+                                .maybe_child((!locked).then(|| {
+                                    Button::new()
+                                        .ghost()
+                                        .on_press(move |_| close_button())
+                                        .text(if failed {
+                                            t("oneclient.common.close")
+                                        } else {
+                                            t("oneclient.common.cancel")
+                                        })
+                                }))
+                                .maybe_child(failed.then(|| {
+                                    Button::new()
+                                        .primary()
+                                        .on_press(move |_| retry_button())
+                                        .text(t("oneclient.common.try_again"))
+                                })),
+                        ),
                 ),
         )
         .into_element()
@@ -271,26 +314,29 @@ fn dialog_divider() -> impl IntoElement {
         .into_element()
 }
 
-fn status_row(status: Option<LoginProgress>, error: Option<String>) -> impl IntoElement {
-    if let Some(error) = error {
-        return rect()
-            .horizontal()
-            .cross_align(Alignment::Center)
-            .spacing(6.)
-            .child(
-                Icon::new(IconType::AlertTriangle)
-                    .size(13.)
-                    .color(colors::danger()),
-            )
-            .child(
-                label()
-                    .text(error)
-                    .font_size(text_size(12.))
-                    .color(colors::danger()),
-            )
-            .into_element();
-    }
+fn error_row(error: String) -> impl IntoElement {
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .content(Content::Flex)
+        .cross_align(Alignment::Center)
+        .spacing(8.)
+        .child(
+            Icon::new(IconType::AlertTriangle)
+                .size(16.)
+                .color(colors::danger()),
+        )
+        .child(
+            label()
+                .text(error)
+                .width(Size::flex(1.))
+                .font_size(text_size(13.))
+                .color(colors::danger()),
+        )
+        .into_element()
+}
 
+fn status_row(status: Option<LoginProgress>) -> impl IntoElement {
     let text = match &status {
         Some(status) if status.total > 0 && status.current > 0 => {
             format!("{} ({}/{})", status.label, status.current, status.total)
