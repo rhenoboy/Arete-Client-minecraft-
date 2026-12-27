@@ -53,3 +53,9 @@ test("everything else is refused", async () => {
   assert.equal((await service.fetch("http://localhost/hello")).status, 404);
   assert.equal((await service.fetch("http://localhost/hello", { method: "POST", body: "x".repeat(40_000) })).status, 413);
 });
+
+test("the number of players is there for everybody", async () => {
+  const answer = await service.fetch("http://localhost/count");
+  assert.deepEqual([answer.status, await answer.json()], [200, { playing: 0 }]);
+  assert.equal((await service.fetch("http://localhost/count", { method: "POST", body: "" })).status, 404);
+});

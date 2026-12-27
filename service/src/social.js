@@ -326,6 +326,11 @@ export function social(mojangKeys) {
       }
     }
 
+    /** How many different players are here. Anybody may know that, so it never says who. */
+    playing() {
+      return this.here().size;
+    }
+
     /** Everyone who sees whether this player is here, and the player. */
     around(player) {
       const around = new Set([player]);

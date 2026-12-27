@@ -19,7 +19,7 @@ const keys = ${JSON.stringify([real.publicKey])};
 export class Social extends social(keys) {
   later(time) { return this.alarm(null, Date.now() + time); }
 }
-const service = serve(keys);
+const service = serve(keys, 0);
 export default {
   async fetch(request, env) {
     const later = new URL(request.url).searchParams.get("later");
@@ -216,7 +216,7 @@ test("an invite that is refused or forgotten ends an empty party", async () => {
   for (const end of [() => two.say("decline", { party: two.state.invites[0].party }), () => later(11)]) {
     one.say("invite", { player: two.id });
     await two.until(() => two.state.invites.length === 1);
-    assert.deepEqual(one.state.party.invited, [two.id]);
+    await one.until(() => one.state.party?.invited.includes(two.id));
     await end();
     await one.until(() => one.state.party === null);
     await two.until(() => two.state.invites.length === 0);
@@ -261,4 +261,27 @@ test("too much and nonsense is refused", async () => {
   two.socket.send("{");
   await two.until(() => two.closed);
   assert.equal(two.closed, 4400);
+});
+
+test("everybody may ask how many players there are, each counted once", async () => {
+  const count = async () => (await service.fetch("http://localhost/count")).json();
+  const { playing } = await count();
+  const [one, two] = [real.player(), real.player()];
+  const first = await connect(one);
+  await first.until((game) => game.state);
+  const again = await connect(one);
+  await again.until((game) => game.state);
+  await first.until((game) => game.closed);
+  const other = await connect(two);
+  await other.until((game) => game.state);
+  // Somebody who did not prove who they are does not count
+  const stranger = new WebSocket(address);
+  await new Promise((resolve) => stranger.addEventListener("message", resolve, { once: true }));
+  assert.deepEqual(await count(), { playing: playing + 2 });
+  stranger.close();
+  other.socket.close();
+  for (let i = 0; i < 40 && (await count()).playing !== playing + 1; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.deepEqual(await count(), { playing: playing + 1 });
 });

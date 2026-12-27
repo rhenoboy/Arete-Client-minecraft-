@@ -3,6 +3,7 @@ import { read, Refused } from "./message.js";
 
 const STAYS = 25 * 60 * 1000;
 const MAX_SIZE = 32 * 1024;
+const COUNT_STAYS = 30 * 1000;
 
 /** Who plays with Arete right now. Only a player's id and a time, and both go away by themselves. */
 export class Players extends DurableObject {
@@ -36,15 +37,24 @@ export class Players extends DurableObject {
 }
 
 /** The whole service: a player says "I play with Arete" and asks which of the others do too. Friends are in social.js. */
-export function serve(mojangKeys) {
+export function serve(mojangKeys, countStays = COUNT_STAYS) {
+  // Kept for a moment, so that strangers who ask a lot don't keep the friends busy
+  let count = { playing: 0, until: 0 };
   return {
     async fetch(request, env) {
-      if (new URL(request.url).pathname === "/social") {
+      const { pathname } = new URL(request.url);
+      if (request.method === "GET" && pathname === "/count") {
+        if (Date.now() >= count.until) {
+          count = { playing: await env.SOCIAL.getByName("all").playing(), until: Date.now() + countStays };
+        }
+        return Response.json({ playing: count.playing });
+      }
+      if (pathname === "/social") {
         return request.headers.get("upgrade")?.toLowerCase() === "websocket"
           ? env.SOCIAL.getByName("all").fetch(request)
           : new Response(null, { status: 426 });
       }
-      if (request.method !== "POST" || new URL(request.url).pathname !== "/hello") {
+      if (request.method !== "POST" || pathname !== "/hello") {
         return new Response(null, { status: 404 });
       }
       if (!(Number(request.headers.get("content-length")) <= MAX_SIZE)) {
