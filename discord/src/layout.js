@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 6;
+export const LOOK = 7;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -12,7 +12,7 @@ export const GITHUB = `https://github.com/${REPO}`;
 // GitHub are not posted. On the day itself: make this true and raise LOOK
 export const OUT = false;
 // The moment it comes out, like '2027-01-31T20:00:00+01:00'. The welcome channel then counts down to it
-export const LAUNCH = '2026-12-28T18:00:00+01:00';
+export const LAUNCH = '2026-12-29T18:00:00+01:00';
 // The event that the bot makes by itself, once, to count down to that moment
 export const COMING = {
   title: 'Arete is coming soon',
