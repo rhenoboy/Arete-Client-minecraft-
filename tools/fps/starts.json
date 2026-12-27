@@ -1,0 +1,115 @@
+[
+ {
+  "name": "opengl",
+  "plan": {
+   "seconds": 5,
+   "warm": 1.5,
+   "repeat": 2,
+   "file": {
+    "preferredGraphicsBackend": "\"opengl\""
+   },
+   "runs": [
+    {
+     "name": "now"
+    },
+    {
+     "name": "arete-off",
+     "arete": false
+    },
+    {
+     "name": "arete-on",
+     "arete": true
+    },
+    {
+     "name": "no-rgss",
+     "options": {
+      "textureFiltering": 0
+     }
+    },
+    {
+     "name": "no-clouds",
+     "options": {
+      "renderClouds": "false"
+     }
+    },
+    {
+     "name": "balanced",
+     "options": {
+      "textureFiltering": 0,
+      "renderDistance": 12,
+      "simulationDistance": 8,
+      "renderClouds": "fast",
+      "cloudRange": 32
+     }
+    },
+    {
+     "name": "distance-10",
+     "options": {
+      "renderDistance": 10
+     }
+    },
+    {
+     "name": "profile",
+     "profile": true
+    }
+   ]
+  }
+ },
+ {
+  "name": "vulkan",
+  "plan": {
+   "seconds": 5,
+   "warm": 1.5,
+   "repeat": 2,
+   "file": {
+    "startedCleanly": "true",
+    "preferredGraphicsBackend": "\"vulkan\""
+   },
+   "runs": [
+    {
+     "name": "now"
+    },
+    {
+     "name": "no-rgss",
+     "options": {
+      "textureFiltering": 0
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "zgc",
+  "java": "-XX:+UseZGC -XX:+UseStringDeduplication",
+  "plan": {
+   "seconds": 5,
+   "warm": 1.5,
+   "repeat": 2,
+   "file": {
+    "preferredGraphicsBackend": "\"opengl\""
+   },
+   "runs": [
+    {
+     "name": "now"
+    }
+   ]
+  }
+ },
+ {
+  "name": "without-mods",
+  "withoutMods": true,
+  "plan": {
+   "seconds": 5,
+   "warm": 1.5,
+   "repeat": 2,
+   "file": {
+    "preferredGraphicsBackend": "\"opengl\""
+   },
+   "runs": [
+    {
+     "name": "now"
+    }
+   ]
+  }
+ }
+]

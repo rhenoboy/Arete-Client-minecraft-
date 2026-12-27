@@ -8,13 +8,15 @@ pub use onboarding_navbar::OnboardingNavbar;
 use freya::prelude::*;
 
 use crate::components::{Button, Icon, IconType};
+use crate::hooks::use_logo_landed;
 use crate::i18n::t;
 use crate::theme::{self, STAGE_MARGIN_PX, colors, pill};
 
 /// Lines the logo up with the pages below
-const LOGO_LEFT_PX: f32 = 26.;
-const LOGO_PX: f32 = 31.;
-const WORDMARK_PX: f32 = 18.;
+pub(crate) const LOGO_LEFT_PX: f32 = 26.;
+pub(crate) const LOGO_PX: f32 = 31.;
+pub(crate) const LOGO_GAP_PX: f32 = 10.;
+pub(crate) const WORDMARK_PX: f32 = 18.;
 /// Room between the menu and the picture next to it
 const MENU_GAP_PX: f32 = 36.;
 /// Between the edge of the window and the round bar with the window buttons. The bar has the
@@ -30,7 +32,8 @@ fn logo(wordmark: bool) -> impl IntoElement {
     rect()
         .horizontal()
         .cross_align(Alignment::Center)
-        .spacing(10.)
+        .spacing(LOGO_GAP_PX)
+        .opacity(if use_logo_landed() { 1. } else { 0. })
         .child(
             Icon::new(IconType::IconLogo)
                 .size(LOGO_PX)

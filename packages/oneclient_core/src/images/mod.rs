@@ -314,7 +314,7 @@ fn exceeds_edge(bytes: &[u8], max_edge: u32) -> bool {
 pub const MAX_DECODE_EDGE: u32 = 8192;
 pub const MAX_DECODE_ALLOC: u64 = 128 * 1024 * 1024;
 
-fn decode_limited(bytes: &[u8]) -> image::ImageResult<image::DynamicImage> {
+pub(crate) fn decode_limited(bytes: &[u8]) -> image::ImageResult<image::DynamicImage> {
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(MAX_DECODE_EDGE);
     limits.max_image_height = Some(MAX_DECODE_EDGE);

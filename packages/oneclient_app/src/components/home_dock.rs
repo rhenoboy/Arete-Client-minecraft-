@@ -107,7 +107,8 @@ impl Component for HomeDock {
         let width = dock_width(window_width, count);
 
         // Comes up out of the bottom once, when the launcher opens
-        let up = count > 0 && *use_splash().home_ready.read();
+        let splash = use_splash();
+        let up = count > 0 && *splash.home_ready.read() && splash.revealed();
         let already_up =
             use_hook(|| stage.is_some_and(|stage| stage.dock.peek().1 >= DOCK_STEP_PX));
         let rise = use_animation_with_dependencies(&up, |conf, up| {

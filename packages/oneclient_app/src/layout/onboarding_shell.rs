@@ -88,16 +88,12 @@ impl Component for OnboardingShell {
                     .height(Size::fill())
                     .content(Content::Flex)
                     .layer(Layer::Relative(30))
-                    .child(
-                        rect()
-                            .width(Size::fill())
-                            .opacity(chrome)
-                            .child(OnboardingNavbar {
-                                over_art: welcome,
-                                step: step_index,
-                                steps: onboarding_total(detected_migration, choosing_location),
-                            }),
-                    )
+                    .child(OnboardingNavbar {
+                        over_art: welcome,
+                        opacity: chrome,
+                        step: step_index,
+                        steps: onboarding_total(detected_migration, choosing_location),
+                    })
                     .child(
                         rect()
                             .width(Size::fill())

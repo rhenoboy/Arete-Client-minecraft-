@@ -5,7 +5,9 @@ use crate::AppAssets;
 use crate::Route;
 use crate::components::{Button, progress_track};
 use crate::hooks::use_dispatch;
-use crate::hooks::{use_launcher, use_notifications_snapshot, use_settings_snapshot, use_splash};
+use crate::hooks::{
+    IntroStage, use_launcher, use_notifications_snapshot, use_settings_snapshot, use_splash,
+};
 use crate::i18n::{t, tf};
 use crate::theme::{colors, rounded, text_size};
 
@@ -57,61 +59,14 @@ impl Component for RecoveryActions {
     }
 }
 
+/// What the launcher is doing or what went wrong, and how far it is
 #[derive(PartialEq)]
-pub struct Startup;
+pub struct StartupStatus;
 
-impl Component for Startup {
+impl Component for StartupStatus {
     fn render(&self) -> impl IntoElement {
         let launcher = use_launcher();
-        let settings = use_settings_snapshot();
         let notifications = use_notifications_snapshot();
-        let splash = use_splash();
-
-        let intro = use_animation(|conf| {
-            conf.on_creation(OnCreation::Run);
-            AnimNum::new(0., 1.)
-                .time(620)
-                .ease(Ease::Out)
-                .function(Function::Cubic)
-        });
-
-        let pulse = use_animation(|conf| {
-            conf.on_creation(OnCreation::Run);
-            conf.on_finish(OnFinish::reverse());
-            AnimNum::new(0.82, 1.0)
-                .time(1600)
-                .ease(Ease::InOut)
-                .function(Function::Sine)
-        });
-
-        let logo = use_memo(|| AppAssets::get_bytes("logo.svg").unwrap_or_default());
-
-        if launcher.needs_location {
-            let _ = RouterContext::get().replace(Route::OnboardingWelcome {});
-            return rect().into_element();
-        }
-
-        if launcher.ready {
-            let destination = if settings.settings.seen_onboarding {
-                Route::Home {}
-            } else {
-                Route::OnboardingWelcome {}
-            };
-
-            let heading_to_onboarding = matches!(destination, Route::OnboardingWelcome { .. });
-            if !heading_to_onboarding || !launcher.fetching {
-                // Raise the splash curtain so the hard route swap is hidden until Home settles onboarding animates itself
-                if !heading_to_onboarding {
-                    let mut active = splash.active;
-                    let mut home_ready = splash.home_ready;
-                    home_ready.set(false);
-                    active.set(true);
-                }
-                let _ = RouterContext::get().replace(destination);
-                return rect().into_element();
-            }
-        }
-
         let active = notifications.inbox.iter().find(|entry| entry.is_loading);
 
         let (message, detail, step): (String, Option<String>, u8) =
@@ -137,11 +92,6 @@ impl Component for Startup {
             };
 
         let is_error = launcher.error.is_some();
-
-        let appear = intro.get().value();
-        let rise = (1.0 - appear) * 16.;
-        let breath = pulse.read().value();
-
         let dot_color = if is_error {
             colors::danger()
         } else {
@@ -175,6 +125,87 @@ impl Component for Startup {
                     .color(colors::fg_primary().with_a(180)),
             );
 
+        rect()
+            .vertical()
+            .cross_align(Alignment::Center)
+            .spacing(14.)
+            .child(loading_row)
+            .child(progress)
+            .maybe_child(detail.map(|detail| {
+                label()
+                    .text(detail)
+                    .font_size(text_size(12.))
+                    .max_lines(if is_error { 4 } else { 1 })
+                    .color(colors::fg_secondary().with_a(180))
+            }))
+    }
+}
+
+#[derive(PartialEq)]
+pub struct Startup;
+
+impl Component for Startup {
+    fn render(&self) -> impl IntoElement {
+        let launcher = use_launcher();
+        let settings = use_settings_snapshot();
+        let splash = use_splash();
+
+        let intro = use_animation(|conf| {
+            conf.on_creation(OnCreation::Run);
+            AnimNum::new(0., 1.)
+                .time(620)
+                .ease(Ease::Out)
+                .function(Function::Cubic)
+        });
+
+        let pulse = use_animation(|conf| {
+            conf.on_creation(OnCreation::Run);
+            conf.on_finish(OnFinish::reverse());
+            AnimNum::new(0.82, 1.0)
+                .time(1600)
+                .ease(Ease::InOut)
+                .function(Function::Sine)
+        });
+
+        let logo = use_memo(|| AppAssets::get_bytes("logo.svg").unwrap_or_default());
+
+        let stage = *splash.intro.read();
+        if stage == IntroStage::Logo && launcher.error.is_none() {
+            // Building the next page takes a moment, which would show while the intro moves
+            return rect().into_element();
+        }
+
+        if launcher.needs_location {
+            let _ = RouterContext::get().replace(Route::OnboardingWelcome {});
+            return rect().into_element();
+        }
+
+        if launcher.ready {
+            let destination = if settings.settings.seen_onboarding {
+                Route::Home {}
+            } else {
+                Route::OnboardingWelcome {}
+            };
+
+            let heading_to_onboarding = matches!(destination, Route::OnboardingWelcome { .. });
+            if !heading_to_onboarding || !launcher.fetching {
+                // Raise the splash curtain so the hard route swap is hidden until Home settles onboarding animates itself
+                // The intro hides it as well
+                if !heading_to_onboarding {
+                    let mut active = splash.active;
+                    let mut home_ready = splash.home_ready;
+                    home_ready.set(false);
+                    active.set(stage == IntroStage::Done);
+                }
+                let _ = RouterContext::get().replace(destination);
+                return rect().into_element();
+            }
+        }
+
+        let appear = intro.get().value();
+        let rise = (1.0 - appear) * 16.;
+        let breath = pulse.read().value();
+
         let mut content = rect()
             .center()
             .vertical()
@@ -193,20 +224,9 @@ impl Component for Startup {
                     .color(colors::fg_primary().with_a(140)),
             )
             .child(rect().height(Size::px(14.)))
-            .child(loading_row)
-            .child(progress);
+            .child(StartupStatus);
 
-        if let Some(detail) = detail {
-            content = content.child(
-                label()
-                    .text(detail)
-                    .font_size(text_size(12.))
-                    .max_lines(if is_error { 4 } else { 1 })
-                    .color(colors::fg_secondary().with_a(180)),
-            );
-        }
-
-        if is_error {
+        if launcher.error.is_some() {
             content = content
                 .child(rect().height(Size::px(6.)))
                 .child(RecoveryActions {

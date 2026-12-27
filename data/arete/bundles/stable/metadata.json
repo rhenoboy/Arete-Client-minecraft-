@@ -52,7 +52,7 @@
       "fabric": [
         {
           "path": "/arete/bundles/stable/arete-26.1.2-fabric.mrpack",
-          "sha1": "06c6e39442c1ce21be268c07af64cb9563df2953"
+          "sha1": "e2dae9ae46ab2b2a7658a966e93010f8114c245d"
         },
         {
           "path": "/arete/bundles/stable/performance-26.1.2-fabric.mrpack",
@@ -76,7 +76,7 @@
       "fabric": [
         {
           "path": "/arete/bundles/stable/arete-26.2-fabric.mrpack",
-          "sha1": "617d9c3a9a924924b10d171a44d9f5376eeac2f8"
+          "sha1": "f1d81d6353e45e44b94a1607756ba16f53cb7cad"
         },
         {
           "path": "/arete/bundles/stable/performance-26.2-fabric.mrpack",
@@ -100,7 +100,7 @@
       "fabric": [
         {
           "path": "/arete/bundles/stable/arete-26.3-fabric.mrpack",
-          "sha1": "bc28abc3a151cba9874bddb7d2e0e124c8632ade"
+          "sha1": "6dd3b20953d237655854b40646f702f57b182910"
         },
         {
           "path": "/arete/bundles/stable/performance-26.3-fabric.mrpack",
@@ -124,7 +124,7 @@
       "fabric": [
         {
           "path": "/arete/bundles/stable/arete-26.4.1-fabric.mrpack",
-          "sha1": "ea34339015413cc712d8fb1ea5432f509c5f9f58"
+          "sha1": "02de63cd3f7facea44ce71109746595adf24a06b"
         },
         {
           "path": "/arete/bundles/stable/performance-26.4.1-fabric.mrpack",

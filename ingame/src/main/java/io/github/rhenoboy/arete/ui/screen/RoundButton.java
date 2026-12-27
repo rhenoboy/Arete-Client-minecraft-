@@ -80,7 +80,7 @@ public class RoundButton extends AbstractButton {
         return text + (this.icon != null ? this.size() + 10 : 0) + (this.style == Style.GOLD ? 64 : 36);
     }
 
-    private float size() {
+    protected float size() {
         return this.style == Style.GOLD ? 20 : 15;
     }
 

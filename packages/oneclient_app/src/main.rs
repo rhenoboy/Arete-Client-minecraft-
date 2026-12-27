@@ -317,12 +317,19 @@ fn main() {
         )
     });
 
+    let boot_launch = cli.launch_folder();
+    let boot_share = cli.share_code();
+    // Someone who starts a game from a shortcut wants the game, not the intro
+    if settings.animations_enabled && boot_launch.is_none() && boot_share.is_none() {
+        oneclient_app::arm_intro();
+    }
+
     let window_config = main_window_config(
         OneClientApp {
             needs_location,
             start_maximized,
-            boot_launch: Cell::new(cli.launch_folder()),
-            boot_share: Cell::new(cli.share_code()),
+            boot_launch: Cell::new(boot_launch),
+            boot_share: Cell::new(boot_share),
         },
         start_maximized,
         None,

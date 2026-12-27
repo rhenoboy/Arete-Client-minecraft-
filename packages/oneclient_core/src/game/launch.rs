@@ -279,6 +279,9 @@ async fn start(
         }
     }
 
+    // Normally done when the game stopped, but the launcher can have been closed by then
+    crate::game::apply_switches(state, &existing).await;
+
     match state.clusters.mark_played(cluster_id).await {
         Ok(()) => events.signal(oneclient_events::Signal::ClustersChanged),
         Err(err) => tracing::debug!(cluster_id, error = %err, "could not record the launch time"),
@@ -597,6 +600,11 @@ async fn start(
     )
     .await?;
 
+    // For measuring: other Java arguments for one start, without changing the instance
+    let measured = std::env::var("ARETE_JVM_ARGS")
+        .ok()
+        .filter(|args| !args.trim().is_empty());
+    let launch_args = jvm_args_with(profile.launch_args.as_deref(), extra_jvm_arg);
     let mut jvm_args = arguments::java_arguments(
         arg_map.get(&ArgumentType::Jvm).map(Vec::as_slice),
         &natives,
@@ -606,7 +614,7 @@ async fn start(
         profile
             .mem_max
             .unwrap_or_else(oneclient_common::default_mem_max),
-        jvm_args_with(profile.launch_args.as_deref(), extra_jvm_arg),
+        jvm_args_with(Some(&launch_args), measured.as_deref()),
         &java.os_arch,
         java.major,
     )?;
@@ -622,6 +630,7 @@ async fn start(
         jvm_args.push(arg);
     }
 
+    jvm_args.push(crate::game::in_game_mods::folder_argument(&cluster)?);
     jvm_args.push("-Doneclient.discordDetect=net.minecraft.client.main.Main".to_owned());
     jvm_args.push(format!(
         "-Doneclient.bundles={}",
@@ -763,6 +772,7 @@ async fn start(
 
     stage(LaunchStage::Running);
     state.games.set_pid(cluster_id, pid);
+    crate::game::in_game_mods::spawn_mod_list(state, &cluster);
     if let Err(err) = crate::clusters::set_last_account(state, cluster_id, account.id).await {
         tracing::warn!(cluster_id, error = %err, "could not remember the account played with");
     }
@@ -975,6 +985,9 @@ pub(crate) async fn finalize_session(
         outcome,
         "game exited"
     );
+
+    // Before the slot is free, so a new start can't come in between
+    crate::game::apply_switches(state, cluster).await;
 
     if end.owns_slot {
         state.games.remove(cluster_id);

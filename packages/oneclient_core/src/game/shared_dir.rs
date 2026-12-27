@@ -2262,7 +2262,7 @@ pub(crate) async fn cluster_mods(services: &LauncherServices, cluster_id: i64) -
         .collect()
 }
 
-async fn mod_jar_path(services: &LauncherServices, hash: &str) -> Option<PathBuf> {
+pub(crate) async fn mod_jar_path(services: &LauncherServices, hash: &str) -> Option<PathBuf> {
     let artifact = artifact_dao::get_artifact_by_hash(&services.db, hash)
         .await
         .ok()

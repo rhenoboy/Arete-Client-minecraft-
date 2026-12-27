@@ -46,10 +46,10 @@ import net.minecraft.client.gui.screens.options.OnlineOptionsScreen;
 public class AreteTitleScreen extends TitleScreen {
     private static final int MOST = 5;
     private static final float LEFT = 60;
-    private static final float PLAY = 68;
-    private static final float BUBBLE = 52;
-    private static final float TILE = 128;
-    private static final float TILE_HEIGHT = 88;
+    private static final float PLAY = 54;
+    private static final float BUBBLE = 42;
+    private static final float TILE = 40;
+    private static final float TITLE = 46;
     private static final ExecutorService PINGS = Executors.newSingleThreadExecutor(
         new ThreadFactoryBuilder().setNameFormat("Arete ping").setDaemon(true).build());
 
@@ -91,8 +91,8 @@ public class AreteTitleScreen extends TitleScreen {
         float unit = Canvas.unitNow();
         float width = this.minecraft.getWindow().getWidth() / unit, height = this.minecraft.getWindow().getHeight() / unit;
 
-        this.middle = height * 0.47f;
-        this.room = Math.min(width * 0.5f, 720) - LEFT;
+        this.middle = height * 0.5f;
+        this.room = Math.min(width * 0.45f, 640) - LEFT;
 
         float x = LEFT;
         x = this.tile(x, "world", "menu.singleplayer", () -> this.open(new SelectWorldScreen(this)), true);
@@ -126,15 +126,20 @@ public class AreteTitleScreen extends TitleScreen {
         //#endif
 
         boolean empty = this.recents == null || this.recents.isEmpty();
-        RoundButton play = RoundButton.text(Style.GOLD, empty ? "plus" : "play",
-            Words.of(empty ? "arete.new_world" : "arete.play"), this::play);
-        float playWidth = Math.max(212, play.wants()), top = this.middle + 14;
+        RoundButton play = new RoundButton(Style.GOLD, empty ? "plus" : "play",
+            Words.of(empty ? "arete.new_world" : "arete.play"), () -> false, this::play) {
+            @Override
+            protected float size() {
+                return 17;
+            }
+        };
+        float playWidth = Math.max(156, play.wants()), top = this.middle + 14;
         this.addRenderableWidget(play.place(LEFT, top, playWidth, PLAY));
         int count = empty ? 0 : this.recents.size();
         for (int i = 0; i < count; i++) {
             int index = i;
             this.addRenderableWidget(new Bubble(this.recents.get(i), () -> this.chosen == index, () -> this.choose(index))
-                .place(LEFT + playWidth + 18 + i * (BUBBLE + 8), top + (PLAY - BUBBLE) / 2, BUBBLE, BUBBLE));
+                .place(LEFT + playWidth + 14 + i * (BUBBLE + 8), top + (PLAY - BUBBLE) / 2, BUBBLE, BUBBLE));
         }
 
         RoundButton credits = new CreditsButton(() -> this.open(new CreditsAndAttributionScreen(this)));
@@ -143,9 +148,10 @@ public class AreteTitleScreen extends TitleScreen {
     }
 
     private float tile(float x, String icon, String label, Runnable action, boolean active) {
-        this.addRenderableWidget(new Tile(icon, Words.of(label), action)
-            .place(x, this.middle + 14 + PLAY + 18, TILE, TILE_HEIGHT)).active = active;
-        return x + TILE + 10;
+        Tile tile = new Tile(icon, Words.of(label), action);
+        float wide = tile.wants();
+        this.addRenderableWidget(tile.place(x, this.middle + 14 + PLAY + 14, wide, TILE)).active = active;
+        return x + wide + 8;
     }
 
     private float small(float x, String icon, String label, Runnable action, boolean active) {
@@ -287,10 +293,10 @@ public class AreteTitleScreen extends TitleScreen {
             }
         }
         // Long names get smaller before they are cut off
-        float size = Math.clamp(64 * this.room / canvas.textWidth(title, 64, Letters.WIDE), 34, 64);
-        canvas.text(canvas.fit(title, size, Letters.WIDE, this.room), LEFT, this.middle - 72, size, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
-        canvas.text(kind, LEFT, this.middle - 22, 18, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
-        canvas.text(more, LEFT + canvas.textWidth(kind, 18, Letters.SEMI) + 12, this.middle - 22, 18, Letters.SEMI, Look.TEXT_SOFT,
+        float size = Math.clamp(TITLE * this.room / canvas.textWidth(title, TITLE, Letters.WIDE), 28, TITLE);
+        canvas.text(canvas.fit(title, size, Letters.WIDE, this.room), LEFT, this.middle - 50, size, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
+        canvas.text(kind, LEFT, this.middle - 12, 15, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
+        canvas.text(more, LEFT + canvas.textWidth(kind, 15, Letters.SEMI) + 10, this.middle - 12, 15, Letters.SEMI, Look.TEXT_SOFT,
             Canvas.Align.LEFT);
     }
 
@@ -304,8 +310,9 @@ public class AreteTitleScreen extends TitleScreen {
         return false;
     }
 
-    /** A big round button of glass, with its icon above the word. */
+    /** A slim button of glass. */
     private static final class Tile extends RoundButton {
+        private static final float SIZE = 13.5f;
         private final String picture;
 
         Tile(String picture, Component label, Runnable action) {
@@ -314,12 +321,17 @@ public class AreteTitleScreen extends TitleScreen {
         }
 
         @Override
+        public float wants() {
+            return 54 + Canvas.textWidth(this.getMessage().getString(), SIZE, Letters.SEMI, Canvas.unitNow());
+        }
+
+        @Override
         protected void draw(Canvas canvas) {
             this.drawFocus(canvas);
-            float middleX = this.left + this.wide / 2, up = 3 * Look.ease(this.glow);
-            canvas.round(this.left, this.top - up, this.wide, this.high, 24, Look.mix(Look.GLASS, Look.fade(Look.CARD_HOVER, 0.92f), this.glow));
-            canvas.icon(this.picture, middleX, this.top - up + 34, 26, Look.mix(Look.TEXT, Look.GOLD, this.glow));
-            canvas.text(this.getMessage().getString(), middleX, this.top - up + 66, 14, Letters.SEMI, Look.TEXT, Canvas.Align.CENTER);
+            float middle = this.top + this.high / 2;
+            canvas.pill(this.left, this.top, this.wide, this.high, Look.mix(Look.GLASS, Look.fade(Look.CARD_HOVER, 0.92f), this.glow));
+            canvas.icon(this.picture, this.left + 23, middle, 16, Look.mix(Look.TEXT, Look.GOLD, this.glow));
+            canvas.text(this.getMessage().getString(), this.left + 38, middle, SIZE, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
         }
     }
 

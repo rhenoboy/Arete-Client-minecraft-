@@ -10,4 +10,4 @@ pub mod onboarding;
 
 pub use not_found::NotFound;
 pub use relocating::Relocating;
-pub use startup::Startup;
+pub use startup::{Startup, StartupStatus};
