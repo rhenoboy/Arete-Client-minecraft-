@@ -599,7 +599,7 @@ test('an event is shown first, and then made with a picture and a link', async (
   assert.equal(world.events[0].scheduled_end_time, short);
 });
 
-test('the bot makes the event for the launch once, as soon as it may', { skip: OUT || Date.parse(LAUNCH ?? 0) < Date.now() }, async () => {
+test('the bot makes the event for the launch once, as soon as it may, and moves it with the launch', { skip: OUT || Date.parse(LAUNCH ?? 0) < Date.now() }, async () => {
   const { world, env, build, tick } = await start();
   await build();
   const made = {};
@@ -621,8 +621,16 @@ test('the bot makes the event for the launch once, as soon as it may', { skip: O
   assert.equal(Date.parse(world.events[0].scheduled_start_time), Date.parse(LAUNCH));
   assert.equal(Date.parse(world.events[0].scheduled_end_time) - Date.parse(LAUNCH), 86_400_000);
   assert.equal(world.events[0].name, 'Arete is coming soon');
-  world.events = [];
+  // Made for another moment by an older version of the bot
+  for (const name of Object.keys(made)) delete made[name];
+  const before = world.events[0].id;
+  world.events[0].scheduled_start_time = new Date(Date.parse(LAUNCH) + 93_600_000).toISOString();
   await tick(3);
+  assert.deepEqual(world.events.map((e) => e.id), [before]);
+  assert.equal(Date.parse(world.events[0].scheduled_start_time), Date.parse(LAUNCH));
+  assert.equal(Date.parse(world.events[0].scheduled_end_time) - Date.parse(LAUNCH), 86_400_000);
+  world.events = [];
+  await tick(4);
   assert.equal(world.events.length, 0, 'deleted by a person, so it stays away');
 });
 

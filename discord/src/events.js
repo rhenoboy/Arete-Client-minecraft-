@@ -82,17 +82,22 @@ export async function renewEvents(discord, { guildId, botId }) {
 const EVENTS = (1n << 33n) | (1n << 44n); // Manage Events, Create Events
 const ADMIN = 1n << 3n;
 
-/** Makes the event that counts down to the launch, once. `live` remembers it, so it stays away when someone deletes it. */
+/** Makes the event that counts down to the launch, once, and moves it when the launch moves. `live` remembers it, so it stays away when someone deletes it. */
 export async function countDown(discord, { guild, app, files, live }) {
   if (OUT || !launch().launch) return null;
   const mine = guild.roles.find((r) => r.tags?.bot_id === app.id);
   if (!(BigInt(mine?.permissions ?? 0) & (EVENTS | ADMIN))) return null;
   const known = await live('/made', { name: LAUNCH });
   if (!known || known.made) return null;
-  const events = await discord.get(`/guilds/${guild.id}/scheduled-events`);
+  const path = `/guilds/${guild.id}/scheduled-events`;
+  const events = await discord.get(path);
   // Someone of the team was first
   const there = events.some((e) => Date.parse(e.scheduled_start_time) === Date.parse(LAUNCH));
-  const event = there ? null : await makeEvent(discord, {
+  const old = events.find((e) => e.creator_id === app.id && e.status === 1 && e.name === COMING.title);
+  const start = Date.parse(LAUNCH);
+  const event = there ? null : old ? await discord.patch(`${path}/${old.id}`, {
+    scheduled_start_time: new Date(start).toISOString(), scheduled_end_time: new Date(start + DAY * 1000).toISOString(),
+  }, 'The launch moved') : await makeEvent(discord, {
     guildId: guild.id, fields: { ...COMING, link: GITHUB }, starts: 'launch', lasts: DAY, image: await files.picture('event.jpg'), reason: 'Counting down to the launch',
   });
   await live('/made', { name: LAUNCH, done: true });
