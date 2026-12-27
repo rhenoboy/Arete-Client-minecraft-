@@ -195,12 +195,36 @@ public final class Canvas implements AutoCloseable {
 
     /** The face of a player skin with its hat, round on the dark edge. */
     public void face(Identifier skin, float x, float y, float size) {
+        this.face(skin, x, y, size, Look.PAGE);
+    }
+
+    /** The face of a player skin, round on something of the color `behind`. */
+    public void face(Identifier skin, float x, float y, float size, int behind) {
         int px = this.pixels(size), x0 = this.px(x), y0 = this.px(y);
         this.blit(skin, x0, y0, px, px, 8, 8, 8, 8, 64, 64, -1);
         this.blit(skin, x0, y0, px, px, 40, 8, 8, 8, 64, 64, -1);
         Identifier outside = hole((px + 1) / 2);
         int full = (px + 1) / 2 * 2;
-        this.blit(outside, x0, y0, full, full, 0, 0, full, full, full, full, Look.PAGE);
+        this.blit(outside, x0, y0, full, full, 0, 0, full, full, full, full, behind);
+    }
+
+    /** The face of a player skin, round on anything. Cut in strips, so only for a small one. */
+    public void faceOnGlass(Identifier skin, float x, float y, float size) {
+        int px = this.pixels(size), x0 = this.px(x), y0 = this.px(y);
+        for (int from = 0, to; from < px; from = to) {
+            int in = outside(from, px);
+            for (to = from + 1; to < px && outside(to, px) == in; to++) {
+            }
+            // The skin counted in pixels of the screen: a face of 8 is px wide
+            this.blit(skin, x0 + in, y0 + from, px - 2 * in, to - from, px + in, px + from, px - 2 * in, to - from, 8 * px, 8 * px, -1);
+            this.blit(skin, x0 + in, y0 + from, px - 2 * in, to - from, 5 * px + in, px + from, px - 2 * in, to - from, 8 * px, 8 * px, -1);
+        }
+    }
+
+    /** How many pixels at the left of this row lie outside a circle. */
+    private static int outside(int row, int size) {
+        float r = size / 2f, down = row + 0.5f - r;
+        return Math.round(r - (float) Math.sqrt(r * r - down * down));
     }
 
     /** A round line. */

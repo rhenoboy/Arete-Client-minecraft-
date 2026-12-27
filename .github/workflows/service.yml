@@ -1,0 +1,22 @@
+name: Party service
+
+on:
+  pull_request:
+    paths: ['service/**', '.github/workflows/service.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: service
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: npm ci
+      - run: npx --yes node@24 --test test/*.test.js
+      # Fails when Mojang signs with other keys than the service knows
+      - run: node keys.js --check

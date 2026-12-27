@@ -11,6 +11,8 @@ import io.github.rhenoboy.arete.ui.hud.HudPart;
 import io.github.rhenoboy.arete.ui.mods.Entry;
 import io.github.rhenoboy.arete.ui.mods.Installed;
 import io.github.rhenoboy.arete.ui.mods.Launcher;
+import io.github.rhenoboy.arete.ui.party.PartyScreen;
+import io.github.rhenoboy.arete.ui.party.Social;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -37,6 +39,8 @@ public class ModsScreen extends Screen {
     private static final float PICTURE = 88;
     private static final float DETAILS = 284;
     private static final float TOP = 88;
+    /** Room in the rail for the button of the party. */
+    private static final float PARTY = 54;
 
     private enum Group {
         ALL("mods", entry -> entry.kind != Entry.Kind.HELPER),
@@ -116,6 +120,11 @@ public class ModsScreen extends Screen {
         if (this.minecraft.level != null) {
             this.addRenderableWidget(RoundButton.text(Style.SOFT, "move", Words.of("arete.move"),
                 () -> this.open(new MoveScreen(this))).place(this.x + PAD, this.y + this.h - PAD - 46, RAIL, 46));
+        }
+
+        if (Social.exists()) {
+            RoundButton party = RoundButton.text(Style.SOFT, "party", Words.of("arete.party"), () -> PartyScreen.open(this));
+            this.addRenderableWidget(party.place(this.x + PAD, this.y + this.h - PAD - 46 - PARTY, RAIL, 46)).active = Social.on();
         }
 
         if (this.search == null) {
@@ -200,7 +209,11 @@ public class ModsScreen extends Screen {
 
     private void flip(Entry entry) {
         if (entry.canSwitch()) {
+            boolean social = Social.on();
             entry.flip();
+            if (social != Social.on()) {
+                this.rebuildWidgets();
+            }
         }
     }
 
@@ -341,7 +354,7 @@ public class ModsScreen extends Screen {
     private void drawChanges(Canvas canvas) {
         int changes = Launcher.changes();
         if (changes > 0) {
-            float top = this.y + this.h - PAD - 46 - 12 - 62;
+            float top = this.y + this.h - PAD - 46 - 12 - 62 - (Social.exists() ? PARTY : 0);
             canvas.round(this.x + PAD, top, RAIL, 62, 20, Look.CARD);
             canvas.icon("restart", this.x + PAD + 26, top + 31, 18, Look.GOLD);
             canvas.text(Words.get(changes == 1 ? "arete.mods.change" : "arete.mods.changes", changes), this.x + PAD + 48, top + 22, 14,
@@ -473,6 +486,13 @@ public class ModsScreen extends Screen {
                 float wide = canvas.textWidth(name, 18, Letters.SEMI) + 32;
                 canvas.pill(-wide / 2, -18, wide, 36, Look.GLASS);
                 canvas.text(name, 0, 0, 18, Letters.SEMI, Look.TEXT, Canvas.Align.CENTER);
+            }
+            case "friends" -> {
+                canvas.pill(-62, -22, 124, 44, Look.GLASS);
+                for (int i = 0; i < 3; i++) {
+                    canvas.pill(-54 + i * 37, -17, 34, 34, i == 0 ? Look.GOLD : Look.CARD_LIT);
+                    canvas.pill(-51 + i * 37, -14, 28, 28, i == 0 ? Look.TEXT : Look.TEXT_SOFT);
+                }
             }
             case "round" -> {
                 canvas.pill(-62, -34, 124, 30, Look.GOLD);

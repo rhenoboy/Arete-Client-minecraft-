@@ -39,7 +39,7 @@ public class MoveScreen extends Screen {
         HudPart found = null;
         for (HudPart part : HudPart.values()) {
             float left = part.place().x * (width - part.wide()), top = part.place().y * (height - part.high());
-            if (part.place().on && x >= left && x < left + part.wide() && y >= top && y < top + part.high()) {
+            if (part.isOn() && x >= left && x < left + part.wide() && y >= top && y < top + part.high()) {
                 found = part;
             }
         }
@@ -115,7 +115,7 @@ public class MoveScreen extends Screen {
             HudPart over = this.held != null ? this.held : at(mouseX / gui, mouseY / gui, canvas.width, canvas.height);
             boolean any = false;
             for (HudPart part : HudPart.values()) {
-                if (part.place().on) {
+                if (part.isOn()) {
                     any = true;
                     float x = part.x(canvas), y = part.y(canvas);
                     if (part == over) {

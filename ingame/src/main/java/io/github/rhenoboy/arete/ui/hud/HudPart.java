@@ -6,6 +6,8 @@ import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.screen.AretePauseScreen;
+import io.github.rhenoboy.arete.ui.party.PartyPart;
+import io.github.rhenoboy.arete.ui.party.Social;
 import java.util.Locale;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -70,6 +72,27 @@ public enum HudPart {
                 this.write(canvas, name, x + 20, y + 20, 16, color, Canvas.Align.CENTER);
             }
         }
+    },
+    PARTY(0.01f, 0.24f, 176, 130) {
+        @Override
+        public boolean exists() {
+            return Social.exists();
+        }
+
+        @Override
+        boolean startsOn() {
+            return true;
+        }
+
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            PartyPart.draw(canvas, x, y, this.width, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            return PartyPart.empty();
+        }
     };
 
     /** The colors a player can choose from. */
@@ -93,7 +116,25 @@ public enum HudPart {
     }
 
     public Place place() {
-        return AreteUi.SETTINGS.hud.computeIfAbsent(this.id, id -> new Place(false, this.startX, this.startY));
+        return AreteUi.SETTINGS.hud.computeIfAbsent(this.id, id -> new Place(this.startsOn(), this.startX, this.startY));
+    }
+
+    /** Whether this can be shown at all in this game. */
+    public boolean exists() {
+        return true;
+    }
+
+    public boolean isOn() {
+        return this.exists() && this.place().on;
+    }
+
+    boolean startsOn() {
+        return false;
+    }
+
+    /** Nothing to tell right now. */
+    boolean empty() {
+        return false;
     }
 
     public float wide() {
@@ -146,7 +187,7 @@ public enum HudPart {
     public static void drawAll(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
         boolean any = false;
         for (HudPart part : values()) {
-            any |= part.place().on;
+            any |= part.isOn() && !part.empty();
         }
         if (!any) {
             return;
@@ -154,7 +195,7 @@ public enum HudPart {
         Minecraft mc = Minecraft.getInstance();
         try (Canvas canvas = Canvas.open(graphics)) {
             for (HudPart part : values()) {
-                if (part.place().on) {
+                if (part.isOn() && !part.empty()) {
                     part.preview(canvas, part.x(canvas), part.y(canvas), part.place().size);
                 }
             }

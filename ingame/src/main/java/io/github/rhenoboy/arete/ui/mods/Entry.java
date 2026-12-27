@@ -4,6 +4,7 @@ import io.github.rhenoboy.arete.ui.AreteUi;
 import io.github.rhenoboy.arete.ui.Settings;
 import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.hud.HudPart;
+import io.github.rhenoboy.arete.ui.party.Social;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -104,10 +105,16 @@ public abstract class Entry {
     public static List<Entry> all() {
         List<Entry> all = new ArrayList<>();
         for (HudPart part : HudPart.values()) {
+            if (!part.exists()) {
+                continue;
+            }
             all.add(new Own(part.id(), part, () -> part.place().on, () -> part.place().on ^= true));
         }
         all.addAll(Installed.list());
         Settings settings = AreteUi.SETTINGS;
+        if (Social.exists()) {
+            all.add(new Own("friends", null, () -> settings.friends, () -> settings.friends ^= true));
+        }
         all.add(new Own("title", null, () -> settings.title, () -> settings.title ^= true));
         all.add(new Own("pause", null, () -> settings.pause, () -> settings.pause ^= true));
         all.add(new Own("loading", null, () -> settings.loading, () -> settings.loading ^= true));

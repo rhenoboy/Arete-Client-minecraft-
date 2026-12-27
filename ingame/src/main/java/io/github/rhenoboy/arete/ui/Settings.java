@@ -30,6 +30,8 @@ public final class Settings {
     public boolean logo = true;
     /** Your own name above your head when you look at yourself with F5. */
     public boolean ownName = true;
+    /** Friends and the party. Off: your friends don't see you, and nothing is sent. */
+    public boolean friends = true;
     /** Things on the screen while you play, by name. */
     public Map<String, Place> hud = new HashMap<>();
     /** What has a star in the Mods screen. */

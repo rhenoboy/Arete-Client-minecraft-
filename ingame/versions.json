@@ -36,6 +36,7 @@
       "mc.gui.setOverlay(": "mc.setOverlay(",
       "mc.gui.screen()": "mc.screen",
       "mc.gui.hud": "mc.gui",
+      "mc.gui.toastManager()": "mc.getToastManager()",
       "net.minecraft.client.gui.Hud;": "net.minecraft.client.gui.Gui;",
       "Hud.class": "Gui.class",
       "com.mojang.renderpearl.api.textures": "com.mojang.blaze3d.textures",

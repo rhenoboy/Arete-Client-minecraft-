@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "arete-players",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [
+      { "name": "PLAYERS", "class_name": "Players" },
+      { "name": "SOCIAL", "class_name": "Social" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Players", "Social"] }],
+  // Nobody's address or player id is kept in a log
+  "observability": { "enabled": false }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns the launcher's icons and logo into white pictures for the mod.
+"""Turns the launcher's icons and logo into white pictures for the mod, and the mod's own from the folder `icons`.
 
 Needs: pip install cairosvg
 """
@@ -25,6 +25,10 @@ for name, source in NAMES.items():
     svg = (ICONS / f"{source}.svg").read_text().replace("currentColor", "#fff")
     size = 512 if name == "logo" else 128
     cairosvg.svg2png(bytestring=svg.encode(), write_to=str(OUT / f"{name}.png"), output_width=size, output_height=size)
+
+for own in (HERE / "icons").glob("*.svg"):
+    svg = own.read_text().replace("currentColor", "#fff")
+    cairosvg.svg2png(bytestring=svg.encode(), write_to=str(OUT / f"{own.stem}.png"), output_width=128, output_height=128)
 
 STAR = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#fff" stroke="#fff" stroke-width="2" '
         'stroke-linejoin="round" d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>')
