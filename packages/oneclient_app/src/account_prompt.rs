@@ -1,3 +1,5 @@
+use std::sync::atomic::AtomicBool;
+
 use freya::prelude::*;
 use oneclient_auth::{AuthResult, MinecraftAccount, sign_in_available};
 use oneclient_core::LauncherState;
@@ -14,6 +16,9 @@ use crate::theme::MINECRAFT_FONT;
 pub const ACCOUNT_CHOICE_SWITCH: &str = "account.switch";
 pub const ACCOUNT_CHOICE_NEVER: &str = "account.never";
 pub const ACCOUNT_CHOICE_SIGN_IN: &str = "account.sign_in";
+
+/// The player chose to sign in on Play, the accounts page starts with that instead of asking again
+pub static SIGN_IN_REQUEST: AtomicBool = AtomicBool::new(false);
 
 pub const NICK_MARK: char = '\u{2}';
 

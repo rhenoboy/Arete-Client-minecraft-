@@ -1,3 +1,5 @@
+use std::sync::atomic::Ordering;
+
 use chrono::{DateTime, Utc};
 use freya::animation::{AnimNum, Function, OnFinish, use_animation};
 use freya::prelude::*;
@@ -7,6 +9,7 @@ use uuid::Uuid;
 
 use super::{section_header, settings_page};
 use crate::Route;
+use crate::account_prompt::SIGN_IN_REQUEST;
 use crate::components::{
     Avatar, Button, Icon, IconType, MicrosoftLogin, OverlayPopup, PlayerModel, TextInput,
     check_mark, use_microsoft_login,
@@ -41,6 +44,13 @@ impl Component for SettingsAccounts {
         let set_default = use_set_default_account();
         let remove = use_remove_account();
         let refresh = use_refresh_account();
+
+        let requested = msa.clone();
+        use_side_effect(move || {
+            if SIGN_IN_REQUEST.swap(false, Ordering::Relaxed) {
+                requested.start();
+            }
+        });
 
         let mut username = use_state(String::new);
         let mut show_offline = use_state(|| false);
