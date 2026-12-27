@@ -26,7 +26,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     },
     guild: { id: GUILD, name: 'Arete test', owner_id: OWNER, features: ['BANNER', 'ENHANCED_ROLE_COLORS'], banner: null, system_channel_id: null, system_channel_flags: 1 },
     roles: [role(GUILD, '@everyone', (1n << 17n) | (1n << 20n) | (1n << 10n) | (1n << 11n)), role(BOT_ROLE, 'Arete Client', allowed)],
-    channels: [], messages: [], rules: [], threads: [], replies: [], commands: [], requests: [], refused: [], releases: [], emojis: [],
+    channels: [], messages: [], rules: [], threads: [], replies: [], commands: [], requests: [], refused: [], releases: [], emojis: [], events: [],
     members: { [OWNER]: [], [PLAYER]: [], [HELPER]: [], [BOT]: [BOT_ROLE] },
     timeouts: {}, incidents: {}, files: {}, uploads: [], closedDms: new Set(), slowDown: 0,
   };
@@ -115,6 +115,14 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       if (p.length === 2) {
         if (method === 'PATCH') Object.assign(world.guild, body);
         return [200, { ...world.guild, incidents_data: world.incidents, approximate_member_count: 12, approximate_presence_count: 5, roles: world.roles }];
+      }
+      if (p[2] === 'scheduled-events') {
+        if (!world.mayMakeEvents) return [403, { code: 50013, message: 'Missing Permissions' }];
+        if (method === 'PATCH') return [200, Object.assign(world.events.find((e) => e.id === p[3]), body)];
+        if (Date.parse(body.scheduled_start_time) <= Date.now() || body.scheduled_end_time <= body.scheduled_start_time) return refuse('event time');
+        if (body.name.length > 100 || body.entity_metadata.location.length > 100 || !body.image.startsWith('data:image/jpeg;base64,/9j/')) return refuse('event');
+        world.events.push({ ...body, id: id(), status: 1 });
+        return [200, world.events.at(-1)];
       }
       if (p[2] === 'roles') {
         if (method === 'GET') return [200, world.roles];

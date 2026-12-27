@@ -8,6 +8,8 @@ export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
 export const GITHUB = `https://github.com/${REPO}`;
 
+export const GREY = 2; // a button that is not the main one
+
 export const TEXT_CHANNEL = 0;
 export const VOICE_CHANNEL = 2;
 export const CATEGORY = 4;
@@ -239,6 +241,7 @@ export const PANELS = {
       text('Only the team sees this. Every answer is only for you, and what you change is written in the log.'),
       line,
       beside('**News**\nWrite it, look at it, then post it.', button('admin:news', 'Post news', icons.announcements)),
+      beside('**Events**\nA card at the top of the server, with a picture and a link.', button('admin:event', 'Make event', icons.event)),
       beside('**Members**\nMute someone, or change the team.', button('admin:members', 'Members', icons.members)),
       beside('**Channels**\nSlow mode, and cleaning up messages.', button('admin:channels', 'Channels', icons.channels)),
       beside('**Tickets**\nWho is waiting for help.', button('admin:tickets', 'Open tickets', icons.help)),

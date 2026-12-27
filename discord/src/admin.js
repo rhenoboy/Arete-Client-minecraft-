@@ -1,15 +1,15 @@
 // The admin panel in #admin-panel. Every button answers with a message only the person who
 // pressed it can see, and everything that changes something is written in the bot's log channel.
 import {
-  GOLD, P, ROLES, TEXT_CHANNEL, button, line, link, message, row, text,
+  GOLD, GREY, P, ROLES, TEXT_CHANNEL, button, line, link, message, row, text,
 } from './layout.js';
+import { eventForm, eventPreview, makeEvent } from './events.js';
 import { findChannels, sameName } from './setup.js';
 import { openTickets } from './tickets.js';
 
 const EPHEMERAL = 64;
 const ADMIN = 1n << 3n;
 const RED = 4;
-const GREY = 2;
 const FOURTEEN_DAYS = 14 * 24 * 60 * 60_000;
 const LOCKABLE = ['general', 'screenshots', 'ideas'];
 // In #bug-reports people only talk in threads
@@ -60,7 +60,7 @@ const withoutIds = (part) => {
 };
 
 /** Handles everything whose custom_id starts with "admin:". */
-export function admin(interaction, { discord, app, ctx, live }) {
+export function admin(interaction, { discord, app, ctx, live, files, origin }) {
   const { member, guild_id: guildId, data } = interaction;
   const mine = BigInt(member.permissions);
   if (!(mine & (P.ManageThreads | ADMIN))) return json({ type: 4, data: { content: 'Only the team can use this.', flags: EPHEMERAL } });
@@ -190,6 +190,23 @@ export function admin(interaction, { discord, app, ctx, live }) {
       await discord.send(list.announcements.id, { flags: interaction.message.flags & ~EPHEMERAL, components: [news] }, pings);
       await log(`posted news in <#${list.announcements.id}>`, list);
       return note(`Posted in <#${list.announcements.id}>.`);
+    });
+    case 'event': return json(eventForm);
+    case 'event-preview': {
+      const fields = Object.fromEntries(data.components.map(({ component: c }) => [c.custom_id, (c.value ?? c.values?.[0] ?? '').trim()]));
+      return open(eventPreview(fields, origin));
+    }
+    case 'event-make': return changeLater(async () => {
+      try {
+        const event = await makeEvent(discord, {
+          guildId, preview: interaction.message, starts: target, lasts: extra, image: await files.picture('event'), reason: `Admin panel, by ${me}`,
+        });
+        await log(`made the event **${event.name}**`);
+        return note(`**The event is there**\nhttps://discord.com/events/${guildId}/${event.id}`);
+      } catch (error) {
+        if (error.status !== 403) throw error;
+        return note(`**I may not make events yet**\nGo to **Server Settings > Roles**, open the role of ${app.name ?? 'the bot'}, turn on **Create Events**, and press **Make event** again.`);
+      }
     });
     case 'members': return open(card(text('**Who is it about?**'), pickMember));
     case 'member': return changeLater(() => memberCard(data.values[0]));

@@ -8,7 +8,7 @@ import { count, guard } from './guard.js';
 import {
   BOT_PERMISSIONS, COLORS, COMMANDS, GITHUB, ROLES, TEXT_CHANNEL, message, text,
 } from './layout.js';
-import { fetchReleases, postReleases, releaseMessage } from './releases.js';
+import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
 import { buildServer, findChannels, needsBuild } from './setup.js';
 import { askToClose, closeTicket, openTicket, ticketOf } from './tickets.js';
 
@@ -110,7 +110,7 @@ async function interact(request, env, ctx) {
       await answer(latest ? releaseMessage(latest) : `There is no public release yet. It will be posted in this server first. The code is on [GitHub](<${GITHUB}>).`);
     }, 0);
   }
-  if (interaction.data.custom_id?.startsWith('admin:')) return admin(interaction, { discord, app: application, ctx, live: (path) => askLive(env, path) });
+  if (interaction.data.custom_id?.startsWith('admin:')) return admin(interaction, { discord, app: application, ctx, live: (path) => askLive(env, path), files: filesFrom(env), origin: origin(application) });
   const [action, value] = interaction.data.custom_id?.split(':') ?? [];
   if (interaction.type === 5 && action === 'ticket-send' && TOPICS[value]) {
     return work(() => openTicket(discord, { interaction, app: application, topic: value, answer }));
@@ -173,6 +173,18 @@ function report({ done, problems, finished }) {
 }
 
 // Runs every minute, and must be done before the next one starts
+/** How many people have Arete open right now. Undefined until the service for that is online (binding PLAYERS). */
+async function playing(env) {
+  try {
+    const answer = await env.PLAYERS?.fetch('https://players/count', { signal: AbortSignal.timeout(5000) });
+    const { playing: amount } = answer?.ok ? await answer.json() : {};
+    return Number.isInteger(amount) ? amount : undefined;
+  } catch (error) {
+    console.error(`Players: ${error.message}`);
+    return undefined;
+  }
+}
+
 async function tick(env, minute) {
   const discord = new Discord(env, { seconds: 50 });
   const application = await loadApp(discord);
@@ -191,6 +203,7 @@ async function tick(env, minute) {
     const { trap, log } = findChannels(channels);
     const live = await askLive(env, '/look', {
       guildId: id, ownerId: guild.owner_id, trapId: trap?.id, logId: log?.id, teamId: guild.roles.find((r) => r.name === ROLES.team.name)?.id,
+      playing: await playing(env), downloads: downloads(releases),
     });
     // The live connection does this at once. Without it, once a minute has to do
     if (!live?.connected) await guard(discord, { guild, channels, app: application });

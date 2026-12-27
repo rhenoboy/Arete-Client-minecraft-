@@ -10,7 +10,8 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 | Pings | Buttons in `#pings` turn the release and news pings on and off |
 | Bug reports | Buttons in `#bug-reports` open a form. Every report gets its own thread, and the team sets how far it is |
 | Support | Buttons in `#help` open a form, and then a private channel with the team. There are quick answers too. Closing it deletes the channel and sends the conversation as a PDF to the person and to `#ticket-logs` |
-| Admin panel | Buttons in `#admin-panel`, only for the team: news, members, channels, tickets, stats, and an emergency lock. Adding someone to the team needs an administrator. Changes are written in `#bot-log` |
+| Admin panel | Buttons in `#admin-panel`, only for the team: news, events (needs the permission Create Events), members, channels, tickets, stats, and an emergency lock. Adding someone to the team needs an administrator. Changes are written in `#bot-log` |
+| Status | The bot's profile shows how many people have Arete open (binding `PLAYERS`, the service of the party), else how often the installer was downloaded, else the slogan |
 | Stats | Messages, voice time and emoji of the last 30 days, of everyone or of one member. Only ids and counts are kept, not what people write |
 | Numbers | Locked voice channels at the top show the members, who is online and who is in voice. Discord allows a new name about every 5 minutes |
 | Protection | AutoMod stops spam, scams, invites and mass pings. Whoever types in `#dont-type-here` or floods the chat is muted. When 10 people join within 2 minutes, the invites are paused for an hour |

@@ -182,7 +182,7 @@ export async function buildServer(discord, { guild, channels, app, origin, files
       done.push('welcome messages');
     }
     if (!guild.banner && guild.features.includes('BANNER')) {
-      const image = await files.banner().catch(() => null);
+      const image = await files.picture('server-banner').catch(() => null);
       if (image) await attempt('server banner', () => discord.patch(base, { banner: image }, REASON));
     }
 

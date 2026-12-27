@@ -67,12 +67,33 @@ async function start(t) {
     sockets.at(-1).event('MESSAGE_CREATE', m);
     return m;
   };
-  return { discord, world, live, sockets, look, stats, join, hello, say, db };
+  return { discord, world, live, sockets, look, stats, join, hello, say, db, place };
 }
 const until = async (check) => {
   for (let i = 0; i < 100 && !check(); i++) await sleep(20);
   assert.ok(check());
 };
+
+test('the profile shows only real numbers', async (t) => {
+  const { look, join, sockets, place } = await start(t);
+  await look();
+  join();
+  const texts = () => sockets[0].sent.filter(({ op }) => op === 2 || op === 3).map(({ op, d }) => (op === 2 ? d.presence : d).activities[0].state);
+  await look();
+  assert.deepEqual(texts(), ['Become your best.']);
+  place.downloads = 12;
+  await look();
+  delete place.downloads;
+  await look();
+  assert.deepEqual(texts().slice(1), ['12 downloads'], 'said once, and remembered when GitHub is silent');
+  place.playing = 1;
+  await look();
+  place.playing = 134;
+  await look();
+  place.playing = 0;
+  await look();
+  assert.deepEqual(texts().slice(2), ['1 player online!', '134 players online!', '12 downloads']);
+});
 
 test('it knows who is online and in voice, and counts for the last 30 days', async (t) => {
   const { look, stats, join, sockets, say, live, db, world } = await start(t);

@@ -45,13 +45,17 @@ export class Live {
       }
     }
     this.place = await request.json();
+    if (this.place.downloads !== undefined) this.setFact('downloads', this.place.downloads);
     this.countVoice();
     if (this.fact('cleaned') !== today()) {
       this.sql.exec('DELETE FROM stats WHERE day <= ?', today() - KEEP);
       this.setFact('cleaned', today());
     }
     if (!this.socket) await this.connect().catch((error) => console.error(`Live: ${error.message}`));
-    if (this.ready) this.setFact('connected', Date.now());
+    if (this.ready) {
+      this.setFact('connected', Date.now());
+      if (this.shown !== this.line()) this.send(3, this.presence());
+    }
     return Response.json({ ...this.now(), lostFor: Date.now() - (this.fact('connected') ?? 0) });
   }
 
@@ -61,6 +65,20 @@ export class Live {
     const count = { online: 0, idle: 0, dnd: 0 };
     for (const status of this.status.values()) if (status in count) count[status]++;
     return { connected: true, ...count, voice: this.voice.size };
+  }
+
+  /** The text on the bot's profile. Only real numbers, and none as long as there is none. */
+  line() {
+    const { playing } = this.place;
+    const downloads = this.fact('downloads');
+    if (playing) return `${playing} ${playing === 1 ? 'player' : 'players'} online!`;
+    if (downloads) return `${downloads} ${downloads === 1 ? 'download' : 'downloads'}`;
+    return 'Become your best.';
+  }
+
+  presence() {
+    this.shown = this.line();
+    return { since: null, activities: [{ name: 'Custom Status', type: 4, state: this.shown }], status: 'online', afk: false };
   }
 
   fact(name) { return this.sql.exec('SELECT value FROM facts WHERE name = ?', name).toArray()[0]?.value; }
@@ -175,7 +193,7 @@ export class Live {
       if (this.session) this.send(6, { token, session_id: this.session.id, seq: this.last ?? null });
       else {
         this.last = undefined;
-        this.send(2, { token, intents: INTENTS, large_threshold: 250, properties: { os: 'linux', browser: 'arete', device: 'arete' } });
+        this.send(2, { token, intents: INTENTS, large_threshold: 250, properties: { os: 'linux', browser: 'arete', device: 'arete' }, presence: this.presence() });
       }
     } else if (op === 11) this.answered = true;
     else if (op === 1) this.send(1, this.last ?? null);

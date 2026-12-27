@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { afterEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { BOT_PERMISSIONS, CATEGORIES, LOOK, P, PANELS } from '../src/layout.js';
-import { releaseMessage } from '../src/releases.js';
+import { downloads, releaseMessage } from '../src/releases.js';
 import worker, { forgetApp } from '../src/worker.js';
 import { BOT, GUILD, HELPER, OWNER, PLAYER, fakeDiscord } from './fake-discord.js';
 
@@ -447,6 +447,13 @@ test('the numbers at the top follow the server, and are never guessed', async ()
   assert.deepEqual(names(), NUMBERS);
 });
 
+test('downloads count the installer only, and are unknown without GitHub', () => {
+  const file = (name, download_count) => ({ name, download_count });
+  assert.equal(downloads([{ assets: [file('Arete-Client-Setup.exe', 5), file('notes.txt', 90)] }, { assets: [file('Setup.exe', 2)] }]), 7);
+  assert.equal(downloads([{ name: 'from the feed' }]), undefined);
+  assert.equal(downloads([]), undefined);
+});
+
 test('only recent releases are posted, once, and ping only who asked', async () => {
   const { world, tick, build, discord, channel, role } = await start();
   await build();
@@ -505,7 +512,7 @@ test('the admin panel is hidden, and its buttons only work for the team', async 
   assert.equal(panel('admin').channel_id, place.id);
   assert.ok(BigInt(place.permission_overwrites.find((o) => o.id === GUILD).deny) & P.ViewChannel);
   const before = world.requests.length;
-  const ids = [...buttons(panel('admin')).map((b) => b.custom_id), `admin:timeout:${OWNER}:600`, `admin:team:${PLAYER}:on`, 'admin:lock-now:on', 'admin:clean-now:1:50', 'admin:news-post:ping'];
+  const ids = [...buttons(panel('admin')).map((b) => b.custom_id), `admin:timeout:${OWNER}:600`, `admin:team:${PLAYER}:on`, 'admin:lock-now:on', 'admin:clean-now:1:50', 'admin:news-post:ping', 'admin:event-make:0:86400'];
   for (const id of ids) assert.match((await discord.press(id, PLAYER, '1')).data.content, /Only the team/);
   assert.match((await discord.submit('admin:news-preview', PLAYER, { title: 'a', text: 'b' })).data.content, /Only the team/);
   assert.equal(world.requests.length, before);
@@ -530,6 +537,29 @@ test('news is shown first, and then posted with or without a ping', async () => 
   assert.match(logged(), /posted news/);
   const wrong = await discord.submit('admin:news-preview', HELPER, { title: 'a', text: 'b', link: 'javascript:alert(1)' });
   assert.ok(!buttons(wrong.data).some((b) => b.style === 5));
+});
+
+test('an event is shown first, and then made with a picture and a link', async () => {
+  const { world, discord, use, logged } = await startAdmin();
+  const fields = { title: 'Arete is here', text: 'Clean and fast.', link: 'https://example.com', starts: ['0'], lasts: ['86400'] };
+  const form = (await use('admin:event')).first;
+  assert.deepEqual(form.data.components.map((c) => c.component.custom_id), Object.keys(fields));
+  const preview = await discord.submit('admin:event-preview', HELPER, fields);
+  assert.match(JSON.stringify(preview.data), /\/event\.jpg.*Arete is here.*Clean and fast.*Starts now/);
+  const message = JSON.parse(JSON.stringify(preview.data), (key, value) => (value?.type ? { ...value, id: 1 } : value));
+  const [make] = buttons(preview.data).filter((b) => b.custom_id?.startsWith('admin:event-make'));
+  assert.match((await use(make.custom_id, HELPER, { message })).last, /turn on \*\*Create Events/);
+  assert.equal(world.events.length, 0);
+  world.mayMakeEvents = true;
+  assert.match((await use(make.custom_id, HELPER, { message })).last, /discord\.com\/events\//);
+  const [event] = world.events;
+  assert.deepEqual([event.name, event.description, event.entity_metadata.location, event.status], ['Arete is here', 'Clean and fast.', 'https://example.com', 2]);
+  assert.equal(Date.parse(event.scheduled_end_time) - Date.parse(event.scheduled_start_time), 86_400_000);
+  assert.match(logged(), /made the event/);
+  const wrong = await discord.submit('admin:event-preview', HELPER, { ...fields, link: 'javascript:alert(1)' });
+  assert.match(JSON.stringify(wrong.data), /has to start with https/);
+  const later = await discord.submit('admin:event-preview', HELPER, { ...fields, starts: ['86400'] });
+  assert.match(JSON.stringify(later.data), /Starts <t:/);
 });
 
 test('the team can mute, but only the owner touches the team', async () => {
