@@ -17,7 +17,7 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 | Protection | AutoMod stops spam, scams, invites and mass pings. Whoever types in `#dont-type-here` or floods the chat is muted. When 10 people join within 2 minutes, the invites are paused for an hour |
 | Community | When the owner turns Community on, the bot fills in the channels, the welcome screen and the rules |
 | New versions | Looks at the GitHub releases every 5 minutes and posts new ones in `#releases` |
-| Coming soon | As long as `OUT` in `src/layout.js` is false, the server says that Arete is not out yet and no release is posted. On the day itself: make it true and raise `LOOK` |
+| Coming soon | As long as `OUT` in `src/layout.js` is false, the server says that Arete is not out yet and no release is posted. On the day itself: make it true and raise `LOOK`  The bot makes the event that counts down to `LAUNCH` once, as soon as its role has Create Events |
 | `/download` | The newest public version |
 
 Discord calls the bot when something happens, and one Durable Object ([`src/live.js`](src/live.js)) stays connected

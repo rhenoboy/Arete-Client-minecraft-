@@ -1,7 +1,7 @@
 import { admin } from './admin.js';
 import { Discord, isFromDiscord, ownerOf } from './discord.js';
 import { filesFrom } from './files.js';
-import { renewEvents } from './events.js';
+import { countDown, renewEvents } from './events.js';
 import {
   AREAS, QUICK, TOPICS, bugForm, changeBug, isTeam, sendBug, tellBug, ticketForm,
 } from './forms.js';
@@ -213,6 +213,9 @@ async function tick(env, minute) {
     // The live connection does this at once. Without it, once a minute has to do
     if (!live?.connected) await guard(discord, { guild, channels, app: application });
     await count(discord, { guild, channels, live, minute });
+    const event = await countDown(discord, { guild, app: application, files: filesFrom(env), live: (path, body) => askLive(env, path, body) })
+      .catch((error) => console.error(`Event: ${error.message}`));
+    if (event) console.log(`Made the event "${event.name}", which starts at ${event.scheduled_start_time}`);
     if (minute % 60 === 7) await renewEvents(discord, { guildId: id, botId: application.id }).catch((error) => console.error(`Events: ${error.message}`));
     if (!releases.length) continue;
     const channel = channels.find((c) => c.type === TEXT_CHANNEL && c.name.endsWith('releases'));

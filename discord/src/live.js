@@ -45,6 +45,11 @@ export class Live {
         return Response.json({ error: error.message });
       }
     }
+    if (pathname === '/made') {
+      const { name, done } = await request.json();
+      if (done) this.setFact(`made ${name}`, 1);
+      return Response.json({ made: Boolean(this.fact(`made ${name}`)) });
+    }
     this.place = await request.json();
     if (this.place.downloads !== undefined) this.setFact('downloads', this.place.downloads);
     this.countVoice();

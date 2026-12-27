@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { afterEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { BOT_PERMISSIONS, CATEGORIES, LOOK, P, PANELS } from '../src/layout.js';
+import { BOT_PERMISSIONS, CATEGORIES, LAUNCH, LOOK, OUT, P, PANELS } from '../src/layout.js';
 import { downloads, releaseMessage } from '../src/releases.js';
 import worker, { forgetApp } from '../src/worker.js';
 import { BOT, GUILD, HELPER, OWNER, PLAYER, fakeDiscord } from './fake-discord.js';
@@ -594,6 +594,33 @@ test('an event is shown first, and then made with a picture and a link', async (
   await tick(7);
   assert.ok(days(world.events[1]) > 29, 'an event that lasts always gets a new end');
   assert.equal(world.events[0].scheduled_end_time, short);
+});
+
+test('the bot makes the event for the launch once, as soon as it may', { skip: OUT || Date.parse(LAUNCH ?? 0) < Date.now() }, async () => {
+  const { world, env, build, tick } = await start();
+  await build();
+  const made = {};
+  env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async (url, { body } = {}) => {
+    if (!url.endsWith('/made')) return Response.json({ connected: false, lostFor: 0 });
+    const { name, done } = JSON.parse(body);
+    if (done) made[name] = true;
+    return Response.json({ made: Boolean(made[name]) });
+  } }) };
+  await tick(1);
+  assert.equal(world.events.length, 0);
+  const mine = world.roles.find((r) => r.name === 'Arete Client');
+  mine.tags = { bot_id: BOT };
+  mine.permissions = String(BigInt(mine.permissions) | (1n << 44n));
+  world.mayMakeEvents = true;
+  await tick(1);
+  await tick(2);
+  assert.equal(world.events.length, 1);
+  assert.equal(Date.parse(world.events[0].scheduled_start_time), Date.parse(LAUNCH));
+  assert.equal(Date.parse(world.events[0].scheduled_end_time) - Date.parse(LAUNCH), 86_400_000);
+  assert.equal(world.events[0].name, 'Arete is coming soon');
+  world.events = [];
+  await tick(3);
+  assert.equal(world.events.length, 0, 'deleted by a person, so it stays away');
 });
 
 test('the team can mute, but only the owner touches the team', async () => {

@@ -13,6 +13,11 @@ export const GITHUB = `https://github.com/${REPO}`;
 export const OUT = false;
 // The moment it comes out, like '2027-01-31T20:00:00+01:00'. The welcome channel then counts down to it
 export const LAUNCH = '2026-12-29T20:00:00+01:00';
+// The event that the bot makes by itself, once, to count down to that moment
+export const COMING = {
+  title: 'Arete is coming soon',
+  text: 'A clean and fast Minecraft launcher, with the performance mods already in place. Free, for Windows.',
+};
 // A video in public/ for the welcome channel, shown as long as Arete is not out
 const VIDEO = null;
 

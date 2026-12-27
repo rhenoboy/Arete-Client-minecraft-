@@ -3,7 +3,7 @@
 import {
   GOLD, GREY, P, ROLES, TEXT_CHANNEL, button, line, link, message, row, text,
 } from './layout.js';
-import { eventForm, eventPreview, makeEvent } from './events.js';
+import { eventForm, eventPreview, makeEvent, readPreview } from './events.js';
 import { findChannels, sameName } from './setup.js';
 import { openTickets } from './tickets.js';
 
@@ -199,7 +199,7 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
     case 'event-make': return changeLater(async () => {
       try {
         const event = await makeEvent(discord, {
-          guildId, preview: interaction.message, starts: target, lasts: extra, image: await files.picture('event'), reason: `Admin panel, by ${me}`,
+          guildId, fields: readPreview(interaction.message), starts: target, lasts: extra, image: await files.picture('event'), reason: `Admin panel, by ${me}`,
         });
         await log(`made the event **${event.name}**`);
         return note(`**The event is there**\nhttps://discord.com/events/${guildId}/${event.id}`);

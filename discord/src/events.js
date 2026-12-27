@@ -1,5 +1,5 @@
 // Events: the card at the top of the server, with a picture and a link. The team makes them in the admin panel.
-import { GITHUB, GOLD, GREY, LAUNCH, OUT, button, link, message, row, text } from './layout.js';
+import { COMING, GITHUB, GOLD, GREY, LAUNCH, OUT, button, link, message, row, text } from './layout.js';
 
 const HOUR = 3600;
 const DAY = 24 * HOUR;
@@ -49,14 +49,19 @@ export function eventPreview(given, origin) {
   );
 }
 
-export async function makeEvent(discord, { guildId, preview, starts, lasts, image, reason }) {
+/** What is in the card of eventPreview. */
+export function readPreview(preview) {
   const [, title, about, links] = preview.components[0].components;
+  return { title: title.content.replace(/^## /, ''), text: about.content, link: links.components[0].url };
+}
+
+export async function makeEvent(discord, { guildId, fields, starts, lasts, image, reason }) {
   // Discord refuses a time that has passed
   const start = Math.max(startOf(starts), Date.now() + 10_000);
   const path = `/guilds/${guildId}/scheduled-events`;
   const event = await discord.post(path, {
     entity_type: 3, privacy_level: 2, image,
-    name: title.content.replace(/^## /, ''), description: about.content, entity_metadata: { location: links.components[0].url },
+    name: fields.title, description: fields.text, entity_metadata: { location: fields.link },
     scheduled_start_time: new Date(start).toISOString(), scheduled_end_time: new Date(start + secondsOf(lasts) * 1000).toISOString(),
   }, reason);
   if (starts === '0') await discord.patch(`${path}/${event.id}`, { status: 2 }, reason).catch((error) => console.error(`Event: ${error.message}`));
@@ -72,4 +77,24 @@ export async function renewEvents(discord, { guildId, botId }) {
     if (event.creator_id !== botId || event.status !== 2 || !long || end - Date.now() > (LONG / 2) * 1000) continue;
     await discord.patch(`${path}/${event.id}`, { scheduled_end_time: new Date(Date.now() + LONG * 1000).toISOString() }, 'This event lasts always');
   }
+}
+
+const EVENTS = (1n << 33n) | (1n << 44n); // Manage Events, Create Events
+const ADMIN = 1n << 3n;
+
+/** Makes the event that counts down to the launch, once. `live` remembers it, so it stays away when someone deletes it. */
+export async function countDown(discord, { guild, app, files, live }) {
+  if (OUT || !launch().launch) return null;
+  const mine = guild.roles.find((r) => r.tags?.bot_id === app.id);
+  if (!(BigInt(mine?.permissions ?? 0) & (EVENTS | ADMIN))) return null;
+  const known = await live('/made', { name: LAUNCH });
+  if (!known || known.made) return null;
+  const events = await discord.get(`/guilds/${guild.id}/scheduled-events`);
+  // Someone of the team was first
+  const there = events.some((e) => Date.parse(e.scheduled_start_time) === Date.parse(LAUNCH));
+  const event = there ? null : await makeEvent(discord, {
+    guildId: guild.id, fields: { ...COMING, link: GITHUB }, starts: 'launch', lasts: DAY, image: await files.picture('event'), reason: 'Counting down to the launch',
+  });
+  await live('/made', { name: LAUNCH, done: true });
+  return event;
 }
