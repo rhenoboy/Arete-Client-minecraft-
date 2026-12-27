@@ -600,6 +600,11 @@ async fn start(
     )
     .await?;
 
+    // For measuring: other Java arguments for one start, without changing the instance
+    let measured = std::env::var("ARETE_JVM_ARGS")
+        .ok()
+        .filter(|args| !args.trim().is_empty());
+    let launch_args = jvm_args_with(profile.launch_args.as_deref(), extra_jvm_arg);
     let mut jvm_args = arguments::java_arguments(
         arg_map.get(&ArgumentType::Jvm).map(Vec::as_slice),
         &natives,
@@ -609,7 +614,7 @@ async fn start(
         profile
             .mem_max
             .unwrap_or_else(oneclient_common::default_mem_max),
-        jvm_args_with(profile.launch_args.as_deref(), extra_jvm_arg),
+        jvm_args_with(Some(&launch_args), measured.as_deref()),
         &java.os_arch,
         java.major,
     )?;

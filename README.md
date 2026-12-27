@@ -49,6 +49,8 @@ EGL, Wayland, X11, xkbcommon and D-Bus.
 | `ARETE_DISCORD_CLIENT_ID` | Showing the game on Discord |
 | `ARETE_META_URL_BASE` | Reading the mod list from another address, for testing |
 
+Set `ARETE_JVM_ARGS` when you *start* Arete to add Java arguments to every game of that session, for example to measure them.
+
 ## Where things are
 
 | Folder | What is in it |
@@ -58,6 +60,7 @@ EGL, Wayland, X11, xkbcommon and D-Bus.
 | `ingame` | Arete UI, the mod with the look inside Minecraft. See [how it works](ingame/README.md) |
 | `data` | The mod list. See [how to change it](docs/mods.md) |
 | `brand` | The script that draws the logo and the icons |
+| `tools/fps` | A test that measures the FPS in the game. See [how it works](tools/fps/README.md) |
 
 The launcher reads the list of Minecraft and loader versions from `meta.polyfrost.org`, and its crash tips from Polyfrost's
 public list on GitHub. It uses nothing else from Polyfrost.
