@@ -48,9 +48,9 @@ public final class Installed extends Entry {
         this.icon = CompletableFuture.supplyAsync(this::readIcon);
     }
 
-    /** Every mod by name. Which mods there are can't change while the game runs. */
+    /** Every mod by name. The launcher can tell more about them while the game runs. */
     static List<Installed> list() {
-        if (all != null) {
+        if (!Launcher.refresh() && all != null) {
             return all;
         }
         List<Launcher.Known> known = new ArrayList<>(Launcher.mods());
