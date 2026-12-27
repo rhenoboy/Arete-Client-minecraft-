@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Makes the pictures and fonts of the website from the files of the launcher.
 
-Needs: pip install pillow fonttools brotli
+Needs: pip install pillow fonttools brotli numpy scipy
 Run from anywhere: python3 website/make.py
 """
 import pathlib
 import shutil
 
+import numpy as np
 from fontTools import subset
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
+from scipy import ndimage
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "website/public"
@@ -28,31 +30,31 @@ def picture(source, name, widths=(1920, 960)):
 def front(source, name, widths=(1920, 960)):
     """The land without its sky. The page puts it over the picture, with a big word in between."""
     image = Image.open(source).convert("RGB")
-    r, g, b = image.split()
-    rule = SKY[name]
-    sky = Image.frombytes("L", image.size, bytes(255 if rule(*pixel) else 0 for pixel in zip(r.tobytes(), g.tobytes(), b.tobytes())))
-    sky = sky.filter(ImageFilter.MedianFilter(5))
-    # Only what touches the top is sky, not a light spot in the land
-    for x in range(0, sky.width, 20):
-        if sky.getpixel((x, 2)) == 255:
-            ImageDraw.floodfill(sky, (x, 2), 128)
-    land = sky.point(lambda value: 0 if value == 128 else 255)
-    clear, horizon = EDGES[name]
-    land.paste(0, (0, 0, clear[0], clear[1]))
-    land.paste(255, (0, horizon, land.width, land.height))
-    image.putalpha(land.filter(ImageFilter.GaussianBlur(0.8)))
+    pixels = np.asarray(image).astype(int)
+    r, g, b = pixels[..., 0], pixels[..., 1], pixels[..., 2]
+    light, color = pixels.mean(2), pixels.max(2) - pixels.min(2)
+    rule, horizon = SKY[name]
+    sky = ndimage.median_filter(rule(r, g, b, light, color).astype("uint8"), 7) > 0
+    sky[horizon:] = False
+    # Sky touches the top and land touches the bottom, so a light spot in a tree and a dark cloud are neither
+    parts, _ = ndimage.label(sky)
+    land = ~np.isin(parts, np.setdiff1d(parts[2], 0))
+    parts, _ = ndimage.label(land)
+    land = np.isin(parts, np.setdiff1d(parts[-1], 0))
+    image.putalpha(Image.fromarray((land * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(0.8)))
     for width in widths:
         size = (width, round(image.height * width / image.width))
-        image.resize(size, Image.LANCZOS).save(OUT / f"img/{name}-front-{width}.webp", quality=80, method=6)
+        image.resize(size, Image.LANCZOS).save(OUT / f"img/{name}-front-{width}.webp", quality=80, method=4)
 
 
-# What counts as sky in a picture, by color
+# What counts as sky in a picture, by color, and the row where the sky surely ends
 SKY = {
-    "1.8.9": lambda r, g, b: b >= g - 4 and b > 95 and r + g + b > 330,
-    "lake": lambda r, g, b: b > 105 and r - b < 75 and r + g + b > 380,
+    "26.3": (lambda r, g, b, light, color: (light > 150) & (r - b < 70) & (color < 75), 770),
+    "26.1.2": (lambda r, g, b, light, color: (light > 168) & (color < 60), 720),
+    "1.21.11": (lambda r, g, b, light, color: (b >= g - 2) & (light > 105), 560),
+    "1.8.9": (lambda r, g, b, light, color: (b >= g - 4) & (b > 95) & (light > 110), 620),
+    "lake": (lambda r, g, b, light, color: (b > 105) & (r - b < 75) & (light > 126), 470),
 }
-# Clouds that were missed: nothing left of x and above y is land. And below the horizon nothing is sky
-EDGES = {"1.8.9": ((1920, 254), 620), "lake": ((1290, 225), 470)}
 
 
 def main():
@@ -65,7 +67,8 @@ def main():
         left = (image.width - side) // 2
         image.crop((left, 0, left + side, side)).resize((144, 144), Image.LANCZOS).save(OUT / f"img/{version}-round.webp", quality=82)
     picture(ROOT / "ingame/scenes/default.jpg", "lake")
-    front(ART / "1.8.9.jpg", "1.8.9")
+    for name in ("26.3", "26.1.2", "1.21.11", "1.8.9"):
+        front(ART / f"{name}.jpg", name)
     front(ROOT / "ingame/scenes/default.jpg", "lake")
     picture(ROOT / "ingame/scenes/26.1.2.jpg", "cherry")
     for shot in sorted((ROOT / "website/shots").glob("*.jpg")):

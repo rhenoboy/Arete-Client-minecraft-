@@ -1,46 +1,168 @@
 {
   const $ = (query) => document.querySelector(query);
   const all = (query) => [...document.querySelectorAll(query)];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const small = matchMedia('(max-width: 760px)');
+
+  // ---- Rides: scrolling down moves these parts sideways ----
+
+  const rides = all('.ride').map((ride) => ({ ride, track: ride.querySelector('.track'), back: ride.classList.contains('back'), way: 0 }));
+  const words = all('.ride .scene').map((scene) => ({ scene, word: scene.querySelector('.word') }));
+  const move = () => {
+    for (const { ride, track, back, way } of rides) {
+      if (!way) continue;
+      const done = Math.min(Math.max(-ride.getBoundingClientRect().top, 0), way);
+      track.style.transform = `translate3d(${back ? done - way : -done}px, 0, 0)`;
+    }
+    // The words are far away, so they pass more slowly than the land
+    for (const { scene, word } of words) {
+      const place = rides[0].way ? scene.getBoundingClientRect().left / innerWidth : 0;
+      if (Math.abs(place) <= 1) word.style.transform = `translate3d(${(place * -22).toFixed(3)}vw, 0, 0)`;
+    }
+  };
+  const measure = () => {
+    const on = !calm.matches && !small.matches;
+    for (const item of rides) {
+      item.ride.classList.toggle('on', on);
+      item.way = on ? item.track.offsetWidth - document.documentElement.clientWidth : 0;
+      item.ride.style.height = on ? `${item.way + innerHeight}px` : '';
+      if (!on) item.track.style.transform = '';
+    }
+    move();
+  };
+  new ResizeObserver(measure).observe(document.documentElement);
+  for (const { track } of rides) new ResizeObserver(measure).observe(track);
+  calm.addEventListener('change', measure);
+  addEventListener('scroll', move, { passive: true });
+
+  // ---- Soft scrolling ----
+
+  // The page glides to where the wheel wants it. Touch, the keyboard and the scroll bar stay as the browser does them
+  let goal = null, here = 0, last = 0, slow = 1;
+  const stop = () => { goal = null; };
+  const step = (now) => {
+    if (goal === null) return;
+    if (Math.abs(scrollY - here) > 3) return stop(); // something else scrolled
+    const time = Math.min(now - last, 50);
+    last = now;
+    here += (goal - here) * (1 - Math.exp(-time / slow));
+    if (Math.abs(goal - here) < 0.5) here = goal;
+    scrollTo(0, here);
+    move();
+    if (here === goal) stop(); else requestAnimationFrame(step);
+  };
+  const glide = (place, speed) => {
+    const start = goal === null;
+    goal = Math.min(Math.max(place, 0), document.documentElement.scrollHeight - innerHeight);
+    slow = speed;
+    if (!start) return;
+    here = scrollY;
+    last = performance.now();
+    requestAnimationFrame(step);
+  };
+  addEventListener('wheel', (event) => {
+    if (calm.matches || event.ctrlKey || event.shiftKey) return;
+    const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    // Sideways on a touchpad also moves a ride along, but not the rest of the page
+    const riding = rides.find(({ ride, way }) => way && ride.getBoundingClientRect().top <= 1 && ride.getBoundingClientRect().bottom >= innerHeight - 1);
+    if (sideways && !riding) return;
+    event.preventDefault();
+    const by = sideways ? event.deltaX * (riding.back ? -1 : 1) : event.deltaY;
+    glide((goal ?? scrollY) + by * [1, 36, innerHeight][event.deltaMode], 130);
+  }, { passive: false });
+  addEventListener('keydown', stop);
+  addEventListener('pointerdown', stop);
+
+  // Where the page has to be to see something, also when it is inside a ride
+  const placeOf = (element) => {
+    const item = rides.find(({ ride, way }) => way && ride !== element && ride.contains(element));
+    if (!item) return element.getBoundingClientRect().top + scrollY;
+    const box = element.getBoundingClientRect();
+    const left = box.left - item.track.getBoundingClientRect().left - Math.max(0, (innerWidth - box.width) / 2);
+    const along = Math.min(Math.max(left, 0), item.way);
+    return item.ride.getBoundingClientRect().top + scrollY + (item.back ? item.way - along : along);
+  };
+  const show = (element) => {
+    if (calm.matches) scrollTo(0, placeOf(element)); else glide(placeOf(element), 260);
+  };
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    const target = link && document.getElementById(link.hash.slice(1));
+    if (!target || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    history.replaceState(null, '', link.hash);
+    show(target);
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  });
+  // Someone who walks through the links with Tab sees the part where they are
+  document.addEventListener('focusin', ({ target }) => {
+    if (!target.matches(':focus-visible') || target.tabIndex < 0 || !target.closest('.ride.on')) return;
+    const box = target.getBoundingClientRect();
+    if (box.left < 0 || box.right > innerWidth) show(target.closest('.track > *'));
+  });
+  if (location.hash.length > 1) addEventListener('load', () => {
+    const target = document.getElementById(location.hash.slice(1));
+    if (target) scrollTo(0, placeOf(target));
+  });
 
   // ---- Versions ----
 
+  // The number stands behind the land where there is a picture without sky, at `base` of its height
   const versions = [
-    ['26.4.1', 'Deep Freeze', 'Ice spikes above a frozen sea'],
-    ['26.3', 'Wilderness Bound', 'An orange autumn forest by the sea'],
-    ['26.2', 'Chaos Cubed', 'A glowing yellow sulfur cave'],
-    ['26.1.2', 'Tiny Takeover', 'Cherry trees on green hills'],
-    ['1.21.11', 'Mounts of Mayhem', 'A river through the jungle'],
-    ['1.21.1', 'Tricky Trials', 'A trial chamber of copper and stone'],
-    ['1.8.9', 'Bountiful Update', 'A village between green hills'],
+    { version: '26.4.1', name: 'Deep Freeze', scene: 'Ice spikes above a frozen sea', ink: '#2f2852', base: 0.36 },
+    { version: '26.3', name: 'Wilderness Bound', scene: 'An orange autumn forest by the sea', ink: '#4b161b', base: 0.52, front: true },
+    { version: '26.2', name: 'Chaos Cubed', scene: 'A glowing yellow sulfur cave', ink: '#ffd36b', base: 0.42 },
+    { version: '26.1.2', name: 'Tiny Takeover', scene: 'Cherry trees on green hills', ink: '#43203f', base: 0.46, front: true },
+    { version: '1.21.11', name: 'Mounts of Mayhem', scene: 'A river through the jungle', ink: '#f3f7e6', base: 0.4 },
+    { version: '1.21.1', name: 'Tricky Trials', scene: 'A trial chamber of copper and stone', ink: '#ffc79b', base: 0.42 },
+    { version: '1.8.9', name: 'Bountiful Update', scene: 'A village between green hills', ink: '#12301c', base: 0.31, front: true },
   ];
-  const list = $('#picks'), view = $('#view');
-  let wanted = versions[0][0];
-  for (const [version, name, scene] of versions) {
+  const layer = (name, alt) => {
+    const picture = new Image();
+    picture.sizes = 'max(100vw, 178vh)';
+    picture.srcset = `img/${name}-960.webp 960w, img/${name}-1920.webp 1920w`;
+    picture.src = `img/${name}-1920.webp`;
+    picture.alt = alt;
+    picture.className = 'new';
+    return picture;
+  };
+  let wanted = '26.3';
+  const place = (world) => {
+    $('.worlds').style.setProperty('--base', world.base);
+    $('.worlds').style.setProperty('--ink', world.ink);
+  };
+  for (const world of versions) {
+    const { version } = world;
     const button = document.createElement('button');
-    const round = new Image(58, 58);
+    const round = new Image(50, 50);
+    round.loading = 'lazy';
     round.src = `img/${version}-round.webp`;
     round.alt = '';
-    button.title = name;
     button.setAttribute('aria-pressed', version === wanted);
     button.append(round, version);
+    if (version === wanted) place(world);
     button.addEventListener('click', async () => {
+      if (wanted === version) return;
       wanted = version;
-      for (const other of list.children) other.setAttribute('aria-pressed', other === button);
-      const picture = new Image();
-      picture.sizes = 'max(100vw, 178vh)';
-      picture.srcset = `img/${version}-960.webp 960w, img/${version}-1920.webp 1920w`;
-      picture.src = `img/${version}-1920.webp`;
-      picture.alt = `${scene}, in Minecraft with shaders`;
-      picture.className = 'new';
-      try { await picture.decode(); } catch { return; }
+      for (const other of button.parentNode.children) other.setAttribute('aria-pressed', other === button);
+      const back = layer(version, `${world.scene}, in Minecraft with shaders`);
+      const front = world.front ? layer(`${version}-front`, '') : null;
+      try { await Promise.all([back.decode(), front?.decode()]); } catch { return; }
       if (wanted !== version) return; // another one was picked while this one was loading
-      const old = [...view.children];
-      view.append(picture);
-      $('#number').textContent = version;
-      $('#name').textContent = name;
+      const old = [...$('#view').children];
+      $('#view').append(back);
+      $('#front').replaceChildren(...(front ? [front] : []));
+      const number = $('#number');
+      number.textContent = version;
+      number.classList.remove('new');
+      number.offsetWidth; // starts the fade again
+      number.classList.add('new');
+      place(world);
+      $('#name').textContent = world.name;
       setTimeout(() => old.forEach((image) => image.remove()), 600);
     });
-    list.append(button);
+    $('#picks').append(button);
   }
 
   // ---- On your screen ----
@@ -117,49 +239,24 @@
     $('#time').textContent = [minutes / 60, minutes % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
   }, 2500 / 3);
 
-  // ---- Screenshots ----
-
-  const shots = $('#shots'), prev = $('#prev'), next = $('#next');
-  const atStart = () => shots.scrollLeft < 8;
-  const atEnd = () => shots.scrollLeft + shots.clientWidth > shots.scrollWidth - 8;
-  const arrows = () => { prev.disabled = atStart(); next.disabled = atEnd(); };
-  const go = (direction) => {
-    const start = parseFloat(getComputedStyle(shots).scrollPaddingLeft);
-    const places = [...shots.children].map((shot) => shot.offsetLeft - shots.offsetLeft - start);
-    const here = shots.scrollLeft;
-    const place = direction > 0 ? places.find((x) => x > here + 8) : places.findLast((x) => x < here - 8);
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    shots.scrollTo({ left: place ?? (direction > 0 ? shots.scrollWidth : 0), behavior: calm ? 'auto' : 'smooth' });
-  };
-  prev.addEventListener('click', () => go(-1));
-  next.addEventListener('click', () => go(1));
-  shots.addEventListener('keydown', (event) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    go(event.key === 'ArrowRight' ? 1 : -1);
-  });
-  shots.addEventListener('scroll', arrows, { passive: true });
-  new ResizeObserver(arrows).observe(shots);
-
   // ---- Download ----
 
-  // As soon as there is a release, the buttons download the installer from this website itself, see src/worker.js
+  // The installer comes from this website itself, see src/worker.js
   const findRelease = async () => {
     const answer = await fetch('release');
-    const release = answer.ok ? await answer.json() : null;
-    if (!release) return;
-    $('#get-title').textContent = 'Ready to play?';
-    $('#get-text').textContent = `Arete Client ${release.version} for Windows, ${Math.round(release.size / 1e6)} MB. Free.`;
-    for (const button of [$('#get'), $('[data-download]')]) {
-      button.textContent = 'Download for Windows';
-      button.href = 'download';
-      button.addEventListener('click', () => {
-        $('#get-title').textContent = 'Almost there';
-        $('#get-text').textContent = 'Open Arete Client Setup in your downloads. Windows may show a warning, because the installer has no paid signature yet. You can read why under Good to know.';
-        $('#get').textContent = 'Download again';
-        if (button !== $('#get')) $('#download').scrollIntoView();
-      });
+    if (!answer.ok) return;
+    const release = await answer.json();
+    if (!release) {
+      $('#get-text').textContent = 'The first version comes out very soon. Until then you can follow Arete on GitHub.';
+      $('#get').textContent = 'Follow on GitHub';
+      $('#get').href = 'https://github.com/rhenoboy/Arete-Client-minecraft-';
+      return;
     }
+    $('#get-text').textContent = `Arete Client ${release.version} for Windows, ${Math.round(release.size / 1e6)} MB. Free.`;
+    $('#get').addEventListener('click', () => {
+      $('#get-text').textContent = 'Open Arete Client Setup in your downloads. Windows may show a warning, because the installer has no paid signature yet.';
+      $('#get').textContent = 'Download again';
+    });
   };
   findRelease().catch(() => {}); // no answer: the page stays as it is
 }
