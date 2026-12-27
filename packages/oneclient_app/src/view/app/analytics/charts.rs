@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use chrono::{Datelike, Local, Months, NaiveDate};
+use chrono::{Datelike, Days, Local, Months, NaiveDate};
 use freya::prelude::*;
 
 use oneclient_core::game::{DayPlaytime, PlaytimeStats, WEEKDAY_LABELS};
@@ -273,6 +273,11 @@ impl Component for DailyChart {
     }
 }
 
+/// Someone's first day of playing would be the only bar, as wide as the whole card, so the
+/// charts reach at least this far back
+const SHORTEST_DAYS: u64 = 14;
+const SHORTEST_MONTHS: u32 = 12;
+
 fn day_index(first: NaiveDate, day: NaiveDate) -> usize {
     (day - first).num_days().max(0) as usize
 }
@@ -288,6 +293,9 @@ fn continuous_series(daily: &[DayPlaytime]) -> Vec<(NaiveDate, i64)> {
     };
     let today = Local::now().date_naive();
     let last = map.keys().max().copied().unwrap_or(first).max(today);
+    let first = last
+        .checked_sub_days(Days::new(SHORTEST_DAYS - 1))
+        .map_or(first, |day| day.min(first));
 
     let mut out = Vec::new();
     let mut cur = first;
@@ -317,6 +325,9 @@ fn monthly_series(daily: &[DayPlaytime]) -> Vec<(NaiveDate, i64)> {
     else {
         return Vec::new();
     };
+    let first = last
+        .checked_sub_months(Months::new(SHORTEST_MONTHS - 1))
+        .map_or(first, |month| month.min(first));
 
     let mut out = Vec::new();
     let mut cur = first;
@@ -421,4 +432,51 @@ fn weekday_all(i: usize) -> &'static str {
 
 fn weekday_labels() -> Vec<String> {
     WEEKDAY_LABELS.iter().map(|s| (*s).to_string()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn played(date: NaiveDate) -> DayPlaytime {
+        DayPlaytime {
+            date: date.format("%Y-%m-%d").to_string(),
+            secs: 60,
+        }
+    }
+
+    #[test]
+    fn the_first_day_of_playing_is_one_bar_out_of_two_weeks() {
+        let today = Local::now().date_naive();
+        let series = continuous_series(&[played(today)]);
+
+        assert_eq!(series.len(), 14);
+        assert_eq!(series.last(), Some(&(today, 60)));
+        assert!(series[..13].iter().all(|(_, secs)| *secs == 0));
+    }
+
+    #[test]
+    fn a_longer_history_starts_at_its_first_day() {
+        let first = Local::now().date_naive() - Days::new(40);
+        let series = continuous_series(&[played(first)]);
+
+        assert_eq!(series.len(), 41);
+        assert_eq!(series.first(), Some(&(first, 60)));
+    }
+
+    #[test]
+    fn the_first_month_of_playing_is_one_bar_out_of_a_year() {
+        let day = NaiveDate::from_ymd_opt(2026, 12, 27).unwrap();
+        let months = monthly_series(&[played(day)]);
+
+        assert_eq!(months.len(), 12);
+        assert_eq!(months[0], (NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(), 0));
+        assert_eq!(months[11], (day.with_day(1).unwrap(), 60));
+    }
+
+    #[test]
+    fn nothing_played_has_nothing_to_show() {
+        assert!(continuous_series(&[]).is_empty());
+        assert!(monthly_series(&[]).is_empty());
+    }
 }
