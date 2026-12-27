@@ -25,8 +25,8 @@ import net.minecraft.world.entity.player.ProfileKeyPair;
  * that you are here. Everything outside {@link Line} runs on the game's own thread.
  */
 public final class Social {
-    /** Empty while there is no service: then nothing is ever sent. */
-    private static final String SERVICE = System.getProperty("arete.players", "");
+    /** The property is for testing. Empty means no service: then nothing is ever sent. */
+    private static final String SERVICE = System.getProperty("arete.players", "https://arete-players.rhenoboy-fortnite.workers.dev");
     private static final Gson GSON = new Gson();
     private static final long PING = TimeUnit.SECONDS.toMillis(45);
     private static final long FIRST_WAIT = TimeUnit.SECONDS.toMillis(5);

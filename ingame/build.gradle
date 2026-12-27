@@ -112,6 +112,8 @@ subprojects {
             client {
                 runDir = "../../../run/$game"
                 vmArg "-Darete.check=true"
+                // Test games stay away from the real friends and parties
+                vmArg "-Darete.players=" + (System.getenv("ARETE_PLAYERS") ?: "")
             }
         }
     }

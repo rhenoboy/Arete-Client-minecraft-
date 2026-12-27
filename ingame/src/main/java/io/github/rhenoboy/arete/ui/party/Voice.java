@@ -50,9 +50,10 @@ public final class Voice {
     private Voice() {
     }
 
+    /** Discord's library, or null when it is not on this computer. */
     private static Path library() {
-        String given = System.getProperty("arete.voice.sdk", "");
-        return given.isEmpty() || !Files.isRegularFile(Path.of(given)) ? null : Path.of(given);
+        Path file = Path.of(System.getProperty("arete.voice.sdk", home().resolve("discord_partner_sdk.dll").toString()));
+        return Files.isRegularFile(file) ? file : null;
     }
 
     /** Whether voice can work at all in this game. */
