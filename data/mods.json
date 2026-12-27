@@ -21,7 +21,7 @@
         "on": [
           "sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling",
           ["modernfix", "modernfix-mvus"], "c2me-fabric", "scalablelux",
-          "cull-fewer-leaves", "language-reload", "particle-core", "ixeris",
+          "cull-fewer-leaves", "particle-core", "ixeris",
           "sodium-extra", "modmenu"
         ],
         "off": ["iris"]
