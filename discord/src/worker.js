@@ -1,9 +1,15 @@
-import { Discord, isFromDiscord } from './discord.js';
+import { admin } from './admin.js';
+import { Discord, isFromDiscord, ownerOf } from './discord.js';
+import { filesFrom } from './files.js';
+import { count, guard } from './guard.js';
 import {
-  BOT_PERMISSIONS, COMMANDS, GITHUB, P, PRIVATE_THREAD, ROLES, TEXT_CHANNEL, ticketMessage,
+  BOT_PERMISSIONS, COLORS, COMMANDS, GITHUB, P, ROLES, TEXT_CHANNEL, message, text,
 } from './layout.js';
 import { fetchReleases, postReleases, releaseMessage } from './releases.js';
-import { buildServer, needsBuild } from './setup.js';
+import { buildServer, findChannels, needsBuild } from './setup.js';
+import { askToClose, closeTicket, openTicket } from './tickets.js';
+
+export { Live } from './live.js';
 
 const EPHEMERAL = 64;
 const json = (data, status = 200) => Response.json(data, { status });
@@ -13,28 +19,21 @@ const later = (flags = 0) => json({ type: 5, data: { flags } });
 // The application does not change while the Worker lives, except for the address in it
 let app;
 const loadApp = async (discord) => (app ??= await discord.get('/applications/@me'));
-const ownerOf = (application) => application.team?.owner_user_id ?? application.owner.id;
 export const forgetApp = () => { app = undefined; };
 
 const origin = (application) => (application.interactions_endpoint_url ? new URL(application.interactions_endpoint_url).origin : null);
 
-// The files in public/ that the bot sends to Discord
-const filesFrom = (env) => {
-  const file = async (name) => {
-    const response = await env.ASSETS.fetch(`https://assets.local/${name}`);
-    if (!response.ok) throw new Error(`${name} is missing`);
-    return response;
-  };
-  return {
-    icons: async () => (await file('icons.json')).json(),
-    banner: async () => {
-      const bytes = new Uint8Array(await (await file('server-banner.jpg')).arrayBuffer());
-      let binary = '';
-      for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-      return `data:image/jpeg;base64,${btoa(binary)}`;
-    },
-  };
-};
+// Asks the live connection something. Gives null when it can't be reached, so everything else goes on.
+async function askLive(env, path, body) {
+  if (!env.LIVE) return null;
+  try {
+    const live = env.LIVE.get(env.LIVE.idFromName('main'));
+    return await (await live.fetch(`https://live${path}`, body && { method: 'POST', body: JSON.stringify(body) })).json();
+  } catch (error) {
+    console.error(`Live connection: ${error.message}`);
+    return null;
+  }
+}
 
 const page = (body, status = 200) => new Response(`<!doctype html><html lang="nl"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Arete bot</title>
@@ -90,16 +89,16 @@ async function interact(request, env, ctx) {
   if (interaction.type === 2 && interaction.data.name === 'setup') {
     if (user.id !== ownerOf(application)) return quiet('Only the owner of this bot can do this.');
     return work(async () => {
-      let text;
+      let words;
       try {
         const [guild, channels] = await Promise.all([discord.get(`/guilds/${interaction.guild_id}`), discord.get(`/guilds/${interaction.guild_id}/channels`)]);
-        text = report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) }));
+        words = report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) }));
       } catch (error) {
-        text = `I stopped halfway: ${error.message}`;
+        words = `I stopped halfway: ${error.message}`;
       }
-      console.log(text);
+      console.log(words);
       // A fresh budget: the build may have used all of its own
-      await new Discord(env, { requests: 2, seconds: 4 }).patch(`/webhooks/${application.id}/${interaction.token}/messages/@original`, { content: text.slice(0, 1900) });
+      await new Discord(env, { requests: 2, seconds: 4 }).patch(`/webhooks/${application.id}/${interaction.token}/messages/@original`, { content: words.slice(0, 1900) });
     });
   }
   if (interaction.type === 2 && interaction.data.name === 'download') {
@@ -108,6 +107,7 @@ async function interact(request, env, ctx) {
       await answer(latest ? releaseMessage(latest) : `There is no public release yet. It will be posted in this server first. The code is on [GitHub](<${GITHUB}>).`);
     }, 0);
   }
+  if (interaction.data.custom_id?.startsWith('admin:')) return admin(interaction, { discord, app: application, ctx, live: (path) => askLive(env, path) });
   if (interaction.type !== 3) return quiet('I don\'t know that one.');
 
   const [action, value] = interaction.data.custom_id.split(':');
@@ -118,52 +118,59 @@ async function interact(request, env, ctx) {
       await answer(on ? 'These pings are on.' : 'These pings are off.');
     });
   }
-  if (action === 'ticket-open') return work(() => openTicket(discord, interaction, value, answer));
-  if (action === 'ticket-close') {
+  if (action === 'ticket-open') return work(() => openTicket(discord, { interaction, app: application, teamId: value, answer }));
+  if (action === 'ticket-stay') return json({ type: 7, data: message(COLORS.sky, text('The ticket stays open.')) });
+  if (action === 'ticket-close' || action === 'ticket-close-now') {
     const isTeam = BigInt(interaction.member.permissions) & (P.ManageThreads | (1n << 3n));
     if (user.id !== value && !isTeam) return quiet('Only the team or the person who opened it can close this.');
-    return work(async () => {
-      await answer('Ticket closed. Need more help? Open a new one.');
-      await discord.patch(`/channels/${interaction.channel.id}`, { archived: true, locked: true });
-    }, 0);
+    const ask = askToClose(value);
+    if (action === 'ticket-close') return json({ type: 4, data: { ...ask, flags: ask.flags | EPHEMERAL } });
+    ctx.waitUntil((async () => {
+      // A long conversation takes more time to write than a Worker gets, and the live connection has that time
+      const result = await askLive(env, '/close', { interaction, userId: value });
+      if (result?.error) throw new Error(result.error);
+      if (!result) await closeTicket(discord, { interaction, app: application, userId: value, files: filesFrom(env) });
+    })().catch(async (error) => {
+      console.error(`Closing a ticket: ${error.message}`);
+      const sorry = message(COLORS.red, text('**That did not work**\nI could not save the conversation, so I left everything as it is. Try again in a moment.'));
+      await new Discord(env, { requests: 2, seconds: 4 }).patch(`/webhooks/${application.id}/${interaction.token}/messages/@original`, sorry).catch(() => {});
+    }));
+    return json({ type: 7, data: message(COLORS.sky, text('One moment, I am making the PDF. Then this channel goes away.')) });
   }
   return quiet('This button does not work any more.');
-}
-
-async function openTicket(discord, interaction, teamId, answer) {
-  const user = interaction.member.user;
-  const name = `ticket-${user.username}`;
-  const { threads } = await discord.get(`/guilds/${interaction.guild_id}/threads/active`);
-  const open = threads.find((t) => t.parent_id === interaction.channel.id && t.name === name);
-  if (open) return answer(`You already have a ticket: <#${open.id}>`);
-  const thread = await discord.post(`/channels/${interaction.channel.id}/threads`, { name, type: PRIVATE_THREAD, invitable: false });
-  await discord.put(`/channels/${thread.id}/thread-members/${user.id}`);
-  await discord.send(thread.id, ticketMessage(user.id, teamId), { users: [user.id], roles: [teamId] });
-  return answer(`Your ticket is open: <#${thread.id}>`);
 }
 
 function report({ done, problems, finished }) {
   const lines = [done.length ? `Added: ${done.join(', ')}.` : 'Everything was already in place.'];
   if (problems.length) lines.push(`Not possible: ${problems.join(' | ')}`);
-  lines.push(finished ? 'The server is ready.' : 'I go on by myself within 5 minutes.');
+  lines.push(finished ? 'The server is ready.' : 'I go on by myself within a minute.');
   return lines.join('\n');
 }
 
-async function tick(env) {
-  const discord = new Discord(env, { seconds: 120 });
+// Runs every minute, and must be done before the next one starts
+async function tick(env, minute) {
+  const discord = new Discord(env, { seconds: 50 });
   const application = await loadApp(discord);
-  const releases = await fetchReleases(env).catch((error) => {
+  const releases = minute % 5 ? [] : await fetchReleases(env).catch((error) => {
     console.error(`Releases: ${error.message}`);
     return [];
   });
   for (const { id } of await discord.get('/users/@me/guilds')) {
-    const guild = await discord.get(`/guilds/${id}`);
+    const guild = await discord.get(`/guilds/${id}?with_counts=true`);
     if (guild.owner_id !== ownerOf(application)) continue;
     const channels = await discord.get(`/guilds/${id}/channels`);
     if (needsBuild(guild, channels)) {
       console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) })));
       return;
     }
+    const { trap, log } = findChannels(channels);
+    const live = await askLive(env, '/look', {
+      guildId: id, ownerId: guild.owner_id, trapId: trap?.id, logId: log?.id, teamId: guild.roles.find((r) => r.name === ROLES.team.name)?.id,
+    });
+    // The live connection does this at once. Without it, once a minute has to do
+    if (!live?.connected) await guard(discord, { guild, channels, app: application });
+    await count(discord, { guild, channels, live, minute });
+    if (!releases.length) continue;
     const channel = channels.find((c) => c.type === TEXT_CHANNEL && c.name.endsWith('releases'));
     const role = guild.roles.find((r) => r.name === ROLES.releases.name);
     if (channel) await postReleases(discord, releases, { channelId: channel.id, roleId: role?.id, botId: application.id });
@@ -178,6 +185,6 @@ export default {
     return new Response('Not found', { status: 404 });
   },
   async scheduled(event, env) {
-    if (env.DISCORD_TOKEN?.trim()) await tick(env);
+    if (env.DISCORD_TOKEN?.trim()) await tick(env, Math.floor((event.scheduledTime ?? 0) / 60_000));
   },
 };

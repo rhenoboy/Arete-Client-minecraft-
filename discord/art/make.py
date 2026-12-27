@@ -45,6 +45,9 @@ BANNERS = {
     "screenshots": ("Screenshots", "#4C4A2A", "#E0A030", "26.2", 0.50, 0.48, 1.0),
     "ideas": ("Ideas", "#4A3A8C", "#D78AC8", "default", 0.0, 0.55, 1.3),
     "help": ("Help", "#24508F", "#5FB4C9", "1.21.11", 0.75, 0.30, 1.2),
+    "admin": ("Admin panel", "#2E3350", "#C99A4A", "26.2", 0.62, 0.62, 1.15),
+    "trap": ("Don't type here", "#4A1F2E", "#C9473F", "1.21.1", 0.30, 0.55, 1.3),
+    "ticketlogs": ("Ticket logs", "#24406E", "#7FA9D8", "1.21.11", 0.25, 0.60, 1.25),
     "bugs": ("Bug reports", "#6E2A48", "#E0684A", "26.3", 0.90, 0.80, 1.4),
 }
 
@@ -170,7 +173,7 @@ def banner(name):
 def emoji():
     """The gold icons on the buttons, in one file: the bot may only do so many requests."""
     icons = {}
-    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "help", "releases")):
+    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "channels", "help", "lock", "members", "numbers", "releases")):
         image = Image.new("RGBA", (128, 128))
         drawing = icon(file.stem, GOLD, 116)
         image.paste(drawing, (6, 6), drawing)

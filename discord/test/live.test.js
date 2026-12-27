@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { BOT_PERMISSIONS } from '../src/layout.js';
+import { Live } from '../src/live.js';
+import { BOT, GUILD, HELPER, OWNER, PLAYER, fakeDiscord } from './fake-discord.js';
+
+// The live connection with a stand-in for Discord's gateway
+async function start(t) {
+  const discord = await fakeDiscord({ botPermissions: BOT_PERMISSIONS });
+  const { world } = discord;
+  const db = new DatabaseSync(':memory:');
+  const sockets = [];
+  const env = {
+    DISCORD_TOKEN: 'good', DISCORD_API: discord.url,
+    openSocket: (url) => {
+      const socket = Object.assign(new EventTarget(), {
+        url, sent: [], send: (data) => socket.sent.push(JSON.parse(data)), close: () => { socket.closed = true; },
+        say: (message) => socket.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) })),
+        event: (type, d) => socket.say({ op: 0, s: sockets.length * 100 + socket.sent.length, t: type, d }),
+        end: (code) => socket.dispatchEvent(Object.assign(new Event('close'), { code, reason: '' })),
+      });
+      sockets.push(socket);
+      return socket;
+    },
+  };
+  const sql = { exec: (query, ...values) => {
+    const statement = db.prepare(query);
+    return { toArray: () => statement.all(...values), ...(query.startsWith('SELECT') ? {} : statement.run(...values)) };
+  } };
+  const live = new Live({ storage: { sql } }, env);
+  t.after(() => {
+    clearInterval(live.heart);
+    discord.close();
+  });
+  world.channels.push(
+    { id: '1', name: '💬・general', type: 0, permission_overwrites: [] }, { id: '2', name: '🚫・dont-type-here', type: 0, permission_overwrites: [] },
+    { id: '3', name: '🧹・bot-log', type: 0, permission_overwrites: [] },
+  );
+  world.guild.system_channel_id = '1';
+  const place = { guildId: GUILD, ownerId: OWNER, trapId: '2', logId: '3', teamId: '77' };
+  const look = async () => (await live.fetch(new Request('https://live/look', { method: 'POST', body: JSON.stringify(place) }))).json();
+  const stats = async (user = '') => (await live.fetch(new Request(`https://live/stats${user && `?user=${user}`}`))).json();
+  const hello = (socket) => socket.say({ op: 10, d: { heartbeat_interval: 40_000 } });
+  const join = () => {
+    hello(sockets.at(-1));
+    sockets.at(-1).event('READY', { session_id: 's1', resume_gateway_url: 'wss://again' });
+    sockets.at(-1).event('GUILD_CREATE', {
+      id: GUILD, owner_id: OWNER, afk_channel_id: '9',
+      presences: [{ user: { id: OWNER }, status: 'dnd' }, { user: { id: PLAYER }, status: 'online' }, { user: { id: BOT }, status: 'online' }],
+      voice_states: [{ user_id: OWNER, channel_id: '5' }, { user_id: PLAYER, channel_id: '9' }],
+    });
+  };
+  let n = 0;
+  const message = (who, content, more = {}) => ({
+    id: String((BigInt(Date.now() - 1420070400000) << 22n) + BigInt(n++)), guild_id: GUILD, channel_id: '1', type: 0, content,
+    author: { id: who }, member: { roles: who === HELPER ? ['77'] : [] }, timestamp: new Date().toISOString(), ...more,
+  });
+  const say = (...args) => {
+    const m = message(...args);
+    world.messages.push(m);
+    sockets.at(-1).event('MESSAGE_CREATE', m);
+    return m;
+  };
+  return { discord, world, live, sockets, look, stats, join, hello, say, db };
+}
+const until = async (check) => {
+  for (let i = 0; i < 100 && !check(); i++) await sleep(20);
+  assert.ok(check());
+};
+
+test('it knows who is online and in voice, and counts for the last 30 days', async (t) => {
+  const { look, stats, join, sockets, say, live, db, world } = await start(t);
+  assert.deepEqual(await look(), { connected: false });
+  assert.match(sockets[0].url, /^wss:\/\/gateway\.discord\.gg\/\?v=10/);
+  join();
+  assert.equal(sockets[0].sent[0].op, 2);
+  assert.ok(world.app.flags & (1 << 19) && world.app.flags & (1 << 13));
+  assert.deepEqual(await look(), { connected: true, online: 1, idle: 0, dnd: 1, voice: 1 });
+  assert.equal(sockets.length, 1);
+  sockets[0].event('PRESENCE_UPDATE', { guild_id: GUILD, user: { id: PLAYER }, status: 'idle', activities: [{ type: 4, name: 'Custom Status' }, { type: 0, name: 'Minecraft' }] });
+  sockets[0].event('PRESENCE_UPDATE', { guild_id: GUILD, user: { id: OWNER }, status: 'offline' });
+  sockets[0].event('PRESENCE_UPDATE', { guild_id: 'other', user: { id: '8' }, status: 'online' });
+  assert.deepEqual(await look(), { connected: true, online: 0, idle: 1, dnd: 0, voice: 1 });
+
+  live.voice.get(OWNER).since -= 90_000;
+  sockets[0].event('VOICE_STATE_UPDATE', { guild_id: GUILD, user_id: OWNER, channel_id: null });
+  assert.equal((await look()).voice, 0);
+  say(PLAYER, 'hi 🔥🔥 <:arete:123>');
+  say(PLAYER, 'more', { channel_id: '4' });
+  say(PLAYER, 'again');
+  say(HELPER, 'yes');
+  say(BOT, 'not me');
+  const all = await stats();
+  assert.equal(all.messages, 4);
+  assert.equal(all.voice, 90);
+  assert.deepEqual(all.writers.map((w) => [w.name, w.amount]), [[PLAYER, 3], [HELPER, 1]]);
+  assert.deepEqual(all.emoji[0], { name: '🔥', amount: 2 });
+  const one = await stats(PLAYER);
+  assert.deepEqual([one.messages, one.voice, one.status, one.playing, one.channels[0].name], [3, 0, 'idle', 'Minecraft', '1']);
+
+  db.exec('UPDATE stats SET day = day - 31');
+  live.setFact('cleaned', 0);
+  assert.equal((await stats()).messages, 0);
+  await look();
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM stats').get().n, 0);
+});
+
+test('the trap and floods are stopped at once, but never the team', async (t) => {
+  const { look, join, say, world } = await start(t);
+  await look();
+  join();
+  say(PLAYER, 'buy', { channel_id: '2' });
+  await until(() => world.timeouts[PLAYER]);
+  await until(() => !world.messages.some((m) => m.content === 'buy'));
+  world.timeouts = {};
+
+  for (let i = 0; i < 10; i++) {
+    say(HELPER, 'same text');
+    say(OWNER, 'same text');
+  }
+  for (let i = 0; i < 3; i++) say(PLAYER, 'same text');
+  await sleep(100);
+  assert.deepEqual(world.timeouts, {});
+  say(PLAYER, 'same text');
+  await until(() => world.messages.filter((m) => m.author.id === PLAYER).length === 0);
+  assert.ok(Date.parse(world.timeouts[PLAYER]) < Date.now() + 601_000);
+  assert.match(JSON.stringify(world.messages.at(-1).components), /Stopped for spam/);
+
+  for (let i = 0; i < 10; i++) say(String(3000 + i), '', { type: 7 });
+  await until(() => world.incidents.invites_disabled_until);
+  assert.deepEqual(world.refused, []);
+});
+
+test('a lost connection goes on where it was, and never logs in too often', async (t) => {
+  const { look, join, hello, sockets, live } = await start(t);
+  await look();
+  join();
+  sockets[0].say({ op: 7 });
+  assert.ok(sockets[0].closed);
+  assert.deepEqual(live.now(), { connected: false });
+  await until(() => sockets.length === 2);
+  assert.match(sockets[1].url, /^wss:\/\/again/);
+  hello(sockets[1]);
+  assert.deepEqual([sockets[1].sent[0].op, sockets[1].sent[0].d.session_id], [6, 's1']);
+  sockets[1].event('RESUMED', {});
+  assert.equal(live.now().connected, true);
+  assert.equal(live.fact('logins'), 1);
+
+  // Discord does not know the session any more
+  sockets[1].say({ op: 9, d: false });
+  await look();
+  hello(sockets[2]);
+  assert.equal(sockets[2].sent[0].op, 2);
+  assert.equal(live.fact('logins'), 2);
+
+  live.setFact('logins', 150);
+  sockets[2].end(1006);
+  await look();
+  assert.equal(sockets.length, 3);
+  live.setFact('logins', 5);
+  await look();
+  sockets[3].end(4014);
+  await look();
+  assert.equal(sockets.length, 4, 'waits an hour when Discord says no');
+});

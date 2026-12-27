@@ -1,15 +1,15 @@
 // Builds the server from layout.js. Safe to run again: it finds what is already there by
 // name, only adds what is missing, and never deletes a channel, role or message. After a new
 // LOOK it also gives what it built before the new names, colors and texts.
-import { OutOfTime } from './discord.js';
+import { OutOfTime, allowIntents } from './discord.js';
 import {
-  CATEGORIES, CATEGORY, FOUNDER, LOOK, P, PANELS, ROLES, TEXT_CHANNEL, bannerFile, bits, iconName, lookTopic, panelFor,
+  CATEGORIES, CATEGORY, FOUNDER, LOOK, P, PANELS, ROLES, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
 } from './layout.js';
 
 const REASON = 'Arete setup';
 // "💬・general" is still "general"
 const plain = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-const sameName = (a, b) => plain(a) === plain(b);
+export const sameName = (a, b) => plain(a) === plain(b);
 
 export function overwritesFor(access, ids) {
   const entry = (id, type, allow, deny = 0n) => ({ id, type, allow: String(allow), deny: String(deny) });
@@ -19,7 +19,10 @@ export function overwritesFor(access, ids) {
   switch (access) {
     case 'read': return [everyone(0n, silent), entry(ids.team, 0, P.SendMessages), bot];
     case 'help': return [everyone(P.SendMessagesInThreads, silent), bot];
+    // Without Connect a bot may not change a voice channel, so it needs that itself
+    case 'locked': return [everyone(0n, P.Connect), entry(ids.bot, 1, bits(P.ViewChannel, P.Connect))];
     case 'team': return [everyone(0n, P.ViewChannel), entry(ids.team, 0, P.ViewChannel), bot];
+    case 'panel': return [everyone(0n, P.ViewChannel | silent), entry(ids.team, 0, P.ViewChannel), bot];
     default: return [];
   }
 }
@@ -27,24 +30,38 @@ export function overwritesFor(access, ids) {
 const colorsOf = (spec, guild) => ({
   primary_color: spec.color ?? 0, secondary_color: (guild.features.includes('ENHANCED_ROLE_COLORS') && spec.second) || null, tertiary_color: null,
 });
+// A name with an emoji is from this bot or chosen by a person. Only bare names get the new one.
+const isBare = (name) => !/\p{Extended_Pictographic}/u.test(name);
+
 const roleBody = (spec, guild) => ({
   name: spec.name, permissions: String(spec.permissions ?? 0n), hoist: spec.hoist ?? false, colors: colorsOf(spec, guild),
 });
 
 const LOG = CATEGORIES.flatMap((c) => c.channels).find((c) => c.key === 'log');
 const isSpec = (channel, spec) => channel.type === (spec.type ?? TEXT_CHANNEL)
-  && (sameName(channel.name, spec.name) || Boolean(spec.was && sameName(channel.name, spec.was)));
+  && (spec.counted ? spec.counted.test(channel.name) : sameName(channel.name, spec.name) || sameName(channel.name, spec.name) || Boolean(spec.was && sameName(channel.name, spec.was)));
+
+/** The channels of this bot in a list, by their key in layout.js. */
+export const findChannels = (channels) => Object.fromEntries(CATEGORIES.flatMap((c) => c.channels)
+  .map((spec) => [spec.key, channels.find((c) => isSpec(c, spec))]).filter(([, channel]) => channel));
 
 // Built by this bot, but with an older look. Without its log channel there is nothing to go by.
 function isOld(guild, channels) {
   const log = channels.find((c) => isSpec(c, LOG));
-  return Boolean(log && guild.roles.some((r) => sameName(r.name, FOUNDER.name)) && log.topic !== lookTopic(LOG.topic));
+  return Boolean(log && guild.roles.some((r) => sameName(r.name, FOUNDER.name)) && log.topic !== lookTopic(LOG.topic, guild));
 }
 
 const RULES = [
   { name: 'Arete: no invites', trigger_type: 1, trigger_metadata: { keyword_filter: ['*discord.gg/*', '*discord.com/invite/*', '*discordapp.com/invite/*'] } },
   { name: 'Arete: no spam', trigger_type: 3 },
-  { name: 'Arete: no mass pings', trigger_type: 5, trigger_metadata: { mention_total_limit: 6 } },
+  { name: 'Arete: no mass pings', trigger_type: 5, trigger_metadata: { mention_total_limit: 6, mention_raid_protection_enabled: true }, silence: 600 },
+  {
+    name: 'Arete: no scams', trigger_type: 1, silence: 3600,
+    trigger_metadata: {
+      keyword_filter: ['*free nitro*', '*nitro for free*', '*nitro giveaway*', '*free robux*', '*steam gift 50*', '*50$ gift*', '*crypto casino*',
+        '*dlscord*', '*discorcl*', '*discord-gift*', '*discord-nitro*', '*discordnitro*', '*steamcomrnunity*', '*steamcommunnity*', '*steancommunity*'],
+    },
+  },
   { name: 'Arete: no slurs or NSFW', trigger_type: 4, trigger_metadata: { presets: [2, 3] } },
 ];
 
@@ -109,22 +126,22 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     const fresh = new Set();
     const order = [];
     for (const category of CATEGORIES) {
-      let parent = channels.find((c) => c.type === CATEGORY && sameName(c.name, category.name));
+      let parent = category.name && channels.find((c) => c.type === CATEGORY && sameName(c.name, category.name));
       const absent = category.channels.filter((spec) => {
         const channel = channels.find((c) => isSpec(c, spec));
         if (channel) found[spec.key] = channel;
         return !channel;
       });
-      if (old && parent && parent.name !== category.name) await rename(parent, { name: category.name });
-      if (!parent && absent.length) {
-        const hidden = category.channels.every((c) => c.access === 'team');
+      if (old && parent && parent.name !== category.name && isBare(parent.name)) await rename(parent, { name: category.name });
+      if (!parent && category.name && absent.length) {
+        const hidden = category.channels.every((c) => ['team', 'panel'].includes(c.access));
         parent = await discord.post(`${base}/channels`, {
           name: category.name, type: CATEGORY, permission_overwrites: hidden ? overwritesFor('team', ids) : [],
         }, REASON);
       }
       for (const spec of absent) {
         const channel = await discord.post(`${base}/channels`, {
-          name: spec.name, type: spec.type ?? TEXT_CHANNEL, parent_id: parent.id, topic: spec.topic,
+          name: spec.name, type: spec.type ?? TEXT_CHANNEL, parent_id: parent?.id, topic: spec.topic,
           permission_overwrites: overwritesFor(spec.access, ids),
         }, REASON);
         found[spec.key] = channel;
@@ -134,13 +151,14 @@ export async function buildServer(discord, { guild, channels, app, origin, files
       if (parent) order.push(parent);
       for (const spec of category.channels) {
         const channel = found[spec.key];
-        if (channel.parent_id === parent?.id) order.push(channel);
+        if ((channel.parent_id ?? undefined) === parent?.id) order.push(channel);
         // The topic of the log says which look this is, so that one comes last
         const topic = spec === LOG ? channel.topic : spec.topic;
-        if (old && (channel.name !== spec.name || (channel.topic ?? undefined) !== topic)) await rename(channel, { name: spec.name, topic });
+        const name = isBare(channel.name) ? spec.name : channel.name;
+        if (old && (channel.name !== name || (channel.topic ?? undefined) !== topic)) await rename(channel, { name, topic });
       }
     }
-    if (old) await attempt('order of the channels', () => discord.patch(`${base}/channels`, order.map(({ id }, position) => ({ id, position })), REASON));
+    if (old && fresh.size) await attempt('order of the channels', () => discord.patch(`${base}/channels`, order.map(({ id }, position) => ({ id, position })), REASON));
 
     const icons = await loadIcons();
     const idOf = Object.fromEntries(Object.entries(found).map(([key, channel]) => [key, channel.id]));
@@ -159,13 +177,30 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     }
 
     const existing = await discord.get(`${base}/auto-moderation/rules`);
-    for (const rule of RULES) {
-      const once = rule.trigger_type !== 1;
-      if (existing.some((r) => r.name === rule.name || (once && r.trigger_type === rule.trigger_type))) continue;
+    for (const { silence, ...rule } of RULES) {
+      const actions = [
+        { type: 1 }, { type: 2, metadata: { channel_id: idOf.log } }, ...(silence ? [{ type: 3, metadata: { duration_seconds: silence } }] : []),
+      ];
+      const own = existing.find((r) => r.name === rule.name);
+      if (own) {
+        // What a person chose for a rule stays, except in what the new look changes
+        if (old && silence && !own.actions?.some((a) => a.type === 3)) {
+          await attempt(rule.name, () => discord.patch(`${base}/auto-moderation/rules/${own.id}`, { trigger_metadata: rule.trigger_metadata, actions }, REASON));
+        }
+        continue;
+      }
+      if (rule.trigger_type !== 1 && existing.some((r) => r.trigger_type === rule.trigger_type)) continue;
       await attempt(rule.name, () => discord.post(`${base}/auto-moderation/rules`, {
-        ...rule, event_type: 1, enabled: true, exempt_roles: [roles.team],
-        actions: [{ type: 1 }, { type: 2, metadata: { channel_id: idOf.log } }],
+        ...rule, event_type: 1, enabled: true, exempt_roles: [roles.team], actions,
       }, REASON));
+    }
+    if (old || !guild.roles.some((r) => sameName(r.name, FOUNDER.name))) await settings();
+    // For the PDF of a ticket, and the numbers. If this fails, it is tried again when it is needed
+    try {
+      await allowIntents(discord, app);
+    } catch (error) {
+      if (error instanceof OutOfTime) throw error;
+      problems.push(`reading messages: ${error.message}`);
     }
 
     // Last, because this role is the sign that everything above is there
@@ -175,9 +210,36 @@ export async function buildServer(discord, { guild, channels, app, origin, files
       done.push(`role ${FOUNDER.name}`);
       await discord.put(`${base}/members/${guild.owner_id}/roles/${founder.id}`, undefined, REASON);
     } else if (old) await recolor(founder, FOUNDER);
-    if (found.log.topic !== lookTopic(LOG.topic)) {
-      await discord.patch(`/channels/${idOf.log}`, { topic: lookTopic(LOG.topic) }, REASON);
+    if (found.log.topic !== lookTopic(LOG.topic, guild)) {
+      await discord.patch(`/channels/${idOf.log}`, { topic: lookTopic(LOG.topic, guild) }, REASON);
       if (old) done.push(`look ${LOOK}`);
+    }
+
+    async function settings() {
+      const change = {};
+      // New accounts have to wait 5 minutes before they can talk, and a stricter choice stays
+      if ((guild.verification_level ?? 0) < 2) change.verification_level = 2;
+      // Discord looks at the pictures of everyone, and a phone only buzzes when someone means you
+      if (guild.explicit_content_filter !== 2) change.explicit_content_filter = 2;
+      if (guild.default_message_notifications !== 1) change.default_message_notifications = 1;
+      if (Object.keys(change).length) await attempt('safe settings', () => discord.patch(base, change, REASON));
+
+      // Only the owner can turn Community on, because they accept Discord's guidelines for it
+      if (!guild.features.includes('COMMUNITY')) return;
+      await attempt('Community', () => discord.patch(base, {
+        rules_channel_id: idOf.rules, public_updates_channel_id: idOf.team, safety_alerts_channel_id: idOf.log,
+        ...(guild.description ? {} : { description: WELCOME.description }),
+      }, REASON));
+      await attempt('welcome screen', () => discord.patch(`${base}/welcome-screen`, {
+        enabled: true, description: WELCOME.description,
+        welcome_channels: WELCOME.channels.map(([key, emoji_name, description]) => ({ channel_id: idOf[key], emoji_id: null, emoji_name, description })),
+      }, REASON));
+      // Discord has no official way for bots to do this. If it says no, the owner does it in the settings
+      if (!guild.features.includes('MEMBER_VERIFICATION_GATE_ENABLED')) {
+        await attempt('agreeing to the rules', () => discord.patch(`${base}/member-verification`, {
+          enabled: true, form_fields: [{ field_type: 'TERMS', label: 'Read and agree to the server rules', required: true, values: SERVER_RULES }],
+        }, REASON));
+      }
     }
   }
 

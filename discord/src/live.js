@@ -1,0 +1,275 @@
+// The live connection with Discord, in a Durable Object. It knows who is online and in voice,
+// catches spam bots at once, and counts what the statistics in the admin panel show.
+// The Worker calls it every minute, which also brings it back when the connection was lost.
+import { Discord, allowIntents, ownerOf } from './discord.js';
+import { filesFrom } from './files.js';
+import { guard, punish } from './guard.js';
+import { closeTicket } from './tickets.js';
+
+const DAY = 86_400_000;
+const KEEP = 30; // days
+const MOST_LOGINS = 150; // a day. Discord takes the token away after 1000
+const INTENTS = (1 << 0) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 15); // server, voice, who is online, messages, what they say
+const NO_USE = [4004, 4010, 4011, 4012, 4013, 4014]; // trying again gives the same answer
+const FLOOD = { messages: 8, within: 8000 };
+const REPEAT = { messages: 4, within: 30_000 };
+const EMOJI = new RegExp('<a?:\\w+:\\d+>|\\p{RGI_Emoji}', 'gv');
+
+const today = () => Math.floor(Date.now() / DAY);
+
+export class Live {
+  constructor(ctx, env) {
+    this.env = env;
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS stats (day INTEGER, user TEXT, kind TEXT, item TEXT, amount INTEGER, PRIMARY KEY (day, user, kind, item)) WITHOUT ROWID');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value INTEGER)');
+    this.status = new Map();
+    this.playing = new Map();
+    this.voice = new Map();
+    this.said = new Map();
+    this.joins = [];
+    this.ready = false;
+  }
+
+  async fetch(request) {
+    const { pathname, searchParams } = new URL(request.url);
+    if (pathname === '/stats') return Response.json(this.stats(searchParams.get('user')));
+    if (pathname === '/close') {
+      const { interaction, userId } = await request.json();
+      try {
+        const discord = new Discord(this.env);
+        await closeTicket(discord, { interaction, userId, app: await discord.get('/applications/@me'), files: filesFrom(this.env) });
+        return Response.json({ done: true });
+      } catch (error) {
+        return Response.json({ error: error.message });
+      }
+    }
+    this.place = await request.json();
+    this.countVoice();
+    if (this.fact('cleaned') !== today()) {
+      this.sql.exec('DELETE FROM stats WHERE day <= ?', today() - KEEP);
+      this.setFact('cleaned', today());
+    }
+    if (!this.socket) await this.connect().catch((error) => console.error(`Live: ${error.message}`));
+    return Response.json(this.now());
+  }
+
+  /** What is true right now, or only { connected: false }. */
+  now() {
+    if (!this.ready) return { connected: false };
+    const count = { online: 0, idle: 0, dnd: 0 };
+    for (const status of this.status.values()) if (status in count) count[status]++;
+    return { connected: true, ...count, voice: this.voice.size };
+  }
+
+  fact(name) { return this.sql.exec('SELECT value FROM facts WHERE name = ?', name).toArray()[0]?.value; }
+  setFact(name, value) { this.sql.exec('INSERT OR REPLACE INTO facts VALUES (?, ?)', name, value); }
+
+  add(user, kind, item, amount) {
+    this.sql.exec(
+      'INSERT INTO stats VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET amount = amount + excluded.amount', today(), user, kind, item, amount,
+    );
+  }
+
+  /** The last 30 days, of one member or of everyone. */
+  stats(user) {
+    const from = today() - KEEP;
+    const where = user ? 'AND user = ?' : '';
+    const more = user ? [user] : [];
+    const top = (kind, column) => this.sql.exec(
+      `SELECT ${column} AS name, SUM(amount) AS amount FROM stats WHERE day > ? AND kind = ? ${where} GROUP BY ${column} ORDER BY amount DESC, name LIMIT 3`, from, kind, ...more,
+    ).toArray();
+    const total = (kind) => this.sql.exec(`SELECT SUM(amount) AS amount FROM stats WHERE day > ? AND kind = ? ${where}`, from, kind, ...more).toArray()[0].amount ?? 0;
+    this.countVoice();
+    return {
+      since: Math.max(this.fact('since') ?? Date.now(), Date.now() - KEEP * DAY),
+      messages: total('message'), voice: total('voice'),
+      channels: top('message', 'item'), voiceChannels: top('voice', 'item'), emoji: top('emoji', 'item'),
+      ...(user ? { status: this.ready ? this.status.get(user) ?? 'offline' : null, inVoice: this.voice.get(user)?.channel ?? null, playing: this.ready ? this.playing.get(user) ?? null : null }
+        : { writers: top('message', 'user'), talkers: top('voice', 'user') }),
+    };
+  }
+
+  // Writes down the seconds since the last time
+  countVoice(only) {
+    for (const [user, spot] of only ? [[only, this.voice.get(only)]] : this.voice) {
+      if (!spot) continue;
+      const seconds = Math.floor((Date.now() - spot.since) / 1000);
+      if (seconds <= 0) continue;
+      spot.since += seconds * 1000;
+      if (this.ready) this.add(user, 'voice', spot.channel, seconds);
+    }
+  }
+
+  async connect() {
+    if (this.connecting) return;
+    this.connecting = true;
+    try {
+      if ((this.fact('blocked') ?? 0) > Date.now()) return;
+      if (!this.session) {
+        const count = this.fact('day') === today() ? this.fact('logins') : 0;
+        if (count >= MOST_LOGINS) return;
+        this.setFact('day', today());
+        this.setFact('logins', count + 1);
+        const discord = new Discord(this.env, { requests: 4, seconds: 10 });
+        this.app = await discord.get('/applications/@me');
+        await allowIntents(discord, this.app);
+      }
+      const address = this.session?.url ?? this.env.DISCORD_GATEWAY ?? 'wss://gateway.discord.gg';
+      const socket = (this.env.openSocket ?? ((url) => new WebSocket(url)))(`${address}/?v=10&encoding=json`);
+      this.socket = socket;
+      socket.addEventListener('message', ({ data }) => {
+        if (this.socket !== socket) return;
+        try {
+          this.hear(JSON.parse(data));
+        } catch (error) {
+          console.error(`Live event: ${error.message}`);
+        }
+      });
+      socket.addEventListener('close', ({ code, reason }) => this.lost(socket, code, reason));
+      socket.addEventListener('error', () => this.lost(socket, 0, 'error'));
+    } finally {
+      this.connecting = false;
+    }
+  }
+
+  lost(socket, code, reason) {
+    if (this.socket !== socket) return;
+    this.countVoice();
+    clearInterval(this.heart);
+    this.socket = undefined;
+    this.ready = false;
+    if (NO_USE.includes(code)) {
+      console.error(`Live: Discord said no (${code} ${reason}). I try again in an hour.`);
+      this.session = undefined;
+      this.setFact('blocked', Date.now() + 3_600_000);
+    } else if (this.session && !this.session.retried) {
+      // Going on where it stopped costs no login. When that fails, the next minute starts anew.
+      this.session.retried = true;
+      setTimeout(() => this.connect().catch((error) => console.error(`Live: ${error.message}`)), 1000);
+    } else this.session = undefined;
+  }
+
+  drop(code) {
+    const { socket } = this;
+    try { socket.close(code); } catch { /* it was closed already */ }
+    this.lost(socket, code, 'closed by me');
+  }
+
+  send(op, d) { this.socket.send(JSON.stringify({ op, d })); }
+
+  hear({ op, d, s, t }) {
+    if (s) this.last = s;
+    if (op === 10) {
+      this.answered = true;
+      const beat = () => {
+        if (!this.answered) return this.drop(4000);
+        this.answered = false;
+        return this.send(1, this.last ?? null);
+      };
+      clearInterval(this.heart);
+      this.heart = setInterval(beat, d.heartbeat_interval);
+      const token = this.env.DISCORD_TOKEN.trim();
+      if (this.session) this.send(6, { token, session_id: this.session.id, seq: this.last ?? null });
+      else {
+        this.last = undefined;
+        this.send(2, { token, intents: INTENTS, large_threshold: 250, properties: { os: 'linux', browser: 'arete', device: 'arete' } });
+      }
+    } else if (op === 11) this.answered = true;
+    else if (op === 1) this.send(1, this.last ?? null);
+    else if (op === 7) this.drop(4000);
+    else if (op === 9) {
+      if (!d) this.session = undefined;
+      this.drop(4000);
+    } else if (op === 0) this.event(t, d);
+  }
+
+  event(type, d) {
+    if (type === 'READY') this.session = { id: d.session_id, url: d.resume_gateway_url };
+    else if (type === 'RESUMED') {
+      this.ready = true;
+      this.session.retried = false;
+    } else if (type === 'GUILD_CREATE' && d.id === this.place.guildId && d.owner_id === ownerOf(this.app)) {
+      this.afk = d.afk_channel_id;
+      this.status = new Map((d.presences ?? []).filter((p) => p.user.id !== this.app.id).map((p) => [p.user.id, p.status]));
+      this.playing = new Map();
+      for (const p of d.presences ?? []) this.play(p);
+      this.voice = new Map((d.voice_states ?? []).filter((v) => v.channel_id && v.channel_id !== this.afk).map((v) => [v.user_id, { channel: v.channel_id, since: Date.now() }]));
+      this.ready = true;
+      if (!this.fact('since')) this.setFact('since', Date.now());
+      // What happened while nobody was looking
+      this.check();
+    } else if (d?.guild_id !== this.place.guildId) return;
+    else if (type === 'PRESENCE_UPDATE') {
+      if (d.user.id === this.app.id) return;
+      this.play(d);
+      if (d.status === 'offline') this.status.delete(d.user.id);
+      else this.status.set(d.user.id, d.status);
+    } else if (type === 'VOICE_STATE_UPDATE') {
+      if (this.voice.get(d.user_id)?.channel === d.channel_id) return;
+      this.countVoice(d.user_id);
+      if (d.channel_id && d.channel_id !== this.afk) this.voice.set(d.user_id, { channel: d.channel_id, since: Date.now() });
+      else this.voice.delete(d.user_id);
+    } else if (type === 'MESSAGE_CREATE') this.message(d);
+  }
+
+  // Only kept while it is so. Type 0 is a game, type 4 is a text that someone wrote themselves
+  play({ user, activities }) {
+    const game = activities?.find((a) => a.type === 0);
+    if (game) this.playing.set(user.id, game.name);
+    else this.playing.delete(user.id);
+  }
+
+  message(m) {
+    if (m.type === 7) {
+      this.joins = [...this.joins.filter((time) => Date.now() - time < 120_000), Date.now()];
+      if (this.joins.length >= 10) this.check();
+      return;
+    }
+    if (m.author.id === this.app.id) return;
+    if (m.channel_id === this.place.trapId) {
+      this.check();
+      return;
+    }
+    if (m.author.bot || m.webhook_id || ![0, 19, 20, 23].includes(m.type)) return;
+    const { id } = m.author;
+    this.add(id, 'message', m.channel_id, 1);
+    const emoji = {};
+    for (const sign of m.content.match(EMOJI) ?? []) emoji[sign] = (emoji[sign] ?? 0) + 1;
+    for (const [sign, amount] of Object.entries(emoji).slice(0, 10)) this.add(id, 'emoji', sign, amount);
+
+    if (id === this.place.ownerId || m.member?.roles.includes(this.place.teamId)) return;
+    const now = Date.now();
+    const recent = [...(this.said.get(id) ?? []).filter((one) => now - one.time < REPEAT.within), { time: now, id: m.id, channel: m.channel_id, content: m.content }];
+    this.said.set(id, recent);
+    if (this.said.size > 500) this.said.delete(this.said.keys().next().value);
+    const flood = recent.filter((one) => now - one.time < FLOOD.within).length >= FLOOD.messages;
+    const same = m.content.length > 3 ? recent.filter((one) => one.content === m.content) : [];
+    if (!flood && same.length < REPEAT.messages) return;
+    this.said.delete(id);
+    punish(new Discord(this.env, { requests: 15, seconds: 25 }), { guildId: this.place.guildId, logId: this.place.logId, userId: id, messages: flood ? recent : same })
+      .catch((error) => console.error(`Spam: ${error.message}`));
+  }
+
+  // The trap and raids, one at a time
+  async check() {
+    if (this.checking) {
+      this.again = true;
+      return;
+    }
+    this.checking = true;
+    try {
+      do {
+        this.again = false;
+        const discord = new Discord(this.env, { requests: 30, seconds: 25 });
+        const base = `/guilds/${this.place.guildId}`;
+        const [guild, channels] = await Promise.all([discord.get(base), discord.get(`${base}/channels`)]);
+        await guard(discord, { guild, channels, app: this.app });
+      } while (this.again);
+    } catch (error) {
+      console.error(`Live check: ${error.message}`);
+    } finally {
+      this.checking = false;
+    }
+  }
+}
