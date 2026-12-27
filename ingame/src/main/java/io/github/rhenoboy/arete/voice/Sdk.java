@@ -30,6 +30,8 @@ final class Sdk {
     private static final StructLayout TEXT = MemoryLayout.structLayout(ADDRESS, JAVA_LONG);
     /** `Discord_Properties`: how many there are, the keys and the values. */
     private static final StructLayout PROPERTIES = MemoryLayout.structLayout(JAVA_LONG, ADDRESS, ADDRESS);
+    /** `Discord_Call` is bigger than the other handles, which are one pointer. */
+    private static final StructLayout CALL = MemoryLayout.structLayout(ADDRESS, ADDRESS, ADDRESS);
     private static final int BEARER = 1;
 
     interface Done {
@@ -138,10 +140,23 @@ final class Sdk {
             : new String(text.get(ADDRESS, 0).reinterpret(length).toArray(JAVA_BYTE), StandardCharsets.UTF_8);
     }
 
+    /** Reads a text that the SDK gave to us, and lets go of it. */
+    private String take(MemorySegment text) {
+        String value = read(text);
+        this.free(text);
+        return value;
+    }
+
+    private void free(MemorySegment textOrSpan) {
+        this.call("Discord_Free", textOrSpan.get(ADDRESS, 0));
+    }
+
     private String readFrom(String name, MemorySegment of) {
-        MemorySegment out = this.arena.allocate(TEXT);
-        this.call(name, of, out);
-        return read(out);
+        try (Arena brief = Arena.ofConfined()) {
+            MemorySegment out = brief.allocate(TEXT);
+            this.call(name, of, out);
+            return this.take(out);
+        }
     }
 
     // ---- Being called back
@@ -161,8 +176,11 @@ final class Sdk {
         }
     }
 
+    /** What went wrong, or null. The result is ours, and gone after this. */
     private String error(MemorySegment result) {
-        return this.ask("Discord_ClientResult_Successful", result) ? null : this.readFrom("Discord_ClientResult_Error", result);
+        String error = this.ask("Discord_ClientResult_Successful", result) ? null : this.readFrom("Discord_ClientResult_Error", result);
+        this.call("Discord_ClientResult_Drop", result);
+        return error;
     }
 
     @SuppressWarnings("unused")
@@ -172,15 +190,16 @@ final class Sdk {
 
     @SuppressWarnings("unused")
     private void onCode(Object to, MemorySegment result, MemorySegment code, MemorySegment redirect, MemorySegment data) {
-        String error = this.error(result);
-        ((Code) to).done(error, error == null ? read(code) : null, error == null ? read(redirect) : null);
+        String error = this.error(result), codeText = this.take(code), redirectText = this.take(redirect);
+        ((Code) to).done(error, error == null ? codeText : null, error == null ? redirectText : null);
     }
 
     @SuppressWarnings("unused")
     private void onTokens(Object to, MemorySegment result, MemorySegment access, MemorySegment refresh, int type, int seconds,
             MemorySegment scopes, MemorySegment data) {
-        String error = this.error(result);
-        ((Tokens) to).done(error, error == null ? read(access) : null, error == null ? read(refresh) : null);
+        String error = this.error(result), accessText = this.take(access), refreshText = this.take(refresh);
+        this.free(scopes);
+        ((Tokens) to).done(error, error == null ? accessText : null, error == null ? refreshText : null);
     }
 
     @SuppressWarnings("unused")
@@ -236,6 +255,7 @@ final class Sdk {
         this.call("Discord_AuthorizationArgs_Init", args);
         this.call("Discord_AuthorizationArgs_SetClientId", args, this.app);
         this.call("Discord_AuthorizationArgs_SetScopes", args, new Text(scopes));
+        this.free(scopes);
         this.call("Discord_AuthorizationArgs_SetCodeChallenge", args, challenge);
         Code got = (error, code, redirect) -> {
             if (error != null) {
@@ -247,6 +267,8 @@ final class Sdk {
         };
         this.call("Discord_Client_Authorize", this.client, args, this.back("onCode", got, ADDRESS, TEXT, TEXT, ADDRESS), NULL, NULL);
         this.call("Discord_AuthorizationArgs_Drop", args);
+        this.call("Discord_AuthorizationCodeChallenge_Drop", challenge);
+        this.call("Discord_AuthorizationCodeVerifier_Drop", both);
     }
 
     private MemorySegment tokens(Tokens then) {
@@ -288,24 +310,27 @@ final class Sdk {
 
     /** Which Minecraft player this Discord user says to be, or null. */
     String playerOf(long lobby, long user) {
-        MemorySegment room = this.handle(), member = this.handle(), about = this.arena.allocate(PROPERTIES);
-        if (!this.ask("Discord_Client_GetLobbyHandle", this.client, lobby, room)) {
-            return null;
-        }
-        String player = null;
-        if (this.ask("Discord_LobbyHandle_GetLobbyMemberHandle", room, user, member)) {
-            this.call("Discord_LobbyMemberHandle_Metadata", member, about);
-            long count = about.get(JAVA_LONG, 0);
-            for (long i = 0; i < count; i++) {
-                MemorySegment keys = about.get(ADDRESS, 8).reinterpret(count * 16), values = about.get(ADDRESS, 16).reinterpret(count * 16);
-                if (read(keys.asSlice(i * 16, 16)).equals("player")) {
-                    player = read(values.asSlice(i * 16, 16));
-                }
+        try (Arena brief = Arena.ofConfined()) {
+            MemorySegment room = brief.allocate(ADDRESS), member = brief.allocate(ADDRESS), about = brief.allocate(PROPERTIES);
+            if (!this.ask("Discord_Client_GetLobbyHandle", this.client, lobby, room)) {
+                return null;
             }
-            this.call("Discord_LobbyMemberHandle_Drop", member);
+            String player = null;
+            if (this.ask("Discord_LobbyHandle_GetLobbyMemberHandle", room, user, member)) {
+                this.call("Discord_LobbyMemberHandle_Metadata", member, about);
+                long count = about.get(JAVA_LONG, 0);
+                for (long i = 0; i < count; i++) {
+                    MemorySegment keys = about.get(ADDRESS, 8).reinterpret(count * 16), values = about.get(ADDRESS, 16).reinterpret(count * 16);
+                    if (read(keys.asSlice(i * 16, 16)).equals("player")) {
+                        player = read(values.asSlice(i * 16, 16));
+                    }
+                }
+                this.call("Discord_FreeProperties", new Properties(about));
+                this.call("Discord_LobbyMemberHandle_Drop", member);
+            }
+            this.call("Discord_LobbyHandle_Drop", room);
+            return player;
         }
-        this.call("Discord_LobbyHandle_Drop", room);
-        return player;
     }
 
     void muteSelf(boolean mute) {
@@ -318,7 +343,7 @@ final class Sdk {
 
     /** Starts the call in a room, or null when Discord does not want to. */
     Call start(long lobby) {
-        MemorySegment call = this.handle();
+        MemorySegment call = this.arena.allocate(CALL);
         return this.ask("Discord_Client_StartCall", this.client, lobby, call) ? new Call(call, lobby) : null;
     }
 
@@ -343,20 +368,27 @@ final class Sdk {
         }
 
         long[] users() {
-            MemorySegment span = Sdk.this.arena.allocate(TEXT);
-            Sdk.this.call("Discord_Call_GetParticipants", this.call, span);
-            long count = span.get(JAVA_LONG, 8);
-            return count == 0 ? new long[0] : span.get(ADDRESS, 0).reinterpret(count * 8).toArray(JAVA_LONG);
+            try (Arena brief = Arena.ofConfined()) {
+                MemorySegment span = brief.allocate(TEXT);
+                Sdk.this.call("Discord_Call_GetParticipants", this.call, span);
+                long count = span.get(JAVA_LONG, 8);
+                long[] users = count == 0 ? new long[0] : span.get(ADDRESS, 0).reinterpret(count * 8).toArray(JAVA_LONG);
+                Sdk.this.free(span);
+                return users;
+            }
         }
 
         boolean muted(long user) {
-            MemorySegment state = Sdk.this.handle();
-            if (!Sdk.this.ask("Discord_Call_GetVoiceStateHandle", this.call, user, state)) {
-                return false;
+            try (Arena brief = Arena.ofConfined()) {
+                MemorySegment state = brief.allocate(ADDRESS);
+                if (!Sdk.this.ask("Discord_Call_GetVoiceStateHandle", this.call, user, state)) {
+                    return false;
+                }
+                boolean muted = Sdk.this.ask("Discord_VoiceStateHandle_SelfMute", state)
+                    || Sdk.this.ask("Discord_VoiceStateHandle_SelfDeaf", state);
+                Sdk.this.call("Discord_VoiceStateHandle_Drop", state);
+                return muted;
             }
-            boolean muted = Sdk.this.ask("Discord_VoiceStateHandle_SelfMute", state) || Sdk.this.ask("Discord_VoiceStateHandle_SelfDeaf", state);
-            Sdk.this.call("Discord_VoiceStateHandle_Drop", state);
-            return muted;
         }
 
         void end(Runnable then) {
