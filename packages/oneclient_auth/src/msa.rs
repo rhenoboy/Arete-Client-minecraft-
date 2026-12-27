@@ -131,7 +131,8 @@ pub(crate) async fn listen_for_browser_login(
         .local_addr()
         .map_err(|err| MinecraftAuthError::LoopbackBind(err.to_string()))?
         .port();
-    let redirect_uri = format!("http://127.0.0.1:{port}");
+    // Microsoft's registration page refuses `http://127.0.0.1`. With localhost it also accepts any port
+    let redirect_uri = format!("http://localhost:{port}");
 
     let pkce_verifier = random_token();
     let code_challenge = pkce_challenge(&pkce_verifier);
@@ -196,7 +197,7 @@ async fn wait_for_redirect(pending: &PendingBrowserLogin) -> Result<String, Mine
             continue;
         }
 
-        let full = format!("http://127.0.0.1{target}");
+        let full = format!("http://localhost{target}");
         let parsed = Url::parse(&full).ok();
         let mut code = None;
         let mut state = None;
@@ -251,26 +252,12 @@ async fn respond(stream: &mut tokio::net::TcpStream, page: RedirectPage, copy: &
     let _ = stream.flush().await;
 }
 
+/// The page the browser ends on. The dot of the logo tells how it went
 fn redirect_page_html(page: RedirectPage, copy: &LoginPageCopy) -> String {
-    let (accent, glyph, heading, detail) = match page {
-        RedirectPage::Waiting => (
-            "#2567d8",
-            r#"<div class="ring"></div>"#,
-            copy.waiting_heading.as_str(),
-            copy.waiting_body.as_str(),
-        ),
-        RedirectPage::Success => (
-            "#45de2b",
-            r#"<svg viewBox="0 0 24 24" class="glyph"><path d="M20 6 9 17l-5-5"/></svg>"#,
-            copy.success_heading.as_str(),
-            copy.success_body.as_str(),
-        ),
-        RedirectPage::Failed => (
-            "#ff0000",
-            r#"<svg viewBox="0 0 24 24" class="glyph"><path d="M18 6 6 18M6 6l12 12"/></svg>"#,
-            copy.failed_heading.as_str(),
-            copy.failed_body.as_str(),
-        ),
+    let (state, heading, detail) = match page {
+        RedirectPage::Waiting => ("waiting", &copy.waiting_heading, &copy.waiting_body),
+        RedirectPage::Success => ("done", &copy.success_heading, &copy.success_body),
+        RedirectPage::Failed => ("failed", &copy.failed_heading, &copy.failed_body),
     };
     let heading = escape_markup(heading);
     let detail = escape_markup(detail);
@@ -282,39 +269,31 @@ fn redirect_page_html(page: RedirectPage, copy: &LoginPageCopy) -> String {
 <title>Arete Client</title>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
-:root{{--accent:{accent}}}
-html,body{{height:100%}}
-body{{
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  color:#111827;
-  background:#ffffff;
-  display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;
+:root{{color-scheme:dark light;--page:#16161a;--card:#222228;--text:#f2f0ea;--soft:#9d9aa3;--gold:#f2bb4b}}
+@media (prefers-color-scheme:light){{
+  :root{{--page:#f1f1f2;--card:#fff;--text:#16161a;--soft:#5d5c66;--gold:#db9a1f}}
 }}
-.card{{
-  position:relative;width:100%;max-width:420px;text-align:center;
-  padding:44px 36px 40px;border-radius:20px;
-  background:#ffffff;
-  border:1px solid #e5e7eb;
-  box-shadow:0 10px 30px rgba(17,24,39,.10);
-  animation:rise .5s cubic-bezier(.2,.8,.2,1) both;
-}}
-.badge{{width:76px;height:76px;margin:0 auto 26px;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;
-  background:color-mix(in srgb, var(--accent) 12%, transparent);
-  border:1px solid color-mix(in srgb, var(--accent) 40%, transparent)}}
-.glyph{{width:34px;height:34px;fill:none;stroke:var(--accent);stroke-width:2.4;
-  stroke-linecap:round;stroke-linejoin:round;animation:pop .4s .15s cubic-bezier(.2,1.4,.3,1) both}}
-.ring{{width:34px;height:34px;border-radius:50%;
-  border:3px solid rgba(37,103,216,.22);border-top-color:#2567d8;animation:spin .8s linear infinite}}
-h1{{font-size:21px;font-weight:600;color:#111827;margin-bottom:10px}}
-p{{font-size:14px;line-height:1.55;color:#6b7280}}
-@keyframes spin{{to{{transform:rotate(360deg)}}}}
-@keyframes rise{{from{{opacity:0;transform:translateY(10px)}}to{{opacity:1;transform:none}}}}
-@keyframes pop{{from{{opacity:0;transform:scale(.6)}}to{{opacity:1;transform:none}}}}
+body{{display:grid;place-items:center;min-height:100vh;padding:24px;background:var(--page);
+  color:var(--text);font:15px/1.55 "Segoe UI",system-ui,sans-serif}}
+main{{width:100%;max-width:400px;padding:52px 36px 48px;border-radius:36px;background:var(--card);
+  text-align:center}}
+svg{{width:76px;margin-bottom:26px;fill:var(--gold)}}
+h1{{margin-bottom:8px;font-size:24px;line-height:1.25}}
+p{{color:var(--soft);text-wrap:balance}}
+.waiting .dot{{animation:wait .9s ease-in-out infinite alternate}}
+.done .dot{{animation:land .6s .1s cubic-bezier(.3,1.5,.5,1) both}}
+.failed svg{{fill:var(--soft)}}
+.failed .dot{{fill:#e5484d}}
+@keyframes wait{{to{{opacity:.2}}}}
+@keyframes land{{from{{opacity:0;transform:translateY(-40px)}}}}
+@media (prefers-reduced-motion:reduce){{.dot{{animation:none!important}}}}
 </style></head>
 <body>
-  <main class="card">
-    <div class="badge">{glyph}</div>
+  <main class="{state}">
+    <svg viewBox="0 0 80 80" aria-hidden="true">
+      <path d="M3.52 61.77L28.02 8.97A11 11 0 0 1 47.98 18.23L23.48 71.03A11 11 0 0 1 3.52 61.77ZM77.26 61.32L57.40 23.20A4 4 0 0 0 50.23 23.36L42.79 39.39A4 4 0 0 0 42.87 42.92L57.74 71.48A11 11 0 0 0 77.26 61.32Z"/>
+      <circle class="dot" cx="41" cy="63.4" r="8"/>
+    </svg>
     <h1 dir="auto">{heading}</h1>
     <p dir="auto">{detail}</p>
   </main>
@@ -875,4 +854,42 @@ where
     }
 
     resp
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn the_browser_comes_back_to_localhost_with_the_code() {
+        let copy = LoginPageCopy {
+            waiting_heading: "".into(),
+            waiting_body: "".into(),
+            success_heading: "Signed in".into(),
+            success_body: "".into(),
+            failed_heading: "".into(),
+            failed_body: "".into(),
+        };
+        let (login, pending) = listen_for_browser_login(copy).await.unwrap();
+        let address = login
+            .redirect_uri
+            .strip_prefix("http://")
+            .unwrap()
+            .to_string();
+        assert!(address.starts_with("localhost:"), "{address}");
+
+        let state = login.state.clone();
+        let browser = tokio::spawn(async move {
+            let mut stream = tokio::net::TcpStream::connect(&address).await.unwrap();
+            let request =
+                format!("GET /?code=the-code&state={state} HTTP/1.1\r\nHost: {address}\r\n\r\n");
+            stream.write_all(request.as_bytes()).await.unwrap();
+            let mut page = String::new();
+            stream.read_to_string(&mut page).await.unwrap();
+            page
+        });
+
+        assert_eq!(wait_for_redirect(&pending).await.unwrap(), "the-code");
+        assert!(browser.await.unwrap().contains("Signed in"));
+    }
 }
