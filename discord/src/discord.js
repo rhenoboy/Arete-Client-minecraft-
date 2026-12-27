@@ -34,7 +34,9 @@ export class Discord {
       if (!response.ok) {
         let message = text.slice(0, 200);
         try {
-          message = JSON.parse(text).message ?? message;
+          const answer = JSON.parse(text);
+          message = answer.message ?? message;
+          if (answer.errors) message += ` ${JSON.stringify(answer.errors).slice(0, 500)}`;
         } catch { /* not JSON */ }
         throw Object.assign(new Error(`${message} (${method} ${path.replace(/\/webhooks\/.*/, '/webhooks')}: ${response.status})`), { status: response.status });
       }

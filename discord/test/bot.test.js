@@ -25,7 +25,7 @@ async function start({ permissions = BOT_PERMISSIONS, token = 'good' } = {}) {
   const { world } = discord;
   const pending = [];
   const env = {
-    DISCORD_TOKEN: token, DISCORD_API: discord.url, GITHUB_API: discord.url,
+    DISCORD_TOKEN: token, DISCORD_API: discord.url, GITHUB_API: discord.url, GITHUB_WEB: discord.url,
     ASSETS: { fetch: async (url) => new Response(readFileSync(new URL(`../public${new URL(url).pathname}`, import.meta.url))) },
   };
   const server = createServer(async (request, response) => {
@@ -165,7 +165,7 @@ test('a server with the first look gets the new one, and keeps its channels', as
   assert.deepEqual(world.channels.filter((c) => c.id !== '9').sort((a, b) => a.position - b.position).map((c) => c.name), names);
   assert.equal(world.channels.find((c) => c.id === '9').name, 'jk');
   assert.equal(panel('welcome').id, '70');
-  assert.equal(panel('welcome').embeds, null);
+  assert.deepEqual(panel('welcome').embeds, []);
   assert.equal(panel('help').id, '71');
   assert.equal(world.messages.length, Object.keys(PANELS).length);
   assert.ok(role('Founder').colors.secondary_color);
@@ -254,4 +254,18 @@ test('/download gives the newest version, or says there is none', async () => {
   const direct = releaseMessage({ ...discord.release(1), assets: [{ name: 'A.exe', browser_download_url: 'https://github.com/x/A.exe' }] });
   assert.equal(buttons(direct)[0].url, 'https://github.com/x/A.exe');
   await sleep(0);
+});
+
+test('when GitHub says there were too many requests, the feed on its website is used', async () => {
+  const { world, build, tick, channel } = await start();
+  await build();
+  const entry = (tag, title, content) => `<entry><id>tag:github.com,2008:Repository/1/${tag}</id><updated>${new Date().toISOString()}</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/x/releases/tag/${tag}"/><title>${title}</title><content type="html">${content}</content></entry>`;
+  world.feed = `<?xml version="1.0"?><feed><title>Releases</title>${entry('v2', 'Arete 2 &amp; more', '&lt;h2&gt;New&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;Faster &amp;amp; rounder&lt;/li&gt;&lt;/ul&gt;')}${entry('v1', 'v1', 'No content.')}</feed>`;
+  await tick();
+  await tick();
+  const posted = world.messages.filter((m) => m.channel_id === channel('releases').id).slice(1);
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].components[0].components[0].content, '## [Arete 2 & more](https://github.com/x/releases/tag/v2)');
+  assert.equal(posted[0].components[0].components[1].content, 'New\n- Faster & rounder');
 });

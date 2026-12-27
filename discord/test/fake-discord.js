@@ -47,8 +47,9 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
   };
 
   // The rules for messages in the new layout. Returns what is wrong with one.
-  function wrongWith(message) {
-    if (!(message.flags & 32768)) return null;
+  function wrongWith(message, editing) {
+    if (!(message?.flags & 32768)) return null;
+    if (editing && (message.content !== null || !Array.isArray(message.embeds))) return 'editing wants content: null and embeds: []';
     if (message.content || message.embeds?.length) return 'content and embeds do not go with the new layout';
     let parts = 0;
     let letters = 0;
@@ -67,7 +68,8 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
   }
 
   async function answer(method, path, body, token) {
-    if (path.startsWith('/repos/')) return [200, world.releases];
+    if (path.startsWith('/repos/')) return world.feed ? [403, { message: 'API rate limit exceeded' }] : [200, world.releases];
+    if (path.endsWith('/releases.atom')) return [200, world.feed];
     if (token !== 'Bot good' && !path.startsWith('/webhooks/')) return [401, { message: '401: Unauthorized' }];
     if (world.slowDown > 0) {
       world.slowDown--;
@@ -151,9 +153,10 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     if (p[0] === 'channels') {
       if (p[2] === 'messages') {
         if (method === 'GET') return [200, world.messages.filter((m) => m.channel_id === p[1])];
-        if (wrongWith(body)) {
-          world.refused.push(wrongWith(body));
-          return [400, { message: wrongWith(body) }];
+        const wrong = wrongWith(body, method === 'PATCH');
+        if (method !== 'GET' && wrong) {
+          world.refused.push(wrong);
+          return [400, { message: wrong }];
         }
         if (method === 'PATCH') {
           Object.assign(world.messages.find((m) => m.id === p[3]), body);
@@ -191,7 +194,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       [status, data] = [400, { message: error.message }];
     }
     response.writeHead(status, { 'content-type': 'application/json' });
-    response.end(status === 204 ? undefined : JSON.stringify(data));
+    response.end(status === 204 ? undefined : typeof data === 'string' ? data : JSON.stringify(data));
   });
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
 

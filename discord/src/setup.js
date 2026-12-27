@@ -62,8 +62,9 @@ async function panel(discord, channelId, botId, key, body, isNew) {
   const mine = recent.filter((m) => m.author.id === botId).map((m) => ({ id: m.id, json: JSON.stringify(m.components ?? []) }));
   const old = mine.find((m) => m.json.includes(`/${bannerFile(key)}`) || (OLD_BUTTONS[key] && m.json.includes(OLD_BUTTONS[key])));
   if (!old) await discord.send(channelId, body);
+  // Discord wants exactly these empty values when an old message gets the new layout
   else if (!old.json.includes(`/${bannerFile(key)}?look=${LOOK}"`)) {
-    await discord.patch(`/channels/${channelId}/messages/${old.id}`, { ...body, content: null, embeds: null });
+    await discord.patch(`/channels/${channelId}/messages/${old.id}`, { ...body, content: null, embeds: [] });
   }
 }
 

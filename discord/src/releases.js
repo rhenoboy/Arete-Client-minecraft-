@@ -4,11 +4,32 @@ import { GOLD, REPO, link, message, row, text } from './layout.js';
 const NEWS_FOR = 3 * 24 * 60 * 60_000;
 
 export async function fetchReleases(env) {
+  const headers = { 'user-agent': 'arete-discord-bot' };
   const response = await fetch(`${env.GITHUB_API ?? 'https://api.github.com'}/repos/${REPO}/releases?per_page=10`, {
-    headers: { accept: 'application/vnd.github+json', 'user-agent': 'arete-discord-bot' },
+    headers: { ...headers, accept: 'application/vnd.github+json' },
   });
-  if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
-  return (await response.json()).filter((r) => !r.draft);
+  if (response.ok) return (await response.json()).filter((r) => !r.draft);
+  // Without a key GitHub counts requests per address, and Workers share theirs with many others,
+  // so this happens often. The feed on the website has no such limit, but knows less.
+  const feed = await fetch(`${env.GITHUB_WEB ?? 'https://github.com'}/${REPO}/releases.atom`, { headers });
+  if (!feed.ok) throw new Error(`GitHub answered ${response.status}, and its feed ${feed.status}`);
+  return readFeed(await feed.text());
+}
+
+const unescape = (s) => s.replace(/&(lt|gt|quot|#39|amp);/g, (_, name) => ({ lt: '<', gt: '>', quot: '"', '#39': '\'', amp: '&' })[name]);
+
+export function readFeed(xml) {
+  return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, entry]) => {
+    const inside = (tag) => unescape(entry.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`))?.[1] ?? '');
+    const url = entry.match(/<link[^>]*href="([^"]+)"/)?.[1] ?? '';
+    const notes = inside('content')
+      .replace(/<li[^>]*>/g, '- ').replace(/<\/(p|li|h\d|ul|ol|div)>|<br[^>]*>/g, '\n').replace(/<[^>]+>/g, '');
+    return {
+      name: inside('title').trim(), tag_name: decodeURIComponent(url.split('/').pop()), html_url: url,
+      published_at: inside('updated').trim(), body: unescape(notes).replace(/\n{3,}/g, '\n\n').trim(),
+    };
+    // The feed also lists tags that have no release. Those have no text.
+  }).filter((r) => r.html_url && r.body && r.body !== 'No content.');
 }
 
 export function releaseMessage(release, roleId) {
