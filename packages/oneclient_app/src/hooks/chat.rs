@@ -111,6 +111,13 @@ fn owner_of(station: Station) -> Option<Uuid> {
     station.peek().chat.owner
 }
 
+/// Nobody while the chat's server is off, so no job ever calls it
+fn chat_owner(account: Option<&MinecraftAccount>, server_off: bool) -> Option<Uuid> {
+    account
+        .filter(|account| account.is_microsoft() && !server_off)
+        .map(|account| account.id)
+}
+
 fn log_failure(context: &str, error: &PlusError) {
     if error.is_sentry_excluded() {
         tracing::warn!("{context}: {error:#}");
@@ -1762,9 +1769,7 @@ impl Actions {
     }
 
     pub fn sync_chat_owner(&self, account: Option<&MinecraftAccount>) {
-        let owner = account
-            .filter(|account| account.is_microsoft())
-            .map(|account| account.id);
+        let owner = chat_owner(account, oneclient_polyplus::plus_blocked());
         let station = self.station();
         if station.peek().chat.owner == owner {
             return;
@@ -1811,6 +1816,20 @@ mod tests {
         assert!(is_newest(&applied, 2));
         assert!(!is_newest(&applied, 1));
         assert!(is_newest(&applied, 3));
+    }
+
+    #[test]
+    fn a_chat_without_its_server_belongs_to_nobody() {
+        let offline = oneclient_auth::offline_account("Steve".to_string());
+        let microsoft = MinecraftAccount {
+            kind: oneclient_auth::AccountKind::Microsoft,
+            ..offline.clone()
+        };
+
+        assert_eq!(chat_owner(Some(&microsoft), false), Some(microsoft.id));
+        assert_eq!(chat_owner(Some(&microsoft), true), None);
+        assert_eq!(chat_owner(Some(&offline), false), None);
+        assert_eq!(chat_owner(None, false), None);
     }
 
     #[test]
