@@ -1,0 +1,64 @@
+// A small client for Discord's web API that knows what one Worker run may cost.
+export class OutOfTime extends Error {}
+
+export class Discord {
+  // The free plan allows 50 requests in one run, and 30 seconds after an answer to Discord.
+  constructor(env, { requests = 46, seconds = 25 } = {}) {
+    this.base = env.DISCORD_API ?? 'https://discord.com/api/v10';
+    this.token = env.DISCORD_TOKEN?.trim();
+    this.requests = requests;
+    this.deadline = Date.now() + seconds * 1000;
+  }
+
+  async call(method, path, body, reason) {
+    for (;;) {
+      if (this.requests-- <= 0 || Date.now() > this.deadline) throw new OutOfTime('This run is full');
+      const response = await fetch(this.base + path, {
+        method,
+        headers: {
+          authorization: `Bot ${this.token}`,
+          'user-agent': 'DiscordBot (https://github.com/rhenoboy/Arete-Client-minecraft-, 2.0.0)',
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(reason ? { 'x-audit-log-reason': reason } : {}),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (response.status === 429) {
+        const wait = Number((await response.json().catch(() => ({}))).retry_after ?? 5) * 1000 + 100;
+        if (Date.now() + wait > this.deadline) throw new OutOfTime('Discord asked to slow down');
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        continue;
+      }
+      if (response.status === 204) return null;
+      const text = await response.text();
+      if (!response.ok) {
+        let message = text.slice(0, 200);
+        try {
+          message = JSON.parse(text).message ?? message;
+        } catch { /* not JSON */ }
+        throw Object.assign(new Error(`${message} (${method} ${path.replace(/\/webhooks\/.*/, '/webhooks')}: ${response.status})`), { status: response.status });
+      }
+      return text ? JSON.parse(text) : null;
+    }
+  }
+
+  get(path) { return this.call('GET', path); }
+  post(path, body, reason) { return this.call('POST', path, body, reason); }
+  patch(path, body, reason) { return this.call('PATCH', path, body, reason); }
+  put(path, body, reason) { return this.call('PUT', path, body, reason); }
+
+  // Only what is named in `pings` can be pinged by a message.
+  send(channelId, message, pings = {}) {
+    return this.post(`/channels/${channelId}/messages`, { ...message, allowed_mentions: { parse: [], ...pings } });
+  }
+}
+
+const fromHex = (hex) => Uint8Array.from(hex.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+
+export async function isFromDiscord(request, body, publicKey) {
+  const signature = request.headers.get('x-signature-ed25519') ?? '';
+  const timestamp = request.headers.get('x-signature-timestamp') ?? '';
+  if (!/^[0-9a-f]{128}$/i.test(signature) || !timestamp) return false;
+  const key = await crypto.subtle.importKey('raw', fromHex(publicKey), { name: 'Ed25519' }, false, ['verify']);
+  return crypto.subtle.verify('Ed25519', key, fromHex(signature), new TextEncoder().encode(timestamp + body));
+}
