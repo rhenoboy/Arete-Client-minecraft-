@@ -6,19 +6,77 @@ use freya::prelude::{
     WindowConfig, WinitPlatformExt, spawn_global,
 };
 use freya::radio::RadioStation;
-use freya::winit::window::WindowId;
+use freya::winit::dpi::{PhysicalPosition, PhysicalSize};
+use freya::winit::event_loop::ActiveEventLoop;
+use freya::winit::window::{Window, WindowAttributes, WindowId};
 use freya_core::integration::{KeyboardEventName, PlatformEvent};
 use freya_winit::plugins::PluginHandle;
 use oneclient_core::settings::LaunchBehaviour;
 
 use crate::state::{AppChannel, AppState};
 
+type BuildWindow = Box<dyn Fn(Option<Placement>) -> WindowConfig>;
+
 thread_local! {
     /// `None` while the main window is closed to the background
     static MAIN_WINDOW: Cell<Option<WindowId>> = const { Cell::new(None) };
     static REOPENING: Cell<bool> = const { Cell::new(false) };
-    static MAIN_WINDOW_CONFIG: RefCell<Option<Box<dyn Fn() -> WindowConfig>>> =
-        const { RefCell::new(None) };
+    static MAIN_WINDOW_CONFIG: RefCell<Option<BuildWindow>> = const { RefCell::new(None) };
+    static LAST_PLACEMENT: Cell<Option<Placement>> = const { Cell::new(None) };
+}
+
+/// Where a window stood and how big it was, to open it the same way again
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Placement {
+    position: Option<PhysicalPosition<i32>>,
+    size: PhysicalSize<u32>,
+    maximized: bool,
+}
+
+impl Placement {
+    /// A minimized window has no place of its own
+    fn of(window: &Window) -> Option<Self> {
+        (window.is_minimized() != Some(true)).then(|| Self {
+            position: window.outer_position().ok(),
+            size: window.inner_size(),
+            maximized: window.is_maximized(),
+        })
+    }
+
+    #[must_use]
+    pub fn apply(
+        self,
+        attributes: WindowAttributes,
+        screens: &ActiveEventLoop,
+    ) -> WindowAttributes {
+        let on_a_screen = |at: &PhysicalPosition<i32>| {
+            screens
+                .available_monitors()
+                .any(|screen| self.touches(*at, screen.position(), screen.size()))
+        };
+        let mut attributes = attributes.with_maximized(self.maximized);
+        if !self.maximized {
+            attributes = attributes.with_inner_size(self.size);
+        }
+        if let Some(at) = self.position.filter(on_a_screen) {
+            attributes = attributes.with_position(at);
+        }
+        attributes
+    }
+
+    /// Whether the top of the window, to drag it by, is on this screen
+    fn touches(
+        self,
+        at: PhysicalPosition<i32>,
+        corner: PhysicalPosition<i32>,
+        screen: PhysicalSize<u32>,
+    ) -> bool {
+        let middle = at.x + self.size.width as i32 / 2;
+        // A maximized window starts a few pixels outside its screen
+        let top = at.y + 16;
+        (corner.x..corner.x + screen.width as i32).contains(&middle)
+            && (corner.y..corner.y + screen.height as i32).contains(&top)
+    }
 }
 
 #[must_use]
@@ -34,8 +92,8 @@ pub fn renderer() -> RendererPreference {
     }
 }
 
-/// Builds the main window again after it was closed to the background
-pub fn set_main_window_config(config: impl Fn() -> WindowConfig + 'static) {
+/// Builds the main window again after it was closed to the background, where it stood then
+pub fn set_main_window_config(config: impl Fn(Option<Placement>) -> WindowConfig + 'static) {
     MAIN_WINDOW_CONFIG.set(Some(Box::new(config)));
 }
 
@@ -89,7 +147,8 @@ fn reopen_main_window() {
     if REOPENING.replace(true) {
         return;
     }
-    let Some(config) = MAIN_WINDOW_CONFIG.with_borrow(|build| build.as_ref().map(|build| build()))
+    let Some(config) = MAIN_WINDOW_CONFIG
+        .with_borrow(|build| build.as_ref().map(|build| build(LAST_PLACEMENT.get())))
     else {
         REOPENING.set(false);
         return;
@@ -112,7 +171,13 @@ pub fn hide_window() {
 
     crate::view::chat::close_chat_window();
     MAIN_WINDOW.set(None);
-    Platform::get().close_window(id);
+    let platform = Platform::get();
+    platform.with_window(id, |window| {
+        if let Some(placement) = Placement::of(window) {
+            LAST_PLACEMENT.set(Some(placement));
+        }
+    });
+    platform.close_window(id);
 }
 
 pub fn close() {
@@ -137,9 +202,10 @@ pub fn quit() {
     });
 }
 
+/// `opened` are the games started from here whose window is on screen
 pub fn follow_game(
     station: &RadioStation<AppState, AppChannel>,
-    launched: &HashSet<i64>,
+    opened: &HashSet<i64>,
     previous: Option<i64>,
 ) -> Option<i64> {
     let (current, any, behaviour) = {
@@ -148,7 +214,7 @@ pub fn follow_game(
             state
                 .game
                 .running_clusters()
-                .filter(|id| launched.contains(id))
+                .filter(|id| opened.contains(id))
                 .min(),
             state.game.running_clusters().next().is_some(),
             state.settings.settings.launch_behaviour,
@@ -779,5 +845,40 @@ pub mod macos {
                 c"c@:@c".as_ptr(),
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_only_goes_back_to_a_screen_that_is_still_there() {
+        let laptop = (PhysicalPosition::new(0, 0), PhysicalSize::new(1920, 1200));
+        let second = (
+            PhysicalPosition::new(1920, -200),
+            PhysicalSize::new(2560, 1440),
+        );
+        let window = |x, y, maximized| Placement {
+            position: Some(PhysicalPosition::new(x, y)),
+            size: PhysicalSize::new(1200, 800),
+            maximized,
+        };
+        let on = |place: Placement, (corner, size)| {
+            place.touches(place.position.expect("a position"), corner, size)
+        };
+
+        assert!(on(window(300, 200, false), laptop));
+        assert!(on(window(2400, -100, false), second));
+        assert!(
+            !on(window(2400, -100, false), laptop),
+            "the second screen is gone"
+        );
+        assert!(on(window(-8, -8, true), laptop), "maximized");
+        assert!(!on(window(-1000, 200, false), laptop), "mostly outside");
+        assert!(
+            !on(window(300, 1190, false), laptop),
+            "nothing to drag it by"
+        );
     }
 }

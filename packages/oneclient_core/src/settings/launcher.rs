@@ -16,8 +16,9 @@ pub enum ViewLayout {
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum LaunchBehaviour {
-    #[default]
     KeepVisible,
+    /// Without its window the launcher gives nearly all its memory to the game
+    #[default]
     HideWhilePlaying,
     CloseLauncher,
 }
@@ -49,7 +50,7 @@ pub struct ViewState {
     pub filters: BTreeMap<String, String>,
 }
 
-pub const CURRENT_SETTINGS_VERSION: u32 = 3;
+pub const CURRENT_SETTINGS_VERSION: u32 = 4;
 
 const LEGACY_DEFAULT_MEM_MAX: u32 = 4096;
 
@@ -129,6 +130,10 @@ impl LauncherSettings {
                 oneclient_common::total_ram_mb(),
             ));
         }
+        if self.settings_version < 4 && self.launch_behaviour == LaunchBehaviour::KeepVisible {
+            // Was the default, so a saved one was not the user's choice
+            self.launch_behaviour = LaunchBehaviour::default();
+        }
         self.settings_version = CURRENT_SETTINGS_VERSION;
     }
 
@@ -201,6 +206,33 @@ mod tests {
         settings.global_game_settings.mem_max = mem_max;
         settings.forget_stored_default_memory(default_mb);
         settings.global_game_settings.mem_max
+    }
+
+    #[test]
+    fn a_window_kept_open_by_the_old_default_hides_while_playing() {
+        let after = |settings_version, launch_behaviour| {
+            let mut settings = LauncherSettings {
+                settings_version,
+                launch_behaviour,
+                ..LauncherSettings::default()
+            };
+            settings.migrate();
+            settings.launch_behaviour
+        };
+
+        assert_eq!(
+            after(3, LaunchBehaviour::KeepVisible),
+            LaunchBehaviour::HideWhilePlaying
+        );
+        assert_eq!(
+            after(3, LaunchBehaviour::CloseLauncher),
+            LaunchBehaviour::CloseLauncher
+        );
+        assert_eq!(
+            after(4, LaunchBehaviour::KeepVisible),
+            LaunchBehaviour::KeepVisible,
+            "chosen after the default changed"
+        );
     }
 
     #[test]

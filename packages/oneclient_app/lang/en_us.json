@@ -2372,7 +2372,7 @@
   "oneclient.settings.launcher.data_folder.checking": "Checking…",
   "oneclient.settings.launcher.data_folder.picker_title": "Choose where Arete Client should store game data",
   "oneclient.settings.launcher.data_folder.title": "Launcher folder",
-  "oneclient.settings.launcher.launch_behaviour.description": "What the launcher window does once a game is running.",
+  "oneclient.settings.launcher.launch_behaviour.description": "What this window does once the game has opened. Hidden, it leaves its memory to the game.",
   "oneclient.settings.launcher.launch_behaviour.title": "While playing",
   "oneclient.settings.launcher.leftovers.description": "%s still sitting in %s. Nothing uses it any more.",
   "oneclient.settings.launcher.leftovers.removing": "Removing…",

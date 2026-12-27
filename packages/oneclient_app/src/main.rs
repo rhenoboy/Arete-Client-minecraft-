@@ -5,6 +5,8 @@
 #![recursion_limit = "256"]
 
 use freya::prelude::*;
+use freya::winit::event_loop::ActiveEventLoop;
+use freya::winit::window::WindowAttributes;
 use oneclient_app::state::{AppState, LauncherInit};
 use oneclient_app::{
     Actions, ConfirmLinkOverlay, DisableConfirmState, DisableDependentsOverlay,
@@ -302,7 +304,7 @@ fn main() {
     let start_maximized = settings.start_maximized;
     let show_tray_icon = settings.show_tray_icon;
 
-    platform::set_main_window_config(move || {
+    platform::set_main_window_config(move |placement| {
         main_window_config(
             OneClientApp {
                 needs_location: false,
@@ -311,6 +313,7 @@ fn main() {
                 boot_share: Cell::new(None),
             },
             start_maximized,
+            placement,
         )
     });
 
@@ -322,6 +325,7 @@ fn main() {
             boot_share: Cell::new(cli.share_code()),
         },
         start_maximized,
+        None,
     );
 
     let mut launch_config = LaunchConfig::new()
@@ -361,7 +365,15 @@ fn main() {
     launch(launch_config);
 }
 
-fn main_window_config(app: OneClientApp, start_maximized: bool) -> WindowConfig {
+fn main_window_config(
+    app: OneClientApp,
+    start_maximized: bool,
+    placement: Option<platform::Placement>,
+) -> WindowConfig {
+    let place = move |attributes: WindowAttributes, screens: &ActiveEventLoop| match placement {
+        Some(placement) => placement.apply(attributes, screens),
+        None => attributes.with_maximized(start_maximized),
+    };
     let window_config = WindowConfig::new_app(app)
         .with_title(constants::WINDOW_TITLE)
         .with_renderer(platform::renderer())
@@ -389,21 +401,20 @@ fn main_window_config(app: OneClientApp, start_maximized: bool) -> WindowConfig 
     let window_config =
         window_config
             .with_decorations(true)
-            .with_window_attributes(move |attrs, _| {
+            .with_window_attributes(move |attrs, screens| {
                 use freya::winit::platform::macos::WindowAttributesExtMacOS;
-                attrs
+                place(attrs, screens)
                     .with_title_hidden(true)
                     .with_titlebar_transparent(true)
                     .with_titlebar_buttons_hidden(true)
                     .with_fullsize_content_view(true)
                     .with_has_shadow(true)
-                    .with_maximized(start_maximized)
             });
 
     #[cfg(not(target_os = "macos"))]
     let window_config = window_config
         .with_decorations(false)
-        .with_window_attributes(move |attrs, _| attrs.with_maximized(start_maximized));
+        .with_window_attributes(place);
 
     window_config
 }
