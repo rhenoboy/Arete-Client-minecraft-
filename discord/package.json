@@ -1,0 +1,22 @@
+{
+  "name": "arete-discord-bot",
+  "version": "1.0.0",
+  "description": "The bot of the Arete Client Discord server",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test",
+    "bundle": "node bundle.js"
+  },
+  "dependencies": {
+    "discord.js": "14.29.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

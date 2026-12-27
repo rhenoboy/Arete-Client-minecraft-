@@ -60,6 +60,7 @@ Set `ARETE_JVM_ARGS` when you *start* Arete to add Java arguments to every game 
 | `ingame` | Arete UI, the mod with the look inside Minecraft. See [how it works](ingame/README.md) |
 | `data` | The mod list. See [how to change it](docs/mods.md) |
 | `brand` | The script that draws the logo and the icons |
+| `discord` | The bot of the Discord server. See [how it works](discord/README.md) |
 | `tools/fps` | A test that measures the FPS in the game. See [how it works](tools/fps/README.md) |
 
 The launcher reads the list of Minecraft and loader versions from `meta.polyfrost.org`, and its crash tips from Polyfrost's
