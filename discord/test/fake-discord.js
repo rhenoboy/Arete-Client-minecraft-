@@ -22,9 +22,9 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       id: BOT, name: 'Arete Client', owner: { id: OWNER }, team: null, interactions_endpoint_url: null,
       verify_key: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex'),
     },
-    guild: { id: GUILD, name: 'Arete test', owner_id: OWNER, features: ['BANNER'], banner: null, system_channel_id: null, system_channel_flags: 1 },
+    guild: { id: GUILD, name: 'Arete test', owner_id: OWNER, features: ['BANNER', 'ENHANCED_ROLE_COLORS'], banner: null, system_channel_id: null, system_channel_flags: 1 },
     roles: [role(GUILD, '@everyone', (1n << 17n) | (1n << 10n) | (1n << 11n)), role(BOT_ROLE, 'Arete Client', allowed)],
-    channels: [], messages: [], rules: [], threads: [], replies: [], commands: [], requests: [], refused: [], releases: [],
+    channels: [], messages: [], rules: [], threads: [], replies: [], commands: [], requests: [], refused: [], releases: [], emojis: [],
     members: { [OWNER]: [], [PLAYER]: [], [BOT]: [BOT_ROLE] },
     slowDown: 0,
   };
@@ -45,6 +45,26 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     world.refused.push(what);
     return [403, { code: 50013, message: 'Missing Permissions' }];
   };
+
+  // The rules for messages in the new layout. Returns what is wrong with one.
+  function wrongWith(message) {
+    if (!(message.flags & 32768)) return null;
+    if (message.content || message.embeds?.length) return 'content and embeds do not go with the new layout';
+    let parts = 0;
+    let letters = 0;
+    let wrong = null;
+    const look = (c) => {
+      parts++;
+      letters += c.content?.length ?? 0;
+      if (c.type === 10 && !c.content) wrong = 'empty text';
+      if (c.type === 9 && !c.accessory) wrong = 'a section needs something beside it';
+      if (c.emoji && !world.emojis.some((e) => e.id === c.emoji.id)) wrong = 'unknown emoji';
+      for (const child of [...(c.components ?? []), ...(c.accessory ? [c.accessory] : [])]) look(child);
+    };
+    message.components.forEach(look);
+    if (parts > 40 || letters > 4000) wrong = `${parts} parts, ${letters} letters`;
+    return wrong;
+  }
 
   async function answer(method, path, body, token) {
     if (path.startsWith('/repos/')) return [200, world.releases];
@@ -67,6 +87,12 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       }
       return [200, world.app];
     }
+    if (p[2] === 'emojis') {
+      if (method === 'GET') return [200, { items: world.emojis }];
+      if (!/^\w{2,32}$/.test(body.name) || !body.image.startsWith('data:image/png;base64,iVBOR')) return refuse(`emoji ${body.name}`);
+      world.emojis.push({ id: id(), name: body.name });
+      return [201, world.emojis.at(-1)];
+    }
     if (p[0] === 'applications') {
       world.commands = body;
       return [200, body];
@@ -82,18 +108,26 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         return [200, { ...world.guild, roles: world.roles }];
       }
       if (p[2] === 'roles') {
-        if (BigInt(body.permissions) & ~allowed && method === 'POST') return refuse(`role ${body.name}`);
+        if (method === 'POST' && BigInt(body.permissions) & ~allowed) return refuse(`role ${body.name}`);
         if (method === 'POST') {
           world.roles.push({ ...body, id: id() });
           return [200, world.roles.at(-1)];
         }
         const found = world.roles.find((r) => r.id === p[3]);
+        if (body.colors) {
+          found.colors = body.colors;
+          return [200, found];
+        }
         if ((BigInt(body.permissions) ^ BigInt(found.permissions)) & ~allowed) return refuse(`change ${found.name}`);
         found.permissions = body.permissions;
         return [200, found];
       }
       if (p[2] === 'channels') {
         if (method === 'GET') return [200, world.channels];
+        if (method === 'PATCH') {
+          for (const { id: cid, position } of body) world.channels.find((c) => c.id === cid).position = position;
+          return [204];
+        }
         for (const o of body.permission_overwrites) {
           if ((BigInt(o.allow) | BigInt(o.deny)) & ~allowed) return refuse(`channel ${body.name}`);
         }
@@ -117,6 +151,10 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     if (p[0] === 'channels') {
       if (p[2] === 'messages') {
         if (method === 'GET') return [200, world.messages.filter((m) => m.channel_id === p[1])];
+        if (wrongWith(body)) {
+          world.refused.push(wrongWith(body));
+          return [400, { message: wrongWith(body) }];
+        }
         if (method === 'PATCH') {
           Object.assign(world.messages.find((m) => m.id === p[3]), body);
           return [200, {}];
@@ -128,6 +166,8 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         world.threads.push({ ...body, id: id(), parent_id: p[1], members: [] });
         return [201, world.threads.at(-1)];
       }
+      const channel = world.channels.find((c) => c.id === p[1]);
+      if (channel) return [200, Object.assign(channel, body)];
       const thread = world.threads.find((t) => t.id === p[1]);
       if (p[2] === 'thread-members') thread.members.push(p[3]);
       else Object.assign(thread, body);

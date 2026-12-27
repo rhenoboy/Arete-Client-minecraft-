@@ -1,6 +1,6 @@
 import { Discord, isFromDiscord } from './discord.js';
 import {
-  BOT_PERMISSIONS, COMMANDS, GITHUB, P, PRIVATE_THREAD, ROLES, TEXT, TEXT_CHANNEL, closeButton,
+  BOT_PERMISSIONS, COMMANDS, GITHUB, P, PRIVATE_THREAD, ROLES, TEXT_CHANNEL, ticketMessage,
 } from './layout.js';
 import { fetchReleases, postReleases, releaseMessage } from './releases.js';
 import { buildServer, needsBuild } from './setup.js';
@@ -18,13 +18,22 @@ export const forgetApp = () => { app = undefined; };
 
 const origin = (application) => (application.interactions_endpoint_url ? new URL(application.interactions_endpoint_url).origin : null);
 
-const bannerFrom = (env) => async () => {
-  const response = await env.ASSETS.fetch('https://assets.local/server-banner.jpg');
-  if (!response.ok) return null;
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return `data:image/jpeg;base64,${btoa(binary)}`;
+// The files in public/ that the bot sends to Discord
+const filesFrom = (env) => {
+  const file = async (name) => {
+    const response = await env.ASSETS.fetch(`https://assets.local/${name}`);
+    if (!response.ok) throw new Error(`${name} is missing`);
+    return response;
+  };
+  return {
+    icons: async () => (await file('icons.json')).json(),
+    banner: async () => {
+      const bytes = new Uint8Array(await (await file('server-banner.jpg')).arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      return `data:image/jpeg;base64,${btoa(binary)}`;
+    },
+  };
 };
 
 const page = (body, status = 200) => new Response(`<!doctype html><html lang="nl"><meta charset="utf-8">
@@ -84,7 +93,7 @@ async function interact(request, env, ctx) {
       let text;
       try {
         const [guild, channels] = await Promise.all([discord.get(`/guilds/${interaction.guild_id}`), discord.get(`/guilds/${interaction.guild_id}/channels`)]);
-        text = report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), banner: bannerFrom(env) }));
+        text = report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) }));
       } catch (error) {
         text = `I stopped halfway: ${error.message}`;
       }
@@ -129,7 +138,7 @@ async function openTicket(discord, interaction, teamId, answer) {
   if (open) return answer(`You already have a ticket: <#${open.id}>`);
   const thread = await discord.post(`/channels/${interaction.channel.id}/threads`, { name, type: PRIVATE_THREAD, invitable: false });
   await discord.put(`/channels/${thread.id}/thread-members/${user.id}`);
-  await discord.send(thread.id, { content: `${TEXT.ticket(user.id)}\n<@&${teamId}>`, components: [closeButton(user.id)] }, { users: [user.id], roles: [teamId] });
+  await discord.send(thread.id, ticketMessage(user.id, teamId), { users: [user.id], roles: [teamId] });
   return answer(`Your ticket is open: <#${thread.id}>`);
 }
 
@@ -152,7 +161,7 @@ async function tick(env) {
     if (guild.owner_id !== ownerOf(application)) continue;
     const channels = await discord.get(`/guilds/${id}/channels`);
     if (needsBuild(guild, channels)) {
-      console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), banner: bannerFrom(env) })));
+      console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) })));
       return;
     }
     const channel = channels.find((c) => c.type === TEXT_CHANNEL && c.name.endsWith('releases'));

@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Draws the moving banner of every channel and the icons the bot uses in its messages.
+
+A banner is one real Minecraft picture from data/arete/versions/art. The rounded steps of the
+launcher lie over it like colored glass. The dot of the logo hops down the steps and back up.
+
+Needs: pip install pillow cairosvg, and ffmpeg.
+Run from anywhere: python3 discord/art/make.py [banner ...]
+The icons are from Lucide (https://lucide.dev), see icons/LICENSE.
+"""
+import base64
+import io
+import json
+import math
+import pathlib
+import subprocess
+import sys
+
+import cairosvg
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+PUBLIC = HERE.parent / "public"
+PHOTOS = ROOT / "data/arete/versions/art"
+FONT = ROOT / "packages/oneclient_app/assets/fonts/GoogleSansFlex/GoogleSansFlex-WideBold.ttf"
+GOLD, CREAM = "#F4B942", "#FBF6EA"
+
+W, H, S = 960, 240, 2  # size, and how much bigger it is drawn
+FPS, SECONDS = 25, 3.6
+STEPS = [(470, 66), (578, 124), (686, 182)]  # where every step ends, and how high it is
+EDGE, ROUND = 362, 24  # where the first hop lands, and how round the corners are
+MIDDLE = 153  # height of the title
+BALL = 13
+
+# name: title, the two colors of the glass, picture, and which part of it (middle x and y, and zoom)
+BANNERS = {
+    "welcome": ("Welcome", "#5B3A6E", "#E08A4A", "26.3", 0.50, 0.50, 1.0),
+    "rules": ("Rules", "#1E5A50", "#8FA63F", "1.8.9", 0.50, 0.62, 1.0),
+    "roles": ("Your pings", "#5A3F86", "#E58BB0", "26.1.2", 0.90, 0.62, 1.25),
+    "announcements": ("News", "#2F4A8F", "#C58FC4", "26.4.1", 0.50, 0.66, 1.0),
+    "releases": ("Releases", "#6A2E3E", "#E0803C", "1.21.1", 0.50, 0.50, 1.0),
+    "safe": ("Is it safe?", "#12505E", "#4FAE7C", "1.21.11", 0.50, 0.50, 1.0),
+    "general": ("General", "#2B5F7A", "#7DB36A", "1.8.9", 0.80, 0.42, 1.35),
+    "screenshots": ("Screenshots", "#4C4A2A", "#E0A030", "26.2", 0.50, 0.48, 1.0),
+    "ideas": ("Ideas", "#4A3A8C", "#D78AC8", "default", 0.0, 0.55, 1.3),
+    "help": ("Help", "#24508F", "#5FB4C9", "1.21.11", 0.75, 0.30, 1.2),
+    "bugs": ("Bug reports", "#6E2A48", "#E0684A", "26.3", 0.90, 0.80, 1.4),
+}
+
+
+def icon(name, color, size):
+    svg = (HERE / f"icons/{name}.svg").read_text().replace("currentColor", color)
+    data = cairosvg.svg2png(bytestring=svg.encode(), output_width=size, output_height=size)
+    return Image.open(io.BytesIO(data)).convert("RGBA")
+
+
+def photo(name, x, y, zoom):
+    image = Image.open(PHOTOS / f"{name}.jpg").convert("RGB")
+    width, height = W * S, H * S
+    scale = zoom * width / image.width
+    image = image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
+    left = min(max(round(image.width * x - width / 2), 0), image.width - width)
+    top = min(max(round(image.height * y - height / 2), 0), image.height - height)
+    return image.crop((left, top, left + width, top + height))
+
+
+def steps_mask():
+    """The panel with its steps, every corner round, also the inner ones."""
+    mask = Image.new("L", (W * S, H * S), 0)
+    draw = ImageDraw.Draw(mask)
+    for right, top in STEPS:
+        draw.rectangle((0, top * S, right * S, H * S), fill=255)
+    # Blurring and cutting at the middle rounds inner and outer corners alike
+    big = Image.new("L", (W * S + 400, H * S + 400), 0)
+    big.paste(mask.crop((0, 0, W * S, 1)).resize((W * S, 200)), (200, 0))
+    big.paste(mask.crop((0, H * S - 1, W * S, H * S)).resize((W * S, 200)), (200, H * S + 200))
+    big.paste(mask, (200, 200))
+    big.paste(big.crop((200, 0, 201, H * S + 400)).resize((200, H * S + 400)), (0, 0))
+    big = big.filter(ImageFilter.GaussianBlur(ROUND * S / 2.2)).point(lambda v: min(255, max(0, (v - 128) * 14 + 128)))
+    return big.crop((200, 200, 200 + W * S, 200 + H * S))
+
+
+def glass(image, left, right):
+    """The picture out of focus, with a color that changes from one side of the steps to the other."""
+    far = STEPS[-1][0] * S
+    soft = image.resize((W, H), Image.BOX).filter(ImageFilter.GaussianBlur(6)).resize(image.size, Image.BICUBIC)
+    slope = Image.linear_gradient("L").rotate(90).resize((far, H * S))
+    slope = ImageOps.mirror(slope) if slope.getpixel((0, 0)) > 128 else slope
+    ramp = Image.new("L", image.size, 255)
+    ramp.paste(slope, (0, 0))
+    tint = Image.composite(Image.new("RGB", image.size, right), Image.new("RGB", image.size, left), ramp)
+    colored = Image.blend(soft, tint, 0.42)
+    # Darker at the left, where the title is
+    dark = ramp.point(lambda v: round(80 * (1 - v / 255)) + 26)
+    colored.paste("#17151A", (0, 0), dark)
+    return colored
+
+
+def background(name):
+    title, left, right, picture, x, y, zoom = BANNERS[name]
+    image = photo(picture, x, y, zoom)
+    mask = steps_mask()
+    panel = glass(image, left, right)
+    shadow = mask.filter(ImageFilter.GaussianBlur(12 * S)).point(lambda v: v * 0.4)
+    image.paste("#17151A", (0, 0), shadow)
+    # A thin light edge, like glass has
+    image.paste(Image.blend(panel, Image.new("RGB", image.size, CREAM), 0.45), (0, 0), mask)
+    inside = ImageChops.offset(mask, -round(1.5 * S), round(1.5 * S))
+    image.paste(panel, (0, 0), ImageChops.darker(mask, inside))
+
+    draw = ImageDraw.Draw(image)
+    middle, radius = (84 * S, MIDDLE * S), 40 * S
+    draw.ellipse((middle[0] - radius, middle[1] - radius, middle[0] + radius, middle[1] + radius), fill="#17151A")
+    drawing = icon(name, GOLD, 40 * S)
+    image.paste(drawing, (middle[0] - 20 * S, middle[1] - 20 * S), drawing)
+    font = ImageFont.truetype(str(FONT), 41 * S)
+    draw.text((146 * S, MIDDLE * S), title, font=font, fill=CREAM, anchor="lm")
+    return image
+
+
+def ball(t):
+    """Middle of the dot and how flat it is, at t from 0 to 1. It hops down and back up."""
+    xs = [(before + right) / 2 for before, (right, _) in zip([EDGE] + [s[0] for s in STEPS], STEPS)]
+    ys = [top - BALL for _, top in STEPS]
+    stops = [0, 1, 2, 1, 0]
+    hop = t * 4
+    i = min(int(hop), 3)
+    a, b, u = stops[i], stops[i + 1], hop - i
+    rest = 0.26  # part of every hop that it stays on the ground
+    ground = math.sin(math.pi * min(1, (u + rest / 2) / rest if u < rest / 2 else (u - 1 + rest / 2) / rest if u > 1 - rest / 2 else 0))
+    v = min(1, max(0, (u - rest / 2) / (1 - rest)))
+    peak = 30 if b > a else 34
+    height = ys[a] + (ys[b] - ys[a]) * v - (peak * 4 * v * (1 - v)) - abs(ys[b] - ys[a]) * 2 * v * (1 - v)
+    return xs[a] + (xs[b] - xs[a]) * v, height, 0.22 * ground
+
+
+def frame(still, t):
+    x, y, flat = ball(t)
+    image = still.copy()
+    wide, high = BALL * (1 + flat * 0.7), BALL * (1 - flat)
+    y += BALL - high
+    ImageDraw.Draw(image).ellipse([v * S for v in (x - wide, y - high, x + wide, y + high)], fill=GOLD)
+    return image
+
+
+def banner(name):
+    still = background(name)
+    count = round(FPS * SECONDS)
+    small = still.resize((W, H), Image.LANCZOS)
+    encoder = subprocess.Popen(
+        ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+         "-lavfi", "split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
+         str(PUBLIC / f"banner-{name}.gif")], stdin=subprocess.PIPE)
+    box = (EDGE - 20, 0, STEPS[-1][0] + 20, H)  # only this part moves
+    part = still.crop([v * S for v in box])
+    for i in range(count):
+        x, y, _ = ball(i / count)
+        moving = frame(still, i / count).crop([v * S for v in box]).resize((box[2] - box[0], box[3] - box[1]), Image.BOX)
+        base = small.copy()
+        around = [round(v) for v in (x - 24, y - 22, x + 24, y + 22)]
+        around[1] = max(0, around[1])
+        base.paste(moving.crop((around[0] - box[0], around[1], around[2] - box[0], around[3])), around[:2])
+        encoder.stdin.write(base.tobytes())
+    encoder.stdin.close()
+    if encoder.wait():
+        raise SystemExit(f"ffmpeg could not write {name}")
+
+
+def emoji():
+    """The gold icons on the buttons, in one file: the bot may only do so many requests."""
+    icons = {}
+    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "help", "releases")):
+        image = Image.new("RGBA", (128, 128))
+        drawing = icon(file.stem, GOLD, 116)
+        image.paste(drawing, (6, 6), drawing)
+        data = io.BytesIO()
+        image.save(data, "PNG")
+        icons[file.stem] = base64.b64encode(data.getvalue()).decode()
+    (PUBLIC / "icons.json").write_text(json.dumps(icons, indent=0) + "\n")
+
+
+if __name__ == "__main__":
+    PUBLIC.mkdir(exist_ok=True)
+    for banner_name in sys.argv[1:] or BANNERS:
+        banner(banner_name)
+    emoji()

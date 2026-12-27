@@ -5,9 +5,9 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 
 | What | How |
 |---|---|
-| Build the server | An empty server is built within 5 minutes after the bot is added: roles, channels, rules, pings and AutoMod from [`src/layout.js`](src/layout.js). The owner can type `/setup` to add what is missing later. Nothing is ever deleted |
+| Build the server | An empty server is built within 10 minutes after the bot is added: roles, channels, messages, pings and AutoMod from [`src/layout.js`](src/layout.js). The owner can type `/setup` to add what is missing later. Nothing is ever deleted |
 | Welcome | Discord's own welcome messages, in `#general` |
-| Pings | Buttons in `#start-here` turn the release and news pings on and off |
+| Pings | Buttons in `#pings` turn the release and news pings on and off |
 | Support | A button in `#help` opens a private ticket with the team |
 | New versions | Looks at the GitHub releases every 5 minutes and posts new ones in `#releases` |
 | `/download` | The newest public version |
@@ -26,5 +26,9 @@ The bot asks for exactly the permissions in `P` in `src/layout.js`, not for Admi
 
 ## Change it
 
+- Names, colors and texts are in [`src/layout.js`](src/layout.js). Give `LOOK` a new number after a change: the bot then updates
+  the server by itself. It renames its own channels and edits its own messages, and leaves everything else alone.
+- `python3 art/make.py` draws the moving banners and the icons again (needs `pillow`, `cairosvg` and `ffmpeg`). The icons are from [Lucide](https://lucide.dev)
+  (ISC, see `art/icons/LICENSE`), the pictures are our own Minecraft screenshots.
 - `npm test` runs the bot against a small stand-in for Discord.
 - `npm run check` builds it the way Cloudflare does, without putting it online.
