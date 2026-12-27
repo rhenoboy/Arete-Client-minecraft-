@@ -8,7 +8,7 @@ import pathlib
 import shutil
 
 from fontTools import subset
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "website/public"
@@ -25,9 +25,34 @@ def picture(source, name, widths=(1920, 960)):
         image.resize(size, Image.LANCZOS).save(OUT / f"img/{name}-{width}.webp", quality=80, method=6)
 
 
-def glow(image, name, blur):
-    """A soft version for behind the text. Blurred here, so the browser does not have to."""
-    image.resize((64, 36), Image.BOX).filter(ImageFilter.GaussianBlur(blur)).save(OUT / f"img/{name}-glow.webp", quality=90)
+def front(source, name, widths=(1920, 960)):
+    """The land without its sky. The page puts it over the picture, with a big word in between."""
+    image = Image.open(source).convert("RGB")
+    r, g, b = image.split()
+    rule = SKY[name]
+    sky = Image.frombytes("L", image.size, bytes(255 if rule(*pixel) else 0 for pixel in zip(r.tobytes(), g.tobytes(), b.tobytes())))
+    sky = sky.filter(ImageFilter.MedianFilter(5))
+    # Only what touches the top is sky, not a light spot in the land
+    for x in range(0, sky.width, 20):
+        if sky.getpixel((x, 2)) == 255:
+            ImageDraw.floodfill(sky, (x, 2), 128)
+    land = sky.point(lambda value: 0 if value == 128 else 255)
+    clear, horizon = EDGES[name]
+    land.paste(0, (0, 0, clear[0], clear[1]))
+    land.paste(255, (0, horizon, land.width, land.height))
+    image.putalpha(land.filter(ImageFilter.GaussianBlur(0.8)))
+    for width in widths:
+        size = (width, round(image.height * width / image.width))
+        image.resize(size, Image.LANCZOS).save(OUT / f"img/{name}-front-{width}.webp", quality=80, method=6)
+
+
+# What counts as sky in a picture, by color
+SKY = {
+    "1.8.9": lambda r, g, b: b >= g - 4 and b > 95 and r + g + b > 330,
+    "lake": lambda r, g, b: b > 105 and r - b < 75 and r + g + b > 380,
+}
+# Clouds that were missed: nothing left of x and above y is land. And below the horizon nothing is sky
+EDGES = {"1.8.9": ((1920, 254), 620), "lake": ((1290, 225), 470)}
 
 
 def main():
@@ -39,14 +64,14 @@ def main():
         side = image.height
         left = (image.width - side) // 2
         image.crop((left, 0, left + side, side)).resize((144, 144), Image.LANCZOS).save(OUT / f"img/{version}-round.webp", quality=82)
-        glow(image, version, 5)
     picture(ROOT / "ingame/scenes/default.jpg", "lake")
-    glow(Image.open(ROOT / "ingame/scenes/default.jpg").convert("RGB"), "lake", 1.5)
+    front(ART / "1.8.9.jpg", "1.8.9")
+    front(ROOT / "ingame/scenes/default.jpg", "lake")
     picture(ROOT / "ingame/scenes/26.1.2.jpg", "cherry")
     for shot in sorted((ROOT / "website/shots").glob("*.jpg")):
-        picture(shot, shot.stem, (1600, 800))
+        picture(shot, shot.stem, (1920, 960) if shot.stem == "title" else (1600, 800))
     shutil.copy(APP / "icons/64x64.png", OUT / "favicon.png")
-    for weight in ("Medium", "SemiBold", "WideBold"):
+    for weight in ("WideBold",):
         options = subset.Options(flavor="woff2", layout_features=["*"])
         font = subset.load_font(FONTS / f"GoogleSansFlex-{weight}.ttf", options)
         cutter = subset.Subsetter(options)

@@ -6,6 +6,8 @@ One page of plain HTML, CSS and JavaScript in [`public`](public). There is nothi
 - **Change a text:** in [`public/index.html`](public/index.html).
 - **Change a picture:** the landscapes come from the launcher and the game, the screenshots are in [`shots`](shots). Run
   `python3 website/make.py` after a change (needs `pillow`, `fonttools` and `brotli`).
+- **The giant words:** they sit between a picture and the same picture without its sky. `front` in `make.py` cuts the sky
+  out, by color. A new picture needs its own line in `SKY` and `EDGES`.
 - **A new Minecraft version:** add it to `VERSIONS` in `make.py` and to `versions` in [`public/site.js`](public/site.js).
 
 The page looks at the newest GitHub release. As soon as there is one with an `.exe`, the buttons become download buttons by
@@ -15,3 +17,6 @@ themselves. A draft or a pre-release does not count.
 
 In Cloudflare: **Workers & Pages > Create > Import a repository**. Choose this repository, set the root directory to
 `website` and leave the build command empty. After that, every change on `main` goes online by itself.
+
+The letters are [Figtree](https://github.com/erikdkennedy/figtree) and Google Sans Flex, both under the SIL Open Font License.
+Their licences are in [`public/fonts`](public/fonts).

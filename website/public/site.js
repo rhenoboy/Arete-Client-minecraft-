@@ -3,52 +3,6 @@
   const $ = (query) => document.querySelector(query);
   const all = (query) => [...document.querySelectorAll(query)];
 
-  // ---- Round shapes ----
-
-  // A path along points that only turn at right angles, with every corner round, inside and outside
-  const roundPath = (points, radius) => {
-    const real = points.filter(([x, y], i) => {
-      const [px, py] = points.at(i - 1);
-      return Math.abs(x - px) > 0.5 || Math.abs(y - py) > 0.5;
-    });
-    const toward = ([x, y], [tx, ty], far) => {
-      const length = Math.hypot(tx - x, ty - y);
-      return `${(x + ((tx - x) * far) / length).toFixed(1)} ${(y + ((ty - y) * far) / length).toFixed(1)}`;
-    };
-    return real.map((point, i) => {
-      const before = real.at(i - 1), after = real[(i + 1) % real.length];
-      const room = Math.min(...[before, after].map(([x, y]) => Math.hypot(x - point[0], y - point[1]) / 2));
-      const r = Math.min(radius, room);
-      const turn = (point[0] - before[0]) * (after[1] - point[1]) - (point[1] - before[1]) * (after[0] - point[0]);
-      return `${i ? 'L' : 'M'}${toward(point, before, r)}A${r} ${r} 0 0 ${turn > 0 ? 1 : 0} ${toward(point, after, r)}`;
-    }).join('') + 'Z';
-  };
-
-  const view = $('#view'), top = $('.corner-top'), bottom = $('.corner-bottom'), stairs = $('#stairs');
-  const cut = () => {
-    const radius = innerWidth > 960 ? 40 : 30;
-    const w = view.clientWidth, h = view.clientHeight;
-    const a = top.offsetWidth, b = top.offsetHeight;
-    const c = w - bottom.offsetWidth, d = h - bottom.offsetHeight;
-    view.style.clipPath = `path("${roundPath(
-      c > 1 ? [[a, 0], [w, 0], [w, d], [c, d], [c, h], [0, h], [0, b], [a, b]] : [[a, 0], [w, 0], [w, d], [0, d], [0, b], [a, b]],
-      radius,
-    )}")`;
-
-    const box = stairs.getBoundingClientRect();
-    const above = stairs.offsetTop;
-    const edge = [[0, above]];
-    for (const step of all('.step')) {
-      const { width, top: y, bottom: end } = step.getBoundingClientRect();
-      edge.push([width, y - box.top + above], [width, end - box.top + above]);
-    }
-    edge.push([0, box.height + above]);
-    $('#glass').style.clipPath = `path("${roundPath(edge, 24)}")`;
-  };
-  all('.steps .step').forEach((step, i) => step.style.setProperty('--n', i + 1));
-  const resized = new ResizeObserver(cut);
-  for (const element of [view, top, bottom, stairs]) resized.observe(element);
-
   // ---- Versions ----
 
   const versions = [
@@ -60,7 +14,7 @@
     ['1.21.1', 'Tricky Trials', 'A trial chamber of copper and stone'],
     ['1.8.9', 'Bountiful Update', 'A village between green hills'],
   ];
-  const list = $('#versions');
+  const list = $('#picks'), view = $('#view');
   let wanted = versions[0][0];
   for (const [version, name, scene] of versions) {
     const button = document.createElement('button');
@@ -74,7 +28,7 @@
       wanted = version;
       for (const other of list.children) other.setAttribute('aria-pressed', other === button);
       const picture = new Image();
-      picture.sizes = '100vw';
+      picture.sizes = 'max(100vw, 178vh)';
       picture.srcset = `img/${version}-960.webp 960w, img/${version}-1920.webp 1920w`;
       picture.src = `img/${version}-1920.webp`;
       picture.alt = `${scene}, in Minecraft with shaders`;
@@ -83,7 +37,8 @@
       if (wanted !== version) return; // another one was picked while this one was loading
       const old = [...view.children];
       view.append(picture);
-      document.documentElement.style.setProperty('--glow', `url(img/${version}-glow.webp)`);
+      $('#number').textContent = version;
+      $('#name').textContent = name;
       setTimeout(() => old.forEach((image) => image.remove()), 600);
     });
     list.append(button);
@@ -97,7 +52,7 @@
     input.addEventListener('change', show);
     show();
   }
-  const colors = { White: '#f4f2ec', Gold: '#f2bb4b', Blue: '#8dd4ff', Green: '#98e28a', Red: '#ff9385', Purple: '#d2adff' };
+  const colors = { White: '#f4f2ec', Yellow: '#f8cf6a', Blue: '#8dd4ff', Green: '#98e28a', Red: '#ff9385', Purple: '#d2adff' };
   for (const [name, color] of Object.entries(colors)) {
     const button = document.createElement('button');
     button.style.setProperty('--dot', color);
@@ -200,10 +155,9 @@
     if (!url.startsWith(`https://github.com/${REPO}/`)) return;
     $('#get-title').textContent = 'Ready to play?';
     $('#get-text').textContent = `Arete Client ${tag.replace(/^v/, '')} for Windows, ${Math.round(installer.size / 1e6)} MB. Windows may show a warning, because the installer has no paid signature yet.`;
-    $('#get svg').removeAttribute('hidden');
-    $('#get span').textContent = 'Download for Windows';
+    $('#get').textContent = 'Download for Windows';
     $('#get').href = url;
-    $('[data-download] span').textContent = 'Download';
+    $('[data-download]').textContent = 'Download for Windows';
     $('[data-download]').href = url;
   };
   findRelease().catch(() => {}); // GitHub can't be reached: the page stays as it is
