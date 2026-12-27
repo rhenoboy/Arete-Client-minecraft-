@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"arete-bench","version":"1","name":"Arete bench","environment":"client","entrypoints":{"client":["arete.bench.Bench"]},"depends":{"fabric-api":"*"}}
