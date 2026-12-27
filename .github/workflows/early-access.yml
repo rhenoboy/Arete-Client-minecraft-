@@ -1,0 +1,18 @@
+name: Early access
+
+# The installer for testers. It stays in this run and never becomes a release: release.sh only
+# takes installers from the "Windows build" workflow.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/early-access.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/windows.yml
+    with:
+      early_access: true

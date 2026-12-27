@@ -2519,6 +2519,7 @@
   "oneclient.updater.finished.body": "Arete Client %s is ready. Restart to apply.",
   "oneclient.updater.finished.title": "Finished downloading",
   "oneclient.updater.manual.body": "Arete Client %s is available. Download the latest package from %s to update.",
+  "oneclient.updater.newer.body": "Arete Client %s is out. Download it to get the newest version.",
   "oneclient.updater.prompt.body": "Arete Client %s is ready to install. Download and install it now?",
   "oneclient.updater.prompt.install": "Install",
   "oneclient.updater.prompt.not_now": "Not now",

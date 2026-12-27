@@ -5,12 +5,18 @@ on:
     branches: [main]
     paths: ['packages/**', 'distribution/**', 'Cargo.*', '.github/workflows/windows.yml']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      early_access:
+        description: Make the build for testers, which also hears about the release with its own version
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -18,6 +24,7 @@ env:
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
   # A public app id, not a secret: Settings > Secrets and variables > Actions > Variables
   ARETE_MICROSOFT_CLIENT_ID: ${{ vars.ARETE_MICROSOFT_CLIENT_ID }}
+  ARETE_EARLY_ACCESS: ${{ inputs.early_access && '1' || '' }}
 
 jobs:
   build:
@@ -53,6 +60,6 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Arete-Client-Windows
+          name: ${{ inputs.early_access && 'Arete-Client-Early-Access' || 'Arete-Client-Windows' }}
           path: target/release/*-setup.exe
           if-no-files-found: error
