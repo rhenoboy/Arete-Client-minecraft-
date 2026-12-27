@@ -98,6 +98,15 @@ test('the profile shows only real numbers', async (t) => {
   assert.equal(texts().at(-1), 'Coming soon');
 });
 
+test('it remembers what was made once', async (t) => {
+  const { live } = await start(t);
+  const made = async (body) => (await (await live.fetch(new Request('https://live/made', { method: 'POST', body: JSON.stringify(body) }))).json()).made;
+  assert.equal(await made({ name: 'a' }), false);
+  assert.equal(await made({ name: 'a', done: true }), true);
+  assert.equal(await made({ name: 'a' }), true);
+  assert.equal(await made({ name: 'b' }), false);
+});
+
 test('it knows who is online and in voice, and counts for the last 30 days', async (t) => {
   const { look, stats, join, sockets, say, live, db, world } = await start(t);
   assert.deepEqual(await look(), { connected: false });
