@@ -1,0 +1,21 @@
+name: Try the installer
+
+on:
+  push:
+    branches: [try-windows]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Try it
+        shell: pwsh
+        run: ./try/try.ps1
