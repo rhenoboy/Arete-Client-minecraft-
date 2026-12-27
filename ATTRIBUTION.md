@@ -32,7 +32,7 @@ repository. The Arete logo and icons are drawn by `brand/make.py`.
 ## Mod list
 
 The mod versions in `data/` are based on [Polyfrost/DataStorageV2](https://github.com/Polyfrost/DataStorageV2) (GPL-3.0).
-The mods themselves are not in this repository. Arete Client downloads them from Modrinth, and each keeps its own licence.
+Only our own mod, Arete UI (`ingame`), is in this repository. Arete Client downloads the others from Modrinth, and each keeps its own licence.
 
 The list of crash tips in `packages/oneclient_core/assets/crashes.json` came with OneLauncher. Arete Client reads the newest
 version from [Polyfrost/CrashData](https://github.com/Polyfrost/CrashData).
