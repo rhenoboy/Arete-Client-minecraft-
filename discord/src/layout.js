@@ -8,6 +8,12 @@ export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
 export const GITHUB = `https://github.com/${REPO}`;
 
+// Is Arete officially out? As long as it is not, nothing here says that you can download it, and releases on
+// GitHub are not posted. On the day itself: make this true and raise LOOK
+export const OUT = false;
+// A video in public/ for the welcome channel, shown as long as Arete is not out
+const VIDEO = null;
+
 export const GREY = 2; // a button that is not the main one
 
 export const TEXT_CHANNEL = 0;
@@ -112,9 +118,9 @@ export const SERVER_RULES = RULES.map(([title, more]) => `${title}. ${more}`);
 
 // What new members see in a Community server. Discord shows five channels at most
 export const WELCOME = {
-  description: 'A clean and fast Minecraft launcher. Pick a version and press Play.',
+  description: `A clean and fast Minecraft launcher. ${OUT ? 'Pick a version and press Play.' : 'Coming soon.'}`,
   channels: [
-    ['rules', '📜', 'Read these first'], ['roles', '🔔', 'Choose what you hear about'], ['releases', '🚀', 'Get the newest version'],
+    ['rules', '📜', 'Read these first'], ['roles', '🔔', 'Choose what you hear about'], ['releases', '🚀', OUT ? 'Get the newest version' : 'The first version comes here'],
     ['general', '💬', 'Say hi'], ['help', '🎫', 'Private help from the team'],
   ],
 };
@@ -144,15 +150,18 @@ export const bannerFile = (key) => `banner-${key}.gif`;
 export const PANELS = {
   welcome: {
     color: COLORS.brown,
-    parts: ({ channels }) => {
+    parts: ({ channels, origin }) => {
       const to = (key, what) => `<#${channels[key]}>  ${what}`;
       return [
-        text('### A clean and fast Minecraft launcher\nPick a version and press Play. The performance mods are already in place.'),
+        text(OUT
+          ? '### A clean and fast Minecraft launcher\nPick a version and press Play. The performance mods are already in place.'
+          : '### Arete is coming soon\nA clean and fast Minecraft launcher, with the performance mods already in place. It is not out yet. You hear it here first.'),
+        ...(!OUT && VIDEO ? [{ type: 12, items: [{ media: { url: `${origin}/${VIDEO}?look=${LOOK}` } }] }] : []),
         line,
         text([
           to('rules', 'Read these first'),
           to('roles', 'Choose what you hear about'),
-          to('releases', 'Every new version'),
+          to('releases', OUT ? 'Every new version' : 'The first version comes here'),
           to('general', 'Say hi'),
           to('help', 'Private help from the team'),
         ].join('\n')),
@@ -183,8 +192,8 @@ export const PANELS = {
   releases: {
     color: COLORS.copper,
     parts: ({ channels }) => [
-      text(`New versions come here by themselves, with what changed and a download button. Want a ping? Turn it on in <#${channels.roles}>.`),
-      text('-# Type /download anywhere to get the newest version.'),
+      text(`${OUT ? 'New versions come here by themselves' : '**Arete is not out yet**\nThe first version comes here by itself'}, with what changed and a download button. Want a ping? Turn it on in <#${channels.roles}>.`),
+      ...(OUT ? [text('-# Type /download anywhere to get the newest version.')] : []),
     ],
   },
   safe: {
@@ -193,7 +202,9 @@ export const PANELS = {
       text([
         '**Your account**\nYou sign in on Microsoft\'s own page. Arete never sees your password.',
         '**The code**\nEverything is open source, so anyone can check what it does.',
-        '**The Windows warning**\nThe installer is not signed yet, so Windows shows a warning. Only download Arete from our GitHub.',
+        OUT
+          ? '**The Windows warning**\nThe installer is not signed yet, so Windows shows a warning. Only download Arete from our GitHub.'
+          : '**Arete is not out yet**\nDoes someone send you a file and say it is Arete? Don\'t open it, and tell the team.',
       ].join('\n\n')),
       line,
       beside('Look for yourself.', link('Read the code', GITHUB)),
@@ -257,7 +268,7 @@ export const iconName = (name) => `arete_${name}`;
 export function panelFor(key, { origin, ...ids }) {
   const { color, parts } = PANELS[key];
   const banner = { type: 12, items: [{ media: { url: `${origin}/${bannerFile(key)}?look=${LOOK}` } }] };
-  return message(color, ...(origin ? [banner] : []), ...parts(ids));
+  return message(color, ...(origin ? [banner] : []), ...parts({ ...ids, origin }));
 }
 
 // The number of the text that the person wrote in the form. The PDF takes it from there

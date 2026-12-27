@@ -4,6 +4,7 @@
 import { Discord, allowIntents, ownerOf } from './discord.js';
 import { filesFrom } from './files.js';
 import { guard, punish } from './guard.js';
+import { OUT } from './layout.js';
 import { closeTicket } from './tickets.js';
 
 const DAY = 86_400_000;
@@ -69,6 +70,7 @@ export class Live {
 
   /** The text on the bot's profile. Only real numbers, and none as long as there is none. */
   line() {
+    if (!(this.env.OUT ?? OUT)) return 'Coming soon';
     const { playing } = this.place;
     const downloads = this.fact('downloads');
     if (playing) return `${playing} ${playing === 1 ? 'player' : 'players'} online!`;

@@ -288,7 +288,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       components: Object.entries(fields).map(([name, value], i) => ({ type: 18, id: 2 * i + 1, component: { ...(Array.isArray(value) ? { type: name === 'files' ? 19 : 3, values: value } : { type: 4, value }), id: 2 * i + 2, custom_id: name } })),
     }),
     release: (n, daysAgo = 0) => ({
-      id: n, name: `Arete ${n}`, tag_name: `v${n}`, body: 'Notes', html_url: `https://github.com/x/v${n}`, assets: [],
+      id: n, name: `Arete ${n}`, tag_name: `v${n}`, body: 'Notes', html_url: `https://github.com/x/releases/tag/v${n}`, assets: [],
       published_at: new Date(Date.now() - daysAgo * DAY).toISOString(),
     }),
     close: () => {

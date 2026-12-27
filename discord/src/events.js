@@ -1,5 +1,5 @@
 // Events: the card at the top of the server, with a picture and a link. The team makes them in the admin panel.
-import { GOLD, GREY, button, link, message, row, text } from './layout.js';
+import { GOLD, GREY, OUT, button, link, message, row, text } from './layout.js';
 
 const HOUR = 3600;
 const STARTS = { 0: 'Now', [HOUR]: 'In 1 hour', [24 * HOUR]: 'In 1 day', [72 * HOUR]: 'In 3 days', [168 * HOUR]: 'In 1 week' };
@@ -15,7 +15,7 @@ export const eventForm = {
   data: {
     custom_id: 'admin:event-preview', title: 'Make an event',
     components: [
-      field('title', 'Title', { type: 4, style: 1, max_length: MOST.title, required: true, placeholder: 'Arete Client is here' }),
+      field('title', 'Title', { type: 4, style: 1, max_length: MOST.title, required: true, placeholder: OUT ? 'Arete Client is here' : 'Arete is coming soon' }),
       field('text', 'Text', { type: 4, style: 2, max_length: MOST.text, required: true, placeholder: 'A clean and fast Minecraft launcher. Free, for Windows.' }),
       field('link', 'Link', { type: 4, style: 1, max_length: MOST.link, required: true, placeholder: 'https://' }, 'The website that people go to'),
       field('starts', 'It starts', { type: 3, options: choices(STARTS, 0) }),

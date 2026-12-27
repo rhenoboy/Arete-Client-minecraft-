@@ -6,7 +6,7 @@ import {
 } from './forms.js';
 import { count, guard } from './guard.js';
 import {
-  BOT_PERMISSIONS, COLORS, COMMANDS, GITHUB, ROLES, TEXT_CHANNEL, message, text,
+  BOT_PERMISSIONS, COLORS, COMMANDS, GITHUB, OUT, ROLES, TEXT_CHANNEL, message, text,
 } from './layout.js';
 import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
 import { buildServer, findChannels, needsBuild } from './setup.js';
@@ -106,6 +106,10 @@ async function interact(request, env, ctx) {
   }
   if (interaction.type === 2 && interaction.data.name === 'download') {
     return work(async () => {
+      if (!(env.OUT ?? OUT)) {
+        await answer('Arete is not out yet. The first version is posted in this server first.');
+        return;
+      }
       const [latest] = await fetchReleases(env);
       await answer(latest ? releaseMessage(latest) : `There is no public release yet. It will be posted in this server first. The code is on [GitHub](<${GITHUB}>).`);
     }, 0);
@@ -188,7 +192,7 @@ async function playing(env) {
 async function tick(env, minute) {
   const discord = new Discord(env, { seconds: 50 });
   const application = await loadApp(discord);
-  const releases = minute % 5 ? [] : await fetchReleases(env).catch((error) => {
+  const releases = minute % 5 || !(env.OUT ?? OUT) ? [] : await fetchReleases(env).catch((error) => {
     console.error(`Releases: ${error.message}`);
     return [];
   });

@@ -13,7 +13,7 @@ async function start(t) {
   const db = new DatabaseSync(':memory:');
   const sockets = [];
   const env = {
-    DISCORD_TOKEN: 'good', DISCORD_API: discord.url,
+    OUT: true, DISCORD_TOKEN: 'good', DISCORD_API: discord.url,
     openSocket: (url) => {
       const socket = Object.assign(new EventTarget(), {
         url, sent: [], send: (data) => socket.sent.push(JSON.parse(data)), close: () => { socket.closed = true; },
@@ -75,7 +75,7 @@ const until = async (check) => {
 };
 
 test('the profile shows only real numbers', async (t) => {
-  const { look, join, sockets, place } = await start(t);
+  const { look, join, sockets, place, live } = await start(t);
   await look();
   join();
   const texts = () => sockets[0].sent.filter(({ op }) => op === 2 || op === 3).map(({ op, d }) => (op === 2 ? d.presence : d).activities[0].state);
@@ -93,6 +93,9 @@ test('the profile shows only real numbers', async (t) => {
   place.playing = 0;
   await look();
   assert.deepEqual(texts().slice(2), ['1 player online!', '134 players online!', '12 downloads']);
+  live.env.OUT = false;
+  await look();
+  assert.equal(texts().at(-1), 'Coming soon');
 });
 
 test('it knows who is online and in voice, and counts for the last 30 days', async (t) => {

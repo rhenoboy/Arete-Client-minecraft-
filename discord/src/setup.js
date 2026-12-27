@@ -1,9 +1,11 @@
 // Builds the server from layout.js. Safe to run again: it finds what is already there by
-// name, only adds what is missing, and never deletes a channel, role or message. After a new
+// name, only adds what is missing, and never deletes a channel, role or message
+// (only its own posts about releases, as long as Arete is not out). After a new
 // LOOK it also gives what it built before the new names, colors and texts.
 import { OutOfTime, allowIntents } from './discord.js';
+import { RELEASE_PAGE } from './releases.js';
 import {
-  CATEGORIES, CATEGORY, FOUNDER, LOOK, P, PANELS, ROLES, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
+  CATEGORIES, CATEGORY, FOUNDER, LOOK, OUT, P, PANELS, ROLES, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
 } from './layout.js';
 
 const REASON = 'Arete setup';
@@ -174,6 +176,12 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     const idOf = Object.fromEntries(Object.entries(found).map(([key, channel]) => [key, channel.id]));
     for (const key of Object.keys(PANELS)) {
       await panel(discord, idOf[key], app.id, key, panelFor(key, { origin, roles, icons, channels: idOf }), fresh.has(idOf[key]));
+    }
+
+    if (old && !OUT) {
+      const recent = await discord.get(`/channels/${idOf.releases}/messages?limit=100`);
+      const early = recent.filter((m) => m.author.id === app.id && JSON.stringify(m.components ?? []).includes(RELEASE_PAGE));
+      for (const { id } of early) await attempt('a release that is not out yet', () => discord.call('DELETE', `/channels/${idOf.releases}/messages/${id}`, undefined, REASON));
     }
 
     // Discord itself says hello to new members, in #general (flag 1 would turn that off)

@@ -1,6 +1,8 @@
 // Looks at GitHub for new public releases.
 import { GOLD, REPO, link, message, row, text } from './layout.js';
 
+/** Every message about a release has this in its link. */
+export const RELEASE_PAGE = '/releases/tag/';
 const NEWS_FOR = 3 * 24 * 60 * 60_000;
 
 export async function fetchReleases(env) {
@@ -52,12 +54,13 @@ export function releaseMessage(release, roleId) {
 }
 
 // Posts releases of the last three days that are not in the channel yet, oldest first.
+// An older one only when the channel has none at all, like on the day that Arete comes out.
 // The channel is the bot's memory, so it needs no database.
 export async function postReleases(discord, releases, { channelId, roleId, botId }, now = Date.now()) {
-  const fresh = releases.filter((r) => now - Date.parse(r.published_at) < NEWS_FOR).reverse();
-  if (!fresh.length) return 0;
   const recent = await discord.get(`/channels/${channelId}/messages?limit=50`);
   const posted = JSON.stringify(recent.filter((m) => m.author.id === botId).map((m) => m.components));
+  const fresh = releases.filter((r) => now - Date.parse(r.published_at) < NEWS_FOR).reverse();
+  if (!fresh.length && releases.length && !posted.includes(RELEASE_PAGE)) fresh.push(releases[0]);
   let count = 0;
   for (const release of fresh) {
     if (posted.includes(`](${release.html_url})`)) continue;

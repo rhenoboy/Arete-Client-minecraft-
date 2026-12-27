@@ -24,13 +24,13 @@ afterEach(() => {
 });
 
 // Runs the Worker behind a normal web server, connected to the fake Discord
-async function start({ permissions = BOT_PERMISSIONS, token = 'good' } = {}) {
+async function start({ permissions = BOT_PERMISSIONS, token = 'good', out = true } = {}) {
   forgetApp();
   const discord = await fakeDiscord({ botPermissions: permissions });
   const { world } = discord;
   const pending = [];
   const env = {
-    DISCORD_TOKEN: token, DISCORD_API: discord.url, GITHUB_API: discord.url, GITHUB_WEB: discord.url,
+    OUT: out, DISCORD_TOKEN: token, DISCORD_API: discord.url, GITHUB_API: discord.url, GITHUB_WEB: discord.url,
     ASSETS: { fetch: async (url) => new Response(readFileSync(new URL(`../public${new URL(url).pathname}`, import.meta.url))) },
   };
   const server = createServer(async (request, response) => {
@@ -463,6 +463,29 @@ test('only recent releases are posted, once, and ping only who asked', async () 
   await tick();
   assert.deepEqual(posted().map((m) => m.components[0].components[0].content.match(/Arete \d/)[0]), ['Arete 2', 'Arete 3']);
   assert.deepEqual(posted()[0].allowed_mentions, { parse: [], roles: [role('Release pings').id] });
+});
+
+test('as long as Arete is not out, no release is posted, and an early post goes away', async () => {
+  const { world, env, tick, build, discord, channel, command } = await start();
+  await build();
+  const about = () => world.messages.filter((m) => m.channel_id === channel('releases').id);
+  world.releases = [discord.release(1)];
+  await tick();
+  assert.equal(about().length, 2);
+  env.OUT = false;
+  channel('bot-log').topic = 'Look 3.';
+  await build();
+  await tick();
+  assert.equal(about().length, 1);
+  assert.match(JSON.stringify(about()[0].components), /banner-releases/);
+  assert.match(await command('download', PLAYER), /not out yet/);
+  // On the day itself, also a release of weeks ago is posted once
+  env.OUT = true;
+  world.releases = [discord.release(2, 20), discord.release(1, 30)];
+  await tick();
+  await tick();
+  assert.equal(about().length, 2);
+  assert.match(JSON.stringify(about()[1].components), /Arete 2/);
 });
 
 test('/download gives the newest version, or says there is none', async () => {
