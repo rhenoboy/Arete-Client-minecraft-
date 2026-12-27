@@ -58,7 +58,7 @@ export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: 
 export const BOT_ROLE = { name: 'Official bot', color: GOLD, second: 0xe58bb0, hoist: true, icon: 'role.png' };
 // "About me" on the bot's profile
 export const ABOUT = () => [
-  '**Minecraft, clean and fast.**', 'The client is ART.', '',
+  '**Minecraft, clean and fast.**', 'The ART of a Minecraft client.', '',
   OUT ? 'Out now, free for Windows.' : `${LAUNCH ? `Out <t:${Date.parse(LAUNCH) / 1000}:R>` : 'Coming soon'}. Free, for Windows.`,
   `[See the code on GitHub](${GITHUB})`,
 ].join('\n');
