@@ -51,7 +51,8 @@ export class Live {
       this.setFact('cleaned', today());
     }
     if (!this.socket) await this.connect().catch((error) => console.error(`Live: ${error.message}`));
-    return Response.json(this.now());
+    if (this.ready) this.setFact('connected', Date.now());
+    return Response.json({ ...this.now(), lostFor: Date.now() - (this.fact('connected') ?? 0) });
   }
 
   /** What is true right now, or only { connected: false }. */
@@ -135,6 +136,7 @@ export class Live {
 
   lost(socket, code, reason) {
     if (this.socket !== socket) return;
+    console.log(`Live: the connection closed (${code} ${reason})`);
     this.countVoice();
     clearInterval(this.heart);
     this.socket = undefined;

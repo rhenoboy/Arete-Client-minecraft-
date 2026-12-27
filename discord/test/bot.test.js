@@ -437,7 +437,10 @@ test('the numbers at the top follow the server, and are never guessed', async ()
   env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async () => Response.json(live) }) };
   await tick(1);
   assert.deepEqual(names(), ['👥 Members: 12', '🟢 3  ⛔ 1  🌙 2', '🔊 In voice: 4']);
-  live = { connected: false };
+  live = { connected: false, lostFor: 30_000 };
+  await tick(6);
+  assert.equal(names()[2], '🔊 In voice: 4', 'a short break changes nothing');
+  live = { connected: false, lostFor: 3_600_000 };
   await tick(2);
   assert.equal(names()[2], '🔊 In voice: 4', 'Discord allows a new name only now and then');
   await tick(6);
@@ -557,6 +560,13 @@ test('the team can mute, but only the owner touches the team', async () => {
   world.roles.push({ id: '88', name: 'VIP', permissions: '0', position: 9 });
   world.members[PLAYER].push('88');
   assert.match(await about(PLAYER), /drag <@&2001> above it/);
+  const team = role('Team');
+  team.position = 8;
+  assert.match(await about(HELPER), new RegExp(`drag <@&2001> above <@&${team.id}>`));
+  assert.doesNotMatch(await about(HELPER), /admin:(timeout|team)/);
+  team.position = 0.5;
+  world.members[HELPER] = [team.id];
+  assert.match(await about(HELPER), /admin:team:1002:off/);
   assert.doesNotMatch(await about(PLAYER), /admin:timeout/);
 });
 

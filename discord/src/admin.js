@@ -107,7 +107,9 @@ export function admin(interaction, { discord, app, ctx, live }) {
     const until = Date.parse(person.communication_disabled_until ?? 0);
     const quiet = until > Date.now();
     // Discord's own rules: nobody can mute the owner or an administrator, and a bot only people below its highest role
-    const highest = (ids) => roles.filter((r) => ids.includes(r.id)).sort((a, b) => b.position - a.position)[0] ?? { position: 0, name: '@everyone' };
+    // With the same position, the oldest role is the highest
+    const above = (a, b) => b.position - a.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1);
+    const highest = (ids) => roles.filter((r) => ids.includes(r.id)).sort(above)[0] ?? roles.find((r) => r.id === guildId);
     const [myRole, theirRole] = [highest(self.roles), highest(person.roles)];
     const isAdmin = roles.some((r) => person.roles.includes(r.id) && BigInt(r.permissions) & ADMIN);
     let reason;
@@ -116,10 +118,15 @@ export function admin(interaction, { discord, app, ctx, live }) {
     else if (userId === me) reason = 'This is you.';
     else if (isAdmin) reason = 'This is an administrator. Discord lets nobody mute an administrator.';
     else if (inTeam && !(mine & ADMIN)) reason = 'This is someone of the team. Only the owner can mute them.';
-    else if (theirRole.position >= myRole.position) {
+    else if (above(myRole, theirRole) >= 0) {
       reason = `My role <@&${myRole.id}> is not above <@&${theirRole.id}>. Go to **Server Settings > Roles** and drag <@&${myRole.id}> above it. Then I can mute this member.`;
     }
-    const canTeam = mine & ADMIN && team && team.position < myRole.position && !person.user.bot && userId !== guild.owner_id;
+    const canMute = !reason;
+    const mayTeam = mine & ADMIN && team && !person.user.bot && userId !== guild.owner_id;
+    const canTeam = mayTeam && above(myRole, team) < 0;
+    if (mayTeam && !canTeam) {
+      reason = `My role <@&${myRole.id}> is not above <@&${team.id}>, so I can't give that role or mute someone who has it. Go to **Server Settings > Roles** and drag <@&${myRole.id}> above <@&${team.id}>.`;
+    }
     return card(
       ...(done ? [text(done), line] : []),
       text([
@@ -129,12 +136,13 @@ export function admin(interaction, { discord, app, ctx, live }) {
         ...(inTeam ? ['Member of the team'] : []),
         ...(quiet ? [`Can't talk until <t:${Math.floor(until / 1000)}:f>`] : []),
       ].join('\n')),
-      ...(reason ? [text(`-# ${reason}`)] : [
+      ...(reason ? [text(`-# ${reason}`)] : []),
+      ...(canMute ? [
         row(
           ...Object.entries(TIMEOUTS).map(([seconds, name]) => button(`admin:timeout:${userId}:${seconds}`, `Mute ${name}`, null, GREY)),
           ...(quiet ? [button(`admin:timeout:${userId}:0`, 'Let them talk')] : []),
         ),
-      ]),
+      ] : []),
       // Only an administrator decides who is in the team
       ...(canTeam ? [row(button(`admin:team:${userId}:${inTeam ? 'off' : 'on'}`, inTeam ? 'Remove from the team' : 'Add to the team', null, inTeam ? RED : 1))] : []),
       line, pickMember,

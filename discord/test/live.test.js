@@ -40,7 +40,11 @@ async function start(t) {
   );
   world.guild.system_channel_id = '1';
   const place = { guildId: GUILD, ownerId: OWNER, trapId: '2', logId: '3', teamId: '77' };
-  const look = async () => (await live.fetch(new Request('https://live/look', { method: 'POST', body: JSON.stringify(place) }))).json();
+  const look = async () => {
+    const { lostFor, ...now } = await (await live.fetch(new Request('https://live/look', { method: 'POST', body: JSON.stringify(place) }))).json();
+    if (now.connected) assert.ok(lostFor < 1000);
+    return now;
+  };
   const stats = async (user = '') => (await live.fetch(new Request(`https://live/stats${user && `?user=${user}`}`))).json();
   const hello = (socket) => socket.say({ op: 10, d: { heartbeat_interval: 40_000 } });
   const join = () => {
