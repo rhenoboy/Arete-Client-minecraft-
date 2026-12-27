@@ -37,6 +37,12 @@ pub async fn set_up_bundles(
         {
             tracing::warn!(cluster_id = cluster.id, error = %err, "failed to record the bundle choices for the new instance");
         }
+        if let Err(err) =
+            oneclient_content::bundles::leave_off_optional_mods(cluster.id, &archives, &content)
+                .await
+        {
+            tracing::warn!(cluster_id = cluster.id, error = %err, "failed to record the optional mods left off for the new instance");
+        }
     }
 
     let mut failure = None;

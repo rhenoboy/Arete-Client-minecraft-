@@ -24,7 +24,8 @@ pub use install::{
 pub use manager::{Bundle, BundlesManager};
 pub use manifest::BundleManifest as RemoteBundleManifest;
 pub use optional::{
-    PendingOptionalMod, pending_optional_mods, resolve_optional_mods, skip_optional_mods,
+    PendingOptionalMod, leave_off_optional_mods, pending_optional_mods, resolve_optional_mods,
+    skip_optional_mods,
 };
 pub use overrides::bundle_override_paths;
 pub use types::{

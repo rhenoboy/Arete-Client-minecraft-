@@ -104,6 +104,37 @@ fn find_shipped(
         .or_else(|| archives.iter().find_map(in_archive))
 }
 
+/// The first start already showed the optional mods. What the player left off there counts as answered,
+/// so no launch asks about it again. A mod that joins the bundles later is still offered
+#[tracing::instrument(level = "debug", skip(archives, ctx))]
+pub async fn leave_off_optional_mods(
+    cluster_id: i64,
+    archives: &[BundleArchive],
+    ctx: &ContentCtx,
+) -> ContentResult<()> {
+    let mut package_ids = Vec::new();
+    for archive in archives {
+        for file in archive
+            .manifest
+            .files
+            .iter()
+            .filter(|file| file.is_optional_offer())
+        {
+            let package_id = file.kind.package_id();
+            optional_dao::queue(
+                &ctx.db,
+                cluster_id,
+                &archive.manifest.name,
+                &package_id,
+                &file.kind.bundle_version_id(),
+            )
+            .await?;
+            package_ids.push(package_id);
+        }
+    }
+    skip_optional_mods(cluster_id, &package_ids, ctx).await
+}
+
 #[tracing::instrument(level = "debug", skip(ctx))]
 pub async fn skip_optional_mods(
     cluster_id: i64,

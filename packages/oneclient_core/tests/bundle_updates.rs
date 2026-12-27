@@ -2247,6 +2247,58 @@ async fn the_package_list_does_not_save_the_opt_out() {
     );
 }
 
+/// The first start shows the optional mods, so only one that joins the bundle later is worth a question
+#[tokio::test]
+async fn optional_mods_left_off_at_the_first_start_are_not_asked_about_again() {
+    let optional = |id: &str| {
+        let mut file = newly_shipped_file();
+        file.enabled = false;
+        file.path = format!("mods/{id}.jar");
+        if let BundleFileKind::Managed { project_id, .. } = &mut file.kind {
+            *project_id = id.to_string();
+        }
+        file
+    };
+    let state = oneclient_core::dev::ephemeral_state().await.unwrap();
+    let ctx = state.services.content();
+    let shaders = manifest(vec![managed_file(true), optional("shaders")]);
+    oneclient_core::dev::seed_bundle_archive(&state, shaders)
+        .await
+        .unwrap();
+    let cluster_id = cluster_with_tracked_mod(&state).await;
+    let archives = state
+        .bundles
+        .archives_for(&ctx, MC_VERSION, GameLoader::Fabric)
+        .await
+        .unwrap();
+    oneclient_content::bundles::leave_off_optional_mods(cluster_id, &archives, &ctx)
+        .await
+        .unwrap();
+
+    let asked = || async {
+        oneclient_core::apply_bundle_updates(cluster_id, state.bundles.as_ref(), &ctx, None)
+            .await
+            .unwrap();
+        oneclient_core::pending_optional_mods(cluster_id, state.bundles.as_ref(), &ctx)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|pending| pending.package_id)
+            .collect::<Vec<_>>()
+    };
+    assert!(asked().await.is_empty());
+
+    let grown = manifest(vec![
+        managed_file(true),
+        optional("shaders"),
+        optional("minimap"),
+    ]);
+    oneclient_core::dev::seed_bundle_archive(&state, grown)
+        .await
+        .unwrap();
+    assert_eq!(asked().await, ["minimap"]);
+}
+
 async fn seed_opt_in_bundle(state: &LauncherState, name: &str) {
     let mut m = named_manifest(name, vec![managed_file(true)]);
     m.enabled = false;
@@ -3513,6 +3565,134 @@ async fn launch_does_not_reinstall_a_mod_deleted_while_another_bundle_ships_it()
         .unwrap();
 
     assert!(!linked(&state, cluster_id, &sha1).await);
+}
+
+/// Two mods and the helper they need, each served as its own jar
+async fn mods_with_hidden_helper() -> [BundleFile; 3] {
+    let mut files = Vec::new();
+    for (index, id) in ["zoom", "browser", "config-screen"].into_iter().enumerate() {
+        let body: Vec<u8> = (0..1024).map(|i| ((i + index) % 251) as u8).collect();
+        let sha1 = polyio::sha1_bytes(&body);
+        let (url, _) = serve_jar(body, None).await;
+        let mut file = github_mod_served(&url, &sha1, 1024);
+        file.path = format!("mods/{id}.jar");
+        file.hidden = id == "config-screen";
+        if let BundleFileKind::External {
+            file: ext, id: own, ..
+        } = &mut file.kind
+        {
+            ext.name = format!("{id}.jar");
+            *own = Some(id.to_string());
+        }
+        files.push(file);
+    }
+    files.try_into().unwrap()
+}
+
+fn jar_hash(file: &BundleFile) -> String {
+    match &file.kind {
+        BundleFileKind::External { file: ext, .. } => ext.sha1.clone(),
+        BundleFileKind::Managed { sha1, .. } => sha1.clone(),
+    }
+}
+
+/// The first start with nothing ticked, which files `Removed` on every file of the bundle
+async fn turn_everything_down(state: &LauncherState, cluster_id: i64) {
+    let ctx = state.services.content();
+    let archives = state
+        .bundles
+        .archives_for(&ctx, MC_VERSION, GameLoader::Fabric)
+        .await
+        .unwrap();
+    let (overrides, choices) =
+        oneclient_core::clusters::bundle_plan(cluster_id, &archives, &HashSet::new());
+    oneclient_core::set_bundle_package_overrides(cluster_id, &overrides, &ctx)
+        .await
+        .unwrap();
+    oneclient_content::bundles::set_bundle_choices(cluster_id, &choices, &ctx)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn one_mod_from_a_bundle_turned_down_brings_its_hidden_helper() {
+    for on_by_default in [false, true] {
+        let state = oneclient_core::dev::ephemeral_state().await.unwrap();
+        let [zoom, browser, helper] = mods_with_hidden_helper().await;
+        let shipped = |helper: BundleFile| {
+            let mut m = named_manifest("Tools", vec![zoom.clone(), browser.clone(), helper]);
+            m.enabled = on_by_default;
+            m
+        };
+        seed_bundle_with_pack(&state, shipped(helper.clone())).await;
+        let cluster_id = cluster_with_tracked_mod(&state).await;
+        let ctx = state.services.content();
+        let launch = || async {
+            install_cluster_bundles(cluster_id, &state.bundles, None, &ctx, None).await
+        };
+
+        turn_everything_down(&state, cluster_id).await;
+        launch().await.unwrap();
+        for file in [&zoom, &browser, &helper] {
+            assert!(!linked(&state, cluster_id, &jar_hash(file)).await);
+        }
+
+        set_bundle_package_enabled(cluster_id, "Tools", "zoom", true, true, &ctx)
+            .await
+            .unwrap();
+        launch().await.unwrap();
+        assert!(linked(&state, cluster_id, &jar_hash(&zoom)).await);
+        assert!(
+            linked(&state, cluster_id, &jar_hash(&helper)).await,
+            "the game does not start without the helper"
+        );
+        assert!(!linked(&state, cluster_id, &jar_hash(&browser)).await);
+
+        let mut newer = helper.clone();
+        if let BundleFileKind::External { file: ext, .. } = &mut newer.kind {
+            ext.sha1 = "9999999999999999999999999999999999999999".to_string();
+        }
+        seed_bundle_with_pack(&state, shipped(newer)).await;
+        let check = check_bundle_updates(cluster_id, state.bundles.as_ref(), &ctx)
+            .await
+            .unwrap();
+        assert!(
+            check
+                .updates_available
+                .iter()
+                .any(|update| update.installed_hash == jar_hash(&helper)),
+            "the helper keeps up with its bundle"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_deleted_mod_does_not_come_back_as_the_helper_of_another_bundle() {
+    let state = oneclient_core::dev::ephemeral_state().await.unwrap();
+    let [zoom, browser, helper] = mods_with_hidden_helper().await;
+    let mut shown = helper.clone();
+    shown.hidden = false;
+    seed_bundle_with_pack(&state, named_manifest("Tools", vec![zoom, helper])).await;
+    seed_bundle_with_pack(
+        &state,
+        named_manifest("Looks", vec![browser, shown.clone()]),
+    )
+    .await;
+    let cluster_id = cluster_with_tracked_mod(&state).await;
+    let ctx = state.services.content();
+    install_cluster_bundles(cluster_id, state.bundles.as_ref(), None, &ctx, None)
+        .await
+        .unwrap();
+    assert!(linked(&state, cluster_id, &jar_hash(&shown)).await);
+
+    on_user_remove_artifact(cluster_id, &jar_hash(&shown), &ctx)
+        .await
+        .unwrap();
+    install_cluster_bundles(cluster_id, state.bundles.as_ref(), None, &ctx, None)
+        .await
+        .unwrap();
+
+    assert!(!linked(&state, cluster_id, &jar_hash(&shown)).await);
 }
 
 #[tokio::test]
