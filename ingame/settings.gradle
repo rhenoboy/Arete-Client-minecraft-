@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'arete-ui'
+include '26.4.1', '26.3', '26.2', '26.1.2'
+rootProject.children.each { it.projectDir = file("build/projects/${it.name}"); it.projectDir.mkdirs() }

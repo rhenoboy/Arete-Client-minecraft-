@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "arete-ui",
+  "version": "${version}",
+  "name": "Arete UI",
+  "description": "The round look of Arete Client, inside Minecraft.",
+  "authors": ["rhenoboy"],
+  "contact": {
+    "homepage": "https://github.com/rhenoboy/Arete-Client-minecraft-",
+    "sources": "https://github.com/rhenoboy/Arete-Client-minecraft-/tree/main/ingame"
+  },
+  "license": "GPL-3.0-only",
+  "icon": "assets/arete/mod.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["io.github.rhenoboy.arete.ui.AreteUi"]
+  },
+  "mixins": ["arete-ui.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "${minecraft}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

@@ -21,6 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "arete"
 API = "https://api.modrinth.com/v2"
+LIVE = "https://raw.githubusercontent.com/rhenoboy/Arete-Client-minecraft-/main/data"
 AGENT = {"User-Agent": "arete-client-data", "Content-Type": "application/json"}
 
 
@@ -82,6 +83,27 @@ def pack_file(version, project, on, hidden):
     }
 
 
+def own_file(name, own, minecraft, on):
+    """A mod of our own lies in arete/mods, see ingame/README.md. None if it is not there for this version."""
+    found = sorted((OUT / "mods").glob(f"{name}-{minecraft}-*.jar"))
+    if len(found) > 1:
+        sys.exit(f"{minecraft}: more than one {name} in arete/mods, remove the old one")
+    if not found:
+        return None
+    content = found[0].read_bytes()
+    return {
+        "path": f"mods/{found[0].name}",
+        "hashes": {"sha1": hashlib.sha1(content).hexdigest(), "sha512": hashlib.sha512(content).hexdigest()},
+        "downloads": [f"{LIVE}/arete/mods/{found[0].name}"],
+        "fileSize": len(content),
+        "enabled": on,
+        "hidden": False,
+        "id": name,
+        "name": own["title"],
+        "overrides": {"name": own["title"], "description": own["about"], "authors": ["Arete Client"]},
+    }
+
+
 def write_zip(path, name, text):
     """The same input always gives the same bytes, so nobody downloads a bundle twice."""
     buffer = io.BytesIO()
@@ -96,16 +118,26 @@ def build(lock_path, mods, update):
     minecraft, loader, pins = lock["minecraft"], lock["loader"], lock["pins"]
     skip = mods["skip"].get(minecraft, {})
 
-    wanted = {}
+    wanted, ours, helped = {}, {}, {}
     for title, bundle in mods["bundles"].items():
         picks = bundle.get(loader)
         if not picks:
             continue
-        wanted[title] = []
+        wanted[title], ours[title], helped[title] = [], [], []
         for on in (True, False):
             for names in picks["on" if on else "off"]:
                 names = [names] if isinstance(names, str) else names
                 if any(n in skip for n in names):
+                    continue
+                if names[0] in mods["own"]:
+                    file = own_file(names[0], mods["own"][names[0]], minecraft, on)
+                    if file is None:
+                        print(f"  {minecraft}: no version of {names[0]}")
+                        continue
+                    ours[title].append(file)
+                    for helper in mods["own"][names[0]]["needs"]:
+                        if helper in pins or pin_new([helper], minecraft, loader, pins):
+                            helped[title].append(pins[helper]["project"])
                     continue
                 name = next((n for n in names if n in pins), None) or pin_new(names, minecraft, loader, pins)
                 if name is None:
@@ -134,6 +166,7 @@ def build(lock_path, mods, update):
 
     # Every mod a chosen mod needs comes along, also when that one needs more
     queue = [project for picks in wanted.values() for project, _ in picks]
+    queue += [project for projects in helped.values() for project in projects]
     seen, ignored = set(), set()
     while queue:
         project = queue.pop()
@@ -163,8 +196,12 @@ def build(lock_path, mods, update):
 
     entries = []
     for title, picks in wanted.items():
-        files = [pack_file(versions[p], projects[p], on, False) for p, on in picks]
-        chosen, queue, helpers = {p for p, _ in picks}, [p for p, _ in picks], []
+        if not picks and not ours[title]:
+            continue
+        files = ours[title] + [pack_file(versions[p], projects[p], on, False) for p, on in picks]
+        helpers = [p for p in helped[title] if p not in {p for p, _ in picks}]
+        chosen = {p for p, _ in picks} | set(helpers)
+        queue = list(chosen)
         while queue:
             for needed in required(versions[queue.pop()], forgotten, ignored):
                 if needed not in chosen:
@@ -188,7 +225,7 @@ def build(lock_path, mods, update):
         file_name = f"{title.lower()}-{minecraft}-{loader}.mrpack"
         sha1 = write_zip(OUT / "bundles/stable" / file_name, "modrinth.index.json", json.dumps(index, indent=1))
         entries.append({"path": f"/arete/bundles/stable/{file_name}", "sha1": sha1})
-        print(f"  {file_name}: {len(picks)} mods, {len(helpers)} helpers")
+        print(f"  {file_name}: {len(files) - len(helpers)} mods, {len(helpers)} helpers")
     return minecraft, loader, entries
 
 

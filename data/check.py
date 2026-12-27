@@ -18,6 +18,9 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+from build import HERE, LIVE  # noqa: E402
+
 BUNDLES = Path(__file__).resolve().parent / "arete/bundles/stable"
 KEPT = Path(tempfile.gettempdir()) / "arete-client-mods"
 AGENT = {"User-Agent": "arete-client-data"}
@@ -25,6 +28,9 @@ BUILT_IN = {"minecraft", "java", "fabricloader", "fabric-loader", "mixinextras"}
 
 
 def fetch(file):
+    if file["downloads"][0].startswith(LIVE):
+        # Our own mods come from this folder, they may not be on main yet
+        return (HERE / file["downloads"][0].removeprefix(LIVE + "/")).read_bytes()
     sha1 = file["hashes"]["sha1"]
     kept = KEPT / sha1
     if not kept.exists():

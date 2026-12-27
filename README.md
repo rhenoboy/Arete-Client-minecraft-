@@ -52,6 +52,7 @@ EGL, Wayland, X11, xkbcommon and D-Bus.
 |---|---|
 | `packages/oneclient_app` | The app: screens, themes and icons |
 | `packages/oneclient_core` and the other packages | Downloads, mods, accounts and starting the game |
+| `ingame` | Arete UI, the mod with the look inside Minecraft. See [how it works](ingame/README.md) |
 | `data` | The mod list. See [how to change it](docs/mods.md) |
 | `brand` | The script that draws the logo and the icons |
 

@@ -1,0 +1,29 @@
+{
+  "required": true,
+  "package": "io.github.rhenoboy.arete.ui.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ChatMixin",
+    "ConnectScreenMixin",
+    "EntityRendererMixin",
+    "FontMixin",
+    "FrameMixin",
+    "GenericMessageScreenMixin",
+    "GuiTextMixin",
+    "GuiGraphicsMixin",
+    "HudMixin",
+    "KeyMappingMixin",
+    "LevelLoadingScreenMixin",
+    "LoadingOverlayMixin",
+    "OwnNameMixin",
+    "PauseScreenAccess",
+    "PlayerListMixin",
+    "ScreenMixin",
+    "SelectionListMixin",
+    "SetScreenMixin",
+    "TabButtonMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

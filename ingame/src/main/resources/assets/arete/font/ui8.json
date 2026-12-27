@@ -1,0 +1,14 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "arete:medium.ttf",
+      "size": 9.5,
+      "oversample": 8,
+      "shift": [
+        0,
+        0
+      ]
+    }
+  ]
+}

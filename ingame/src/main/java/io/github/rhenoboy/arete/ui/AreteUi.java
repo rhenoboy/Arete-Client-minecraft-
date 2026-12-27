@@ -1,0 +1,43 @@
+package io.github.rhenoboy.arete.ui;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.rhenoboy.arete.ui.hud.Clicks;
+import io.github.rhenoboy.arete.ui.screen.AreteMenuScreen;
+import io.github.rhenoboy.arete.ui.screen.Backdrop;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+
+public final class AreteUi implements ClientModInitializer {
+    public static final Logger LOG = LoggerFactory.getLogger("Arete UI");
+    public static final Settings SETTINGS = Settings.load();
+
+    @Override
+    public void onInitializeClient() {
+        Backdrop.prepare();
+        var group = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("arete", "arete"));
+        KeyMapping menu = KeyMappingHelper.registerKeyMapping(
+            new KeyMapping("key.arete.menu", InputConstants.KEY_RSHIFT, group));
+        if (Boolean.getBoolean("arete.check")) {
+            // For testing: finds every change that does not fit this Minecraft version at the start of the game
+            ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
+                MixinEnvironment.getCurrentEnvironment().audit();
+                LOG.info("All changes fit this Minecraft version");
+            });
+        }
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            Clicks.tick();
+            while (menu.consumeClick()) {
+                if (mc.gui.screen() == null) {
+                    mc.gui.setScreen(new AreteMenuScreen(null));
+                }
+            }
+        });
+    }
+}

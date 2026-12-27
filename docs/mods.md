@@ -4,6 +4,8 @@ The launcher downloads its mod list from the `data` folder on the `main` branch.
 
 - `data/mods.json` says which mods are offered, in which bundle, and which are on by default. A new mod gets its newest
   version by itself.
+- Mods of our own are under `own` in `data/mods.json`. Their files are in `data/arete/mods`, see
+  [ingame](../ingame/README.md). A version without a file is skipped.
 - `data/versions/<minecraft>.json` pins the exact version of each mod.
 - `data/arete` holds the files the launcher downloads. `build.py` writes the bundles in it. The version cards are in
   `data/arete/versions/metadata.json`.
