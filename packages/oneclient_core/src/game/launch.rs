@@ -279,6 +279,9 @@ async fn start(
         }
     }
 
+    // Normally done when the game stopped, but the launcher can have been closed by then
+    crate::game::apply_switches(state, &existing).await;
+
     match state.clusters.mark_played(cluster_id).await {
         Ok(()) => events.signal(oneclient_events::Signal::ClustersChanged),
         Err(err) => tracing::debug!(cluster_id, error = %err, "could not record the launch time"),
@@ -622,6 +625,7 @@ async fn start(
         jvm_args.push(arg);
     }
 
+    jvm_args.push(crate::game::in_game_mods::folder_argument(&cluster)?);
     jvm_args.push("-Doneclient.discordDetect=net.minecraft.client.main.Main".to_owned());
     jvm_args.push(format!(
         "-Doneclient.bundles={}",
@@ -763,6 +767,7 @@ async fn start(
 
     stage(LaunchStage::Running);
     state.games.set_pid(cluster_id, pid);
+    crate::game::in_game_mods::spawn_mod_list(state, &cluster);
     if let Err(err) = crate::clusters::set_last_account(state, cluster_id, account.id).await {
         tracing::warn!(cluster_id, error = %err, "could not remember the account played with");
     }
@@ -975,6 +980,9 @@ pub(crate) async fn finalize_session(
         outcome,
         "game exited"
     );
+
+    // Before the slot is free, so a new start can't come in between
+    crate::game::apply_switches(state, cluster).await;
 
     if end.owns_slot {
         state.games.remove(cluster_id);

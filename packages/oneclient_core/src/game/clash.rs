@@ -106,11 +106,11 @@ fn remaining<'a>(
 }
 
 /// The mod itself and the ones packed inside its jar, those with `true`
-fn mods_in(meta: &ModMeta) -> impl Iterator<Item = (bool, &ModMeta)> {
+pub(super) fn mods_in(meta: &ModMeta) -> impl Iterator<Item = (bool, &ModMeta)> {
     iter::once((false, meta)).chain(meta.nested.iter().map(|nested| (true, nested)))
 }
 
-fn answers_to(meta: &ModMeta, id: &str) -> bool {
+pub(super) fn answers_to(meta: &ModMeta, id: &str) -> bool {
     meta.id == id || meta.provides.iter().any(|other| other == id)
 }
 

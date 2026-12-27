@@ -6,6 +6,7 @@ mod folder_packs;
 mod game_options;
 pub mod gpu;
 mod heal;
+mod in_game_mods;
 mod launch;
 mod log_replay;
 pub(crate) mod natives;
@@ -42,6 +43,7 @@ pub use game_options::{
     write_graphics_backend, write_options,
 };
 pub use heal::clear_zeroed_files;
+pub use in_game_mods::{apply_switches, write_mod_list};
 pub use launch::{
     LaunchedGame, RepairText, crash_mod_issues, is_running, launch_cluster,
     launch_cluster_or_repair, launch_cluster_with, repair_cluster,

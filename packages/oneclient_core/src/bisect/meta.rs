@@ -168,7 +168,7 @@ fn fabric_ranges(value: Option<&serde_json::Value>) -> Ranges {
 }
 
 pub(crate) fn parse_fabric(text: &str) -> Option<ModMeta> {
-    let json: serde_json::Value = serde_json::from_str(text).ok()?;
+    let json = read_json(text)?;
     let mod_id = json.get("id")?.as_str()?;
     let mut meta = ModMeta::bare(id(mod_id));
     meta.name = readable(json.get("name").and_then(|v| v.as_str()));
@@ -214,7 +214,7 @@ fn quilt_entry(value: &serde_json::Value) -> Option<(String, Vec<Predicate>, boo
 }
 
 fn parse_quilt(text: &str) -> Option<ModMeta> {
-    let json: serde_json::Value = serde_json::from_str(text).ok()?;
+    let json = read_json(text)?;
     let loader = json.get("quilt_loader")?;
     let mut meta = ModMeta::bare(id(loader.get("id")?.as_str()?));
     meta.name = readable(
@@ -314,8 +314,18 @@ fn parse_forge(text: &str, jar_version: Option<&str>) -> Option<ModMeta> {
     Some(meta)
 }
 
+/// Loaders accept line breaks and tabs inside a text, and some mods have them there
+fn read_json(text: &str) -> Option<serde_json::Value> {
+    serde_json::from_str(text)
+        .or_else(|_| {
+            let text = text.replace(|c: char| c.is_ascii_control(), " ");
+            serde_json::from_str(&text)
+        })
+        .ok()
+}
+
 fn parse_legacy(text: &str) -> Option<ModMeta> {
-    let json: serde_json::Value = serde_json::from_str(text).ok()?;
+    let json = read_json(text)?;
     let mods = json
         .as_array()
         .or_else(|| json.get("modList")?.as_array())?;
@@ -491,6 +501,17 @@ mod tests {
         assert_eq!(meta.provides, vec!["indium-compat"]);
         assert_eq!(meta.depends["fabric-api"].len(), 2);
         assert!(meta.breaks.contains_key("optifabric"));
+    }
+
+    #[test]
+    fn a_line_break_inside_a_text_does_not_lose_the_mod() {
+        let meta = parse_fabric(
+            "{\r\n\t\"id\": \"emf\",\n\"version\": \"3.3.17\",\n\"description\": \"One line.\nAnother\tline\",
+              \"depends\": {\"etf\": \">=7.2\"}}",
+        )
+        .unwrap();
+        assert_eq!(meta.id, "emf");
+        assert!(meta.depends.contains_key("etf"));
     }
 
     #[test]

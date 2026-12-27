@@ -10,8 +10,8 @@ use oneclient_content::packages::{LinkedArtifactInfo, PackageStore};
 use oneclient_core::LauncherState;
 use oneclient_core::clusters::CreateClusterOptions;
 use oneclient_core::game::{
-    dematerialize_content, import_manual_content, list_folder_packs, materialize_content,
-    shadowed_bundle_mods, sync_cluster_mods,
+    apply_switches, dematerialize_content, import_manual_content, list_folder_packs,
+    materialize_content, shadowed_bundle_mods, sync_cluster_mods, write_mod_list,
 };
 use tokio::sync::Mutex;
 
@@ -1128,4 +1128,96 @@ async fn downloading_an_external_file_replaces_a_damaged_cached_copy() {
     assert_ne!(replacement, damaged);
     assert!(!damaged.exists());
     assert_eq!(std::fs::read(replacement).unwrap(), jar("extra"));
+}
+
+#[tokio::test]
+async fn mods_can_be_switched_from_inside_the_game() {
+    let _shared_dir = SHARED_DIR.lock().await;
+    let state = oneclient_core::dev::ephemeral_state().await.unwrap();
+    let global = state.settings.read().global_game_settings.clone();
+    let cluster = state
+        .clusters
+        .create(
+            &global,
+            CreateClusterOptions::new("Switches", "1.21.1", GameLoader::Fabric),
+        )
+        .await
+        .unwrap();
+    let cluster_dir = cluster.dir().unwrap();
+    let ctx = state.services.content();
+    let import = async |id: &str, on: bool| {
+        let source = cluster_dir.join(format!("{id}.jar"));
+        versioned_jar(&source, id, "1.0.0").await;
+        let hash =
+            PackageStore::import_local_file(&source, None, ContentType::Mod, cluster.id, &ctx)
+                .await
+                .unwrap()
+                .hash;
+        PackageStore::set_artifact_enabled_to(cluster.id, &hash, on, &ctx)
+            .await
+            .unwrap();
+        hash
+    };
+    let one = import("one", true).await;
+    let two = import("two", false).await;
+
+    write_mod_list(&state, &cluster).await.unwrap();
+    let folder = cluster_dir.join("arete");
+    let list: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(folder.join("mods.json")).unwrap()).unwrap();
+    assert_eq!(list["version"], 1);
+    assert_eq!(list["cluster"], cluster.id);
+    let row = |hash: &str| {
+        let mods = list["mods"].as_array().unwrap();
+        let found = mods.iter().find(|listed| listed["key"] == hash).unwrap();
+        (
+            found["ids"][0].as_str().unwrap().to_string(),
+            found["file"].as_str().unwrap().to_string(),
+            found["enabled"].as_bool().unwrap(),
+            found["locked"].as_bool().unwrap(),
+        )
+    };
+    assert_eq!(row(&one), ("one".into(), "one.jar".into(), true, false));
+    assert_eq!(row(&two), ("two".into(), "two.jar".into(), false, false));
+
+    let states = async || {
+        let links = PackageStore::list_linked_artifacts(cluster.id, &ctx)
+            .await
+            .unwrap();
+        let on = |hash: &str| links.iter().find(|link| link.hash == hash).unwrap().enabled;
+        (on(&one), on(&two))
+    };
+    let switch = folder.join("switch.json");
+    for unusable in [
+        "not json".to_string(),
+        format!(
+            r#"{{"version":2,"cluster":{},"switch":{{"{one}":false}}}}"#,
+            cluster.id
+        ),
+        format!(
+            r#"{{"version":1,"cluster":{},"switch":{{"{one}":false}}}}"#,
+            cluster.id + 1
+        ),
+        format!(
+            r#"{{"version":1,"cluster":{},"switch":{{"gone":false}}}}"#,
+            cluster.id
+        ),
+    ] {
+        std::fs::write(&switch, unusable).unwrap();
+        apply_switches(&state, &cluster).await;
+        assert!(!switch.exists());
+        assert_eq!(states().await, (true, false));
+    }
+
+    std::fs::write(
+        &switch,
+        format!(
+            r#"{{"version":1,"cluster":{},"switch":{{"{one}":false,"{two}":true}}}}"#,
+            cluster.id
+        ),
+    )
+    .unwrap();
+    apply_switches(&state, &cluster).await;
+    assert!(!switch.exists());
+    assert_eq!(states().await, (false, true));
 }
