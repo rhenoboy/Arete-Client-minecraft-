@@ -1,12 +1,15 @@
 package io.github.rhenoboy.arete.ui.screen;
 
 import static io.github.rhenoboy.arete.ui.screen.RoundButton.Style;
+
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import io.github.rhenoboy.arete.ui.AreteUi;
 import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
+import io.github.rhenoboy.arete.ui.party.PartyScreen;
+import io.github.rhenoboy.arete.ui.party.Social;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,8 +27,11 @@ import net.minecraft.client.gui.screens.options.AccessibilityOptionsScreen;
 import net.minecraft.client.gui.screens.options.LanguageSelectScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.network.EventLoopGroupHolder;
 import com.mojang.realmsclient.RealmsMainScreen;
 //#if 26.2
@@ -34,13 +40,16 @@ import net.minecraft.client.gui.screens.options.OnlineOptionsScreen;
 //#endif
 
 /**
- * The title screen: the launcher's home, inside the game. You stand on the step at the bottom, next to the worlds and
- * servers you used last. One click goes back to the chosen one.
+ * The title screen. You stand in a place of this Minecraft version, and next to you are the worlds and servers you used
+ * last. One click goes back to the chosen one.
  */
 public class AreteTitleScreen extends TitleScreen {
     private static final int MOST = 5;
-    private static final float STEP_HEIGHT = 96;
-    private static final float BUBBLE = 64;
+    private static final float LEFT = 60;
+    private static final float PLAY = 68;
+    private static final float BUBBLE = 52;
+    private static final float TILE = 128;
+    private static final float TILE_HEIGHT = 88;
     private static final ExecutorService PINGS = Executors.newSingleThreadExecutor(
         new ThreadFactoryBuilder().setNameFormat("Arete ping").setDaemon(true).build());
 
@@ -49,8 +58,8 @@ public class AreteTitleScreen extends TitleScreen {
     private List<Recent> recents;
     private int chosen;
     private Recent pinged;
-    private float topStep;
-    private float bottomStep;
+    private float middle;
+    private float room;
 
     public AreteTitleScreen() {
         this.player = new Player(this.minecraft);
@@ -82,15 +91,18 @@ public class AreteTitleScreen extends TitleScreen {
         float unit = Canvas.unitNow();
         float width = this.minecraft.getWindow().getWidth() / unit, height = this.minecraft.getWindow().getHeight() / unit;
 
-        float x = 186;
-        x = this.nav(x, "menu.singleplayer", () -> this.open(new SelectWorldScreen(this)), true);
-        x = this.nav(x, "menu.multiplayer", this::openMultiplayer, this.minecraft.allowsMultiplayer());
-        if (Links.hasMods()) {
-            x = this.nav(x, "arete.mods", () -> this.open(Links.mods(this)), true);
-        }
-        this.topStep = x + 14;
+        this.middle = height * 0.47f;
+        this.room = Math.min(width * 0.5f, 720) - LEFT;
 
-        x = width - Look.EDGE - 14;
+        float x = LEFT;
+        x = this.tile(x, "world", "menu.singleplayer", () -> this.open(new SelectWorldScreen(this)), true);
+        x = this.tile(x, "friends", "menu.multiplayer", this::openMultiplayer, this.minecraft.allowsMultiplayer());
+        x = this.tile(x, "mods", "arete.mods", () -> this.open(new ModsScreen(this)), true);
+        if (Social.on()) {
+            this.tile(x, "party", "arete.party", () -> PartyScreen.open(this), true);
+        }
+
+        x = width - 34;
         x = this.small(x, "close", "menu.quit", this.minecraft::stop, true);
         x = this.small(x, "options", "options.title", () -> this.open(new OptionsScreen(this, this.minecraft.options
             //#if 26.3
@@ -98,7 +110,6 @@ public class AreteTitleScreen extends TitleScreen {
             //$ , false
             //#endif
             )), true);
-        x = this.small(x, "sliders", "arete.menu", () -> this.open(new AreteMenuScreen(this)), true);
         x = this.small(x, "accessibility", "options.accessibility",
             () -> this.open(new AccessibilityOptionsScreen(this, this.minecraft.options)), true);
         x = this.small(x, "language", "options.language",
@@ -117,32 +128,29 @@ public class AreteTitleScreen extends TitleScreen {
         boolean empty = this.recents == null || this.recents.isEmpty();
         RoundButton play = RoundButton.text(Style.GOLD, empty ? "plus" : "play",
             Words.of(empty ? "arete.new_world" : "arete.play"), this::play);
-        float playWidth = Math.max(190, play.wants());
-        float top = height - STEP_HEIGHT;
-        this.addRenderableWidget(play.place(width - Look.EDGE - playWidth, top + 14, playWidth, BUBBLE));
+        float playWidth = Math.max(212, play.wants()), top = this.middle + 14;
+        this.addRenderableWidget(play.place(LEFT, top, playWidth, PLAY));
         int count = empty ? 0 : this.recents.size();
-        this.bottomStep = Look.EDGE + playWidth + 18 + count * (BUBBLE + 8);
         for (int i = 0; i < count; i++) {
             int index = i;
             this.addRenderableWidget(new Bubble(this.recents.get(i), () -> this.chosen == index, () -> this.choose(index))
-                .place(width - this.bottomStep + 16 + i * (BUBBLE + 8), top + 14, BUBBLE, BUBBLE));
+                .place(LEFT + playWidth + 18 + i * (BUBBLE + 8), top + (PLAY - BUBBLE) / 2, BUBBLE, BUBBLE));
         }
 
         RoundButton credits = new CreditsButton(() -> this.open(new CreditsAndAttributionScreen(this)));
-        this.addRenderableWidget(credits.place(Look.EDGE + 28, height - Look.EDGE - 34, 250, 16));
+        this.addRenderableWidget(credits.place(LEFT, height - 40, 300, 16));
         this.ping();
     }
 
-    private float nav(float x, String label, Runnable action, boolean active) {
-        RoundButton button = RoundButton.text(Style.BARE, null, Words.of(label), action);
-        float wide = button.wants();
-        this.addRenderableWidget(button.place(x, 15, wide, 40)).active = active;
-        return x + wide + 4;
+    private float tile(float x, String icon, String label, Runnable action, boolean active) {
+        this.addRenderableWidget(new Tile(icon, Words.of(label), action)
+            .place(x, this.middle + 14 + PLAY + 18, TILE, TILE_HEIGHT)).active = active;
+        return x + TILE + 10;
     }
 
     private float small(float x, String icon, String label, Runnable action, boolean active) {
         RoundButton button = RoundButton.icon(Style.BARE, icon, Words.of(label), action);
-        this.addRenderableWidget(button.place(x - 38, 25, 38, 38)).active = active;
+        this.addRenderableWidget(button.place(x - 38, 29, 38, 38)).active = active;
         this.smallLeft = x - 38;
         return x - 42;
     }
@@ -218,17 +226,26 @@ public class AreteTitleScreen extends TitleScreen {
     //#endif
         float gui = Canvas.guiUnit();
         try (Canvas canvas = Canvas.open(graphics)) {
-            Backdrop.draw(canvas);
-            canvas.steps(this.topStep, 70, this.bottomStep, STEP_HEIGHT);
+            Backdrop.picture(canvas);
+            canvas.sideShade(0, 0, canvas.width * 0.62f, canvas.height, Look.fade(Look.PAGE, 0.62f));
+            Backdrop.shadow(canvas);
+        }
+        float feetX, feetY, tall;
+        try (Canvas canvas = Canvas.open(graphics)) {
+            feetX = Backdrop.feetX(canvas);
+            feetY = Backdrop.feetY(canvas);
+            tall = Backdrop.playerHeight(canvas);
+        }
+        this.player.draw(graphics, feetX, feetY, tall, mouseX / gui, mouseY / gui);
+        try (Canvas canvas = Canvas.open(graphics)) {
+            Backdrop.drift(canvas);
+            this.drawName(canvas, feetX, feetY - tall - 30);
             float left = this.smallLeft - 6;
-            canvas.pill(left, 20, canvas.width - Look.EDGE - 8 - left, 48, Look.GLASS);
-            canvas.icon("logo", 42, 35, 32, Look.GOLD);
-            canvas.text("arete", 66, 36, 26, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
+            canvas.pill(left, 24, canvas.width - 28 - left, 48, Look.GLASS);
+            canvas.icon("logo", LEFT + 17, 48, 38, Look.GOLD);
+            canvas.text("arete", LEFT + 46, 49, 30, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
             this.drawChosen(canvas);
         }
-        float width = this.minecraft.getWindow().getWidth() / Canvas.unitNow();
-        float height = this.minecraft.getWindow().getHeight() / Canvas.unitNow();
-        this.player.draw(graphics, width - this.bottomStep / 2 - 20, height - STEP_HEIGHT + 12, 250, mouseX / gui, mouseY / gui);
         // Other mods can put their own things on the title screen too
         for (var child : this.children()) {
             if (child instanceof Renderable thing) {
@@ -241,29 +258,69 @@ public class AreteTitleScreen extends TitleScreen {
         }
     }
 
+    /** Your name with the logo, as others see it in the game. */
+    private void drawName(Canvas canvas, float middle, float y) {
+        String name = this.minecraft.getUser().getName();
+        float wide = canvas.textWidth(name, 16, Letters.SEMI) + 26;
+        float left = middle - wide / 2;
+        canvas.pill(left - 13, y - 16, wide + 26, 32, Look.GLASS);
+        canvas.icon("logo", left + 8, y, 18, Look.GOLD);
+        canvas.text(name, left + 26, y, 16, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
+    }
+
     private void drawChosen(Canvas canvas) {
         Recent recent = this.chosen();
-        float x = Look.EDGE + 28, bottom = canvas.height - Look.EDGE;
-        float room = canvas.width - this.bottomStep - Look.ROUND - x;
+        String title, kind, more = "";
         if (recent == null) {
-            if (this.recents != null) {
-                String first = canvas.fit(Words.get("arete.first"), 50, Letters.WIDE, room);
-                canvas.text(first, x, bottom - 98, 50, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
-                canvas.text(Words.get("arete.first.more"), x, bottom - 58, 17, Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.LEFT);
+            if (this.recents == null) {
+                return;
             }
-            return;
+            title = Words.get("arete.first");
+            kind = Words.get("arete.first.more");
+        } else {
+            title = recent.name;
+            kind = Words.get(recent.world != null ? "menu.singleplayer" : "menu.multiplayer");
+            more = recent.time > 0 ? Recent.ago(recent.time).getString() : "";
+            if (recent.server != null && recent.server.players != null) {
+                kind = Words.get("arete.online", String.format("%,d", recent.server.players.online()));
+                more = recent.server.ping > 0 ? recent.server.ping + " ms" : more;
+            }
         }
         // Long names get smaller before they are cut off
-        float size = Math.clamp(58 * room / canvas.textWidth(recent.name, 58, Letters.WIDE), 34, 58);
-        canvas.text(canvas.fit(recent.name, size, Letters.WIDE, room), x, bottom - 98, size, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
-        String kind = Words.get(recent.world != null ? "menu.singleplayer" : "menu.multiplayer");
-        String more = recent.time > 0 ? Recent.ago(recent.time).getString() : "";
-        if (recent.server != null && recent.server.players != null) {
-            kind = Words.get("arete.online", String.format("%,d", recent.server.players.online()));
-            more = recent.server.ping > 0 ? recent.server.ping + " ms" : more;
+        float size = Math.clamp(64 * this.room / canvas.textWidth(title, 64, Letters.WIDE), 34, 64);
+        canvas.text(canvas.fit(title, size, Letters.WIDE, this.room), LEFT, this.middle - 72, size, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
+        canvas.text(kind, LEFT, this.middle - 22, 18, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
+        canvas.text(more, LEFT + canvas.textWidth(kind, 18, Letters.SEMI) + 12, this.middle - 22, 18, Letters.SEMI, Look.TEXT_SOFT,
+            Canvas.Align.LEFT);
+    }
+
+    /** A click on yourself: you wave. */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        if (super.mouseClicked(event, twice)) {
+            return true;
         }
-        canvas.text(kind, x, bottom - 58, 17, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
-        canvas.text(more, x + canvas.textWidth(kind, 17, Letters.SEMI) + 12, bottom - 58, 17, Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.LEFT);
+        this.player.wave();
+        return false;
+    }
+
+    /** A big round button of glass, with its icon above the word. */
+    private static final class Tile extends RoundButton {
+        private final String picture;
+
+        Tile(String picture, Component label, Runnable action) {
+            super(Style.SOFT, null, label, () -> false, action);
+            this.picture = picture;
+        }
+
+        @Override
+        protected void draw(Canvas canvas) {
+            this.drawFocus(canvas);
+            float middleX = this.left + this.wide / 2, up = 3 * Look.ease(this.glow);
+            canvas.round(this.left, this.top - up, this.wide, this.high, 24, Look.mix(Look.GLASS, Look.fade(Look.CARD_HOVER, 0.92f), this.glow));
+            canvas.icon(this.picture, middleX, this.top - up + 34, 26, Look.mix(Look.TEXT, Look.GOLD, this.glow));
+            canvas.text(this.getMessage().getString(), middleX, this.top - up + 66, 14, Letters.SEMI, Look.TEXT, Canvas.Align.CENTER);
+        }
     }
 
     /** The version, and the line about Mojang that belongs on every title screen. */

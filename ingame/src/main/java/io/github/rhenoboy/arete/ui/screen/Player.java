@@ -5,11 +5,15 @@ import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
 
 /** You, with your own skin. */
 final class Player {
+    /** The body stands a bit to the side, like in the picture that the shadow is from. */
+    private static final float BODY = -14;
+    private static final double WAVE = 2.2;
     private static Supplier<PlayerSkin> skin;
 
     //#if 26.2
@@ -19,8 +23,9 @@ final class Player {
     //$ private final net.minecraft.client.model.player.PlayerModel wide;
     //$ private final net.minecraft.client.model.player.PlayerModel slim;
     //#endif
-    private float turn = 20;
+    private float turn;
     private float look;
+    private long waves = System.nanoTime();
     private long last = System.nanoTime();
 
     Player(Minecraft mc) {
@@ -43,25 +48,50 @@ final class Player {
         return skin.get();
     }
 
-    /** Stands with both feet at floor and turns to the mouse. */
+    /** Raises a hand. */
+    void wave() {
+        this.waves = System.nanoTime();
+    }
+
+    /** Stands with both feet at floor, breathes and looks at the mouse. */
     void draw(GuiGraphicsExtractor graphics, float middle, float floor, float height, float mouseX, float mouseY) {
         long now = System.nanoTime();
-        float step = 1 - (float) Math.exp(-(now - this.last) / 180_000_000.0);
+        float step = 1 - (float) Math.exp(-(now - this.last) / 220_000_000.0);
         this.last = now;
-        float toTurn = Math.clamp((mouseX - middle) / 9, -55, 55);
-        float toLook = Math.clamp((floor - height * 0.85f - mouseY) / 30, -12, 12);
+        float toTurn = Math.clamp((mouseX - middle) / 9, -48, 48);
+        float toLook = Math.clamp((mouseY - floor + height * 0.85f) / 14, -24, 30);
         this.turn += (toTurn - this.turn) * step;
         this.look += (toLook - this.look) * step;
 
         PlayerSkin skin = skin();
         var model = skin.model() == PlayerModelType.SLIM ? this.slim : this.wide;
+        this.pose(model.root(), now);
         float gui = Canvas.guiUnit();
-        // The model is 2 blocks high. There is room around it for when it turns
-        float scale = height * gui / 2;
-        int x0 = Math.round((middle - height * 0.4f) * gui), x1 = Math.round((middle + height * 0.4f) * gui);
-        int y1 = Math.round(floor * gui), y0 = Math.round((floor - height * 1.12f) * gui);
-        float pivot = -0.5f - (y1 - y0) / scale / 2 + 1;
-        graphics.skin(model, skin.body().texturePath(), scale, this.look, this.turn, pivot, x0, y0, x1, y1);
+        // The model is a bit less than 2 blocks high. There is room around it for the hand that waves
+        float scale = height * gui / 1.875f;
+        int x0 = Math.round((middle - height * 0.6f) * gui), x1 = Math.round((middle + height * 0.6f) * gui);
+        int y1 = Math.round((floor + height * 0.06f) * gui), y0 = Math.round((floor - height * 1.3f) * gui);
+        float pivot = -0.5f - (y1 - y0) / scale / 2 + 1 + height * 0.06f * gui / scale;
+        graphics.skin(model, skin.body().texturePath(), scale, -4, BODY + this.turn * 0.25f, pivot, x0, y0, x1, y1);
+    }
+
+    private void pose(ModelPart body, long now) {
+        double time = now / 1e9;
+        ModelPart head = body.getChild("head"), left = body.getChild("left_arm"), right = body.getChild("right_arm");
+        head.yRot = (float) Math.toRadians(this.turn * 0.75f - BODY);
+        head.xRot = (float) Math.toRadians(this.look);
+        head.zRot = (float) (Math.sin(time * 0.6) * 0.025);
+        float breath = (float) Math.sin(time * 1.7);
+        left.zRot = -0.055f - 0.02f * breath;
+        right.zRot = 0.055f + 0.02f * breath;
+        left.xRot = (float) Math.sin(time * 1.1) * 0.045f;
+        right.xRot = -left.xRot;
+        double since = (now - this.waves) / 1e9;
+        if (since < WAVE) {
+            float up = (float) Math.clamp(Math.min(since, WAVE - since) / 0.35, 0, 1);
+            up = up * up * (3 - 2 * up);
+            right.zRot += up * (2.55f + 0.28f * (float) Math.sin(since * 10) - right.zRot);
+        }
     }
 
     /** Your face in a round bubble on the dark edge. */

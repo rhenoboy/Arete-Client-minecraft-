@@ -54,6 +54,11 @@ public final class Social {
         return !SERVICE.isEmpty();
     }
 
+    /** Whether the player wants friends and parties too. */
+    public static boolean on() {
+        return exists() && AreteUi.SETTINGS.friends;
+    }
+
     public static Status status() {
         return status;
     }
@@ -77,6 +82,10 @@ public final class Social {
             return;
         }
         Voice.tick();
+        if (!on()) {
+            forget();
+            return;
+        }
         long now = System.currentTimeMillis();
         if (line != null) {
             line.keep(now);
@@ -85,9 +94,23 @@ public final class Social {
         }
     }
 
+    /** The player turned it off. */
+    private static void forget() {
+        if (line != null || state != null || status != Status.OFF) {
+            if (line != null) {
+                line.close();
+            }
+            line = null;
+            state = null;
+            nextTry = 0;
+            wait = FIRST_WAIT;
+            set(Status.OFF);
+        }
+    }
+
     /** Tries again now instead of later. */
     public static void retry() {
-        if (exists() && line == null) {
+        if (on() && line == null) {
             connect();
         }
     }

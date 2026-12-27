@@ -4,8 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.rhenoboy.arete.ui.hud.Clicks;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
-import io.github.rhenoboy.arete.ui.screen.AreteMenuScreen;
 import io.github.rhenoboy.arete.ui.screen.Backdrop;
+import io.github.rhenoboy.arete.ui.screen.ModsScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -42,13 +42,13 @@ public final class AreteUi implements ClientModInitializer {
             Clicks.tick();
             Social.tick();
             while (PartyScreen.KEY.consumeClick()) {
-                if (mc.gui.screen() == null) {
+                if (Social.on() && mc.gui.screen() == null) {
                     PartyScreen.open(null);
                 }
             }
             while (menu.consumeClick()) {
                 if (mc.gui.screen() == null) {
-                    mc.gui.setScreen(new AreteMenuScreen(null));
+                    mc.gui.setScreen(new ModsScreen(null));
                 }
             }
         });

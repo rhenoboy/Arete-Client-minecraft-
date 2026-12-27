@@ -3,7 +3,7 @@
 The look of Arete Client inside Minecraft: the title screen, loading screen, the way to a world or server, the pause menu,
 round buttons, a small HUD and the logo before names. It is a normal Fabric mod that the launcher installs by itself.
 
-Every part has its own card in the Arete menu (Right Shift, or the sliders on the title screen) and can be turned off. Then
+Every part has its own card in the Mods screen (Right Shift, or Mods on the title screen) and can be turned off. Then
 Minecraft's own screen comes back.
 
 | Folder | What it does |
@@ -12,6 +12,7 @@ Minecraft's own screen comes back.
 | `screen` | Arete's own screens |
 | `hud` | What you see while you play, and the logo before names |
 | `party` | Friends and the party, with the small online service in [`service`](../service) |
+| `mods` | The list of mods, their settings, and asking the launcher to turn them on or off |
 | `mixin` | Hangs all of it in Minecraft |
 
 The words on Arete's own screens are always English, whatever language Minecraft is set to (`Words`).
@@ -49,5 +50,5 @@ Raise `VERSION` for every change that goes to players. The mod list on `main` is
 ## Where things come from
 
 The code is GPL-3.0-only, like the launcher. The letters are Google Sans Flex (SIL Open Font License, copied from the
-launcher together with its licence), the pictures behind the menus are the launcher's own, and `icons.py` makes the icons
-from the launcher's.
+launcher together with its licence), the places in `scenes` are pictures made in the game itself for this mod, and
+`icons.py` makes the icons from the launcher's.

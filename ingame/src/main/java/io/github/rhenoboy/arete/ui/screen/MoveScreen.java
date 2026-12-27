@@ -38,8 +38,8 @@ public class MoveScreen extends Screen {
     private static HudPart at(float x, float y, float width, float height) {
         HudPart found = null;
         for (HudPart part : HudPart.values()) {
-            float left = part.place().x * (width - part.width), top = part.place().y * (height - part.height);
-            if (part.place().on && x >= left && x < left + part.width && y >= top && y < top + part.height) {
+            float left = part.place().x * (width - part.wide()), top = part.place().y * (height - part.high());
+            if (part.isOn() && x >= left && x < left + part.wide() && y >= top && y < top + part.high()) {
                 found = part;
             }
         }
@@ -54,8 +54,8 @@ public class MoveScreen extends Screen {
         float gui = Canvas.guiUnit(), x = (float) event.x() / gui, y = (float) event.y() / gui;
         this.held = at(x, y, this.width / gui, this.height / gui);
         if (this.held != null) {
-            this.gripX = x - this.held.place().x * (this.width / gui - this.held.width);
-            this.gripY = y - this.held.place().y * (this.height / gui - this.held.height);
+            this.gripX = x - this.held.place().x * (this.width / gui - this.held.wide());
+            this.gripY = y - this.held.place().y * (this.height / gui - this.held.high());
         }
         return this.held != null;
     }
@@ -66,7 +66,7 @@ public class MoveScreen extends Screen {
             return super.mouseDragged(event, dx, dy);
         }
         float gui = Canvas.guiUnit();
-        float roomX = this.width / gui - this.held.width, roomY = this.height / gui - this.held.height;
+        float roomX = this.width / gui - this.held.wide(), roomY = this.height / gui - this.held.high();
         this.held.place().x = snap((float) event.x() / gui - this.gripX, roomX) / roomX;
         this.held.place().y = snap((float) event.y() / gui - this.gripY, roomY) / roomY;
         return true;
@@ -115,14 +115,14 @@ public class MoveScreen extends Screen {
             HudPart over = this.held != null ? this.held : at(mouseX / gui, mouseY / gui, canvas.width, canvas.height);
             boolean any = false;
             for (HudPart part : HudPart.values()) {
-                if (part.place().on) {
+                if (part.isOn()) {
                     any = true;
                     float x = part.x(canvas), y = part.y(canvas);
                     if (part == over) {
-                        canvas.round(x - 5, y - 5, part.width + 10, part.height + 10, 22, Look.GOLD);
-                        canvas.round(x - 2, y - 2, part.width + 4, part.height + 4, 19, Look.PAGE);
+                        canvas.round(x - 5, y - 5, part.wide() + 10, part.high() + 10, 22, Look.GOLD);
+                        canvas.round(x - 2, y - 2, part.wide() + 4, part.high() + 4, 19, Look.PAGE);
                     }
-                    part.preview(canvas, x, y);
+                    part.preview(canvas, x, y, part.place().size);
                 }
             }
             canvas.text(Words.get(any ? "arete.move.how" : "arete.move.none"), canvas.width / 2, canvas.height / 2 - 26, 22,

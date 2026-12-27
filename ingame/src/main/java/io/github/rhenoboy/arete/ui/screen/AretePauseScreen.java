@@ -6,6 +6,8 @@ import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.mixin.PauseScreenAccess;
+import io.github.rhenoboy.arete.ui.party.PartyScreen;
+import io.github.rhenoboy.arete.ui.party.Social;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -68,10 +70,10 @@ public class AretePauseScreen extends PauseScreen {
         choices.add(this.worldChoice());
         ((PauseScreenAccess) this).arete$customAdditions().ifPresent(dialog -> choices.add(new Choice("link", "arete.server_links",
             () -> this.minecraft.player.connection.showDialog((net.minecraft.core.Holder<net.minecraft.server.dialog.Dialog>) dialog, this))));
-        if (Links.hasMods()) {
-            choices.add(new Choice("mods", "arete.mods", () -> this.open(Links.mods(this))));
+        if (Social.on()) {
+            choices.add(new Choice("party", "arete.party", () -> PartyScreen.open(this)));
         }
-        choices.add(new Choice("sliders", "arete.menu", () -> this.open(new AreteMenuScreen(this))));
+        choices.add(new Choice("mods", "arete.mods", () -> this.open(new ModsScreen(this))));
         choices.add(new Choice("options", "options.title", () -> this.open(new OptionsScreen(this, this.minecraft.options
             //#if 26.3
             //#else
