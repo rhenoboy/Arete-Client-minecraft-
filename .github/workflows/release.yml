@@ -1,0 +1,28 @@
+name: Release
+
+# Publishes a new version for every player. It only runs when someone presses "Run workflow".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # make the release
+  actions: read # fetch the installer of the Windows build
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Publish the version in Cargo.toml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: ./tools/release.sh
