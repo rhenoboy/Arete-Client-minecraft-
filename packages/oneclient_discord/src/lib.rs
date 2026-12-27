@@ -4,13 +4,11 @@ use std::time::{Duration, Instant};
 use discord_rich_presence::activity::{Activity, Assets, Button, Timestamps};
 use discord_rich_presence::{DiscordIpc, DiscordIpcClient};
 
-use oneclient_common::constants::DISCORD_CLIENT_ID;
+use oneclient_common::constants::{DISCORD_CLIENT_ID, DISCORD_IMAGE_URL};
 
 const RECONNECT_BACKOFF: Duration = Duration::from_secs(60);
 
 const IDLE_POLL: Duration = Duration::from_secs(3600);
-
-const LARGE_IMAGE: &str = "arete";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RpcStrings {
@@ -188,7 +186,7 @@ impl Worker {
             Presence::Playing {
                 cluster,
                 mc_version,
-            } => format!("{cluster} ({mc_version})"),
+            } => playing_state(cluster, mc_version),
         };
 
         let activity = Activity::new()
@@ -197,7 +195,7 @@ impl Worker {
             .timestamps(Timestamps::new().start(self.presence_since))
             .assets(
                 Assets::new()
-                    .large_image(LARGE_IMAGE)
+                    .large_image(DISCORD_IMAGE_URL)
                     .large_text("Arete Client"),
             )
             .buttons(vec![Button::new(
@@ -254,5 +252,29 @@ impl Worker {
         let _ = self.client.clear_activity();
         let _ = self.client.close();
         self.connected = false;
+    }
+}
+
+/// Most names already have the version in them, like "26.3 Fabric"
+fn playing_state(cluster: &str, mc_version: &str) -> String {
+    if cluster.split_whitespace().any(|word| word == mc_version) {
+        cluster.to_owned()
+    } else {
+        format!("{cluster} ({mc_version})")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::playing_state;
+
+    #[test]
+    fn the_version_is_shown_once() {
+        assert_eq!(playing_state("26.3 Fabric", "26.3"), "26.3 Fabric");
+        assert_eq!(playing_state("Survival", "26.3"), "Survival (26.3)");
+        assert_eq!(
+            playing_state("1.21.11 Fabric", "1.21.1"),
+            "1.21.11 Fabric (1.21.1)"
+        );
     }
 }

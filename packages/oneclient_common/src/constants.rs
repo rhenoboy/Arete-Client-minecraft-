@@ -12,11 +12,14 @@ pub const CURSEFORGE_API_KEY: &str = match option_env!("ARETE_CURSEFORGE_API_KEY
     Some(key) => key,
     None => "",
 };
-/// Empty turns Discord presence off
+/// The Discord app of Arete Client, public by design. Discord shows the name of this app as the
+/// game, so whoever makes their own version needs their own. Empty turns Discord presence off
 pub const DISCORD_CLIENT_ID: &str = match option_env!("ARETE_DISCORD_CLIENT_ID") {
     Some(id) => id,
-    None => "",
+    None => "1586756993584996414",
 };
+/// Discord loads this picture itself, so it has to be a public address
+pub const DISCORD_IMAGE_URL: &str = "https://raw.githubusercontent.com/rhenoboy/Arete-Client-minecraft-/main/data/arete/discord/logo.png";
 
 pub const HOMEPAGE_URL: &str = "https://github.com/rhenoboy/Arete-Client-minecraft-";
 
