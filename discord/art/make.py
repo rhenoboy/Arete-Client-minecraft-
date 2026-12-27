@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Draws the moving banner of every channel and the icons the bot uses in its messages.
 
-A banner is a real Minecraft picture from data/arete/versions/art behind the rounded steps of
-the launcher. The dot of the logo hops down the steps and back up.
+A banner is one real Minecraft picture from data/arete/versions/art. The rounded steps of the
+launcher lie over it like colored glass. The dot of the logo hops down the steps and back up.
 
 Needs: pip install pillow cairosvg, and ffmpeg.
 Run from anywhere: python3 discord/art/make.py [banner ...]
@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 import cairosvg
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -28,23 +28,24 @@ GOLD, CREAM = "#F4B942", "#FBF6EA"
 
 W, H, S = 960, 240, 2  # size, and how much bigger it is drawn
 FPS, SECONDS = 25, 3.6
-STEPS = [(500, 72), (604, 128), (708, 184)]  # where every step ends, and how high it is
-EDGE, ROUND = 396, 24
+STEPS = [(470, 66), (578, 124), (686, 182)]  # where every step ends, and how high it is
+EDGE, ROUND = 362, 24  # where the first hop lands, and how round the corners are
+MIDDLE = 153  # height of the title
 BALL = 13
 
-# name: title, color, picture, and which part of it (middle x and y, and zoom)
+# name: title, the two colors of the glass, picture, and which part of it (middle x and y, and zoom)
 BANNERS = {
-    "welcome": ("Welcome", "#7A4A2B", "26.3", 0.62, 0.52, 1.0),
-    "rules": ("Rules", "#47632F", "1.8.9", 0.55, 0.62, 1.15),
-    "roles": ("Your pings", "#7B4A72", "26.1.2", 0.45, 0.62, 1.15),
-    "announcements": ("News", "#4B5488", "26.4.1", 0.40, 0.60, 1.05),
-    "releases": ("Releases", "#934A28", "1.21.1", 0.45, 0.45, 1.0),
-    "safe": ("Is it safe?", "#1F6660", "1.21.11", 0.62, 0.52, 1.1),
-    "general": ("General", "#3F6B52", "1.8.9", 0.70, 0.40, 1.5),
-    "screenshots": ("Screenshots", "#7D5C1B", "26.2", 0.62, 0.60, 1.05),
-    "ideas": ("Ideas", "#6A4E8C", "default", 0.70, 0.60, 1.4),
-    "help": ("Help", "#2F5F8A", "1.21.11", 0.72, 0.30, 1.3),
-    "bugs": ("Bug reports", "#8B3A34", "26.3", 0.75, 0.75, 1.6),
+    "welcome": ("Welcome", "#5B3A6E", "#E08A4A", "26.3", 0.50, 0.50, 1.0),
+    "rules": ("Rules", "#1E5A50", "#8FA63F", "1.8.9", 0.50, 0.62, 1.0),
+    "roles": ("Your pings", "#5A3F86", "#E58BB0", "26.1.2", 0.90, 0.62, 1.25),
+    "announcements": ("News", "#2F4A8F", "#C58FC4", "26.4.1", 0.50, 0.66, 1.0),
+    "releases": ("Releases", "#6A2E3E", "#E0803C", "1.21.1", 0.50, 0.50, 1.0),
+    "safe": ("Is it safe?", "#12505E", "#4FAE7C", "1.21.11", 0.50, 0.50, 1.0),
+    "general": ("General", "#2B5F7A", "#7DB36A", "1.8.9", 0.80, 0.42, 1.35),
+    "screenshots": ("Screenshots", "#4C4A2A", "#E0A030", "26.2", 0.50, 0.48, 1.0),
+    "ideas": ("Ideas", "#4A3A8C", "#D78AC8", "default", 0.0, 0.55, 1.3),
+    "help": ("Help", "#24508F", "#5FB4C9", "1.21.11", 0.75, 0.30, 1.2),
+    "bugs": ("Bug reports", "#6E2A48", "#E0684A", "26.3", 0.90, 0.80, 1.4),
 }
 
 
@@ -56,8 +57,7 @@ def icon(name, color, size):
 
 def photo(name, x, y, zoom):
     image = Image.open(PHOTOS / f"{name}.jpg").convert("RGB")
-    # The part right of the panel is what people see, so the picture is only as wide as that
-    width, height = (W - EDGE) * S, H * S
+    width, height = W * S, H * S
     scale = zoom * width / image.width
     image = image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
     left = min(max(round(image.width * x - width / 2), 0), image.width - width)
@@ -69,7 +69,6 @@ def steps_mask():
     """The panel with its steps, every corner round, also the inner ones."""
     mask = Image.new("L", (W * S, H * S), 0)
     draw = ImageDraw.Draw(mask)
-    draw.rectangle((0, 0, EDGE * S, H * S), fill=255)
     for right, top in STEPS:
         draw.rectangle((0, top * S, right * S, H * S), fill=255)
     # Blurring and cutting at the middle rounds inner and outer corners alike
@@ -77,27 +76,46 @@ def steps_mask():
     big.paste(mask.crop((0, 0, W * S, 1)).resize((W * S, 200)), (200, 0))
     big.paste(mask.crop((0, H * S - 1, W * S, H * S)).resize((W * S, 200)), (200, H * S + 200))
     big.paste(mask, (200, 200))
-    big.paste(255, (0, 0, 200, H * S + 400))
+    big.paste(big.crop((200, 0, 201, H * S + 400)).resize((200, H * S + 400)), (0, 0))
     big = big.filter(ImageFilter.GaussianBlur(ROUND * S / 2.2)).point(lambda v: min(255, max(0, (v - 128) * 14 + 128)))
     return big.crop((200, 200, 200 + W * S, 200 + H * S))
 
 
+def glass(image, left, right):
+    """The picture out of focus, with a color that changes from one side of the steps to the other."""
+    far = STEPS[-1][0] * S
+    soft = image.resize((W, H), Image.BOX).filter(ImageFilter.GaussianBlur(6)).resize(image.size, Image.BICUBIC)
+    slope = Image.linear_gradient("L").rotate(90).resize((far, H * S))
+    slope = ImageOps.mirror(slope) if slope.getpixel((0, 0)) > 128 else slope
+    ramp = Image.new("L", image.size, 255)
+    ramp.paste(slope, (0, 0))
+    tint = Image.composite(Image.new("RGB", image.size, right), Image.new("RGB", image.size, left), ramp)
+    colored = Image.blend(soft, tint, 0.42)
+    # Darker at the left, where the title is
+    dark = ramp.point(lambda v: round(80 * (1 - v / 255)) + 26)
+    colored.paste("#17151A", (0, 0), dark)
+    return colored
+
+
 def background(name):
-    title, color, picture, x, y, zoom = BANNERS[name]
-    image = Image.new("RGB", (W * S, H * S), color)
-    image.paste(photo(picture, x, y, zoom), (EDGE * S, 0))
+    title, left, right, picture, x, y, zoom = BANNERS[name]
+    image = photo(picture, x, y, zoom)
     mask = steps_mask()
-    shadow = mask.filter(ImageFilter.GaussianBlur(14 * S)).point(lambda v: v * 0.45)
+    panel = glass(image, left, right)
+    shadow = mask.filter(ImageFilter.GaussianBlur(12 * S)).point(lambda v: v * 0.4)
     image.paste("#17151A", (0, 0), shadow)
-    image.paste(color, (0, 0), mask)
+    # A thin light edge, like glass has
+    image.paste(Image.blend(panel, Image.new("RGB", image.size, CREAM), 0.45), (0, 0), mask)
+    inside = ImageChops.offset(mask, -round(1.5 * S), round(1.5 * S))
+    image.paste(panel, (0, 0), ImageChops.darker(mask, inside))
 
     draw = ImageDraw.Draw(image)
-    middle, radius = (84 * S, 120 * S), 40 * S
+    middle, radius = (84 * S, MIDDLE * S), 40 * S
     draw.ellipse((middle[0] - radius, middle[1] - radius, middle[0] + radius, middle[1] + radius), fill="#17151A")
     drawing = icon(name, GOLD, 40 * S)
     image.paste(drawing, (middle[0] - 20 * S, middle[1] - 20 * S), drawing)
     font = ImageFont.truetype(str(FONT), 41 * S)
-    draw.text((146 * S, 120 * S), title, font=font, fill=CREAM, anchor="lm")
+    draw.text((146 * S, MIDDLE * S), title, font=font, fill=CREAM, anchor="lm")
     return image
 
 
