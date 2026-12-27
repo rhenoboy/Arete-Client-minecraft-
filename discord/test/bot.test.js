@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { afterEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { BOT_PERMISSIONS, CATEGORIES, LOOK, P, PANELS } from '../src/layout.js';
-import { releaseMessage } from '../src/releases.js';
+import { BOT_PERMISSIONS, CATEGORIES, LAUNCH, LOOK, OUT, P, PANELS } from '../src/layout.js';
+import { downloads, releaseMessage } from '../src/releases.js';
 import worker, { forgetApp } from '../src/worker.js';
 import { BOT, GUILD, HELPER, OWNER, PLAYER, fakeDiscord } from './fake-discord.js';
 
@@ -24,13 +24,13 @@ afterEach(() => {
 });
 
 // Runs the Worker behind a normal web server, connected to the fake Discord
-async function start({ permissions = BOT_PERMISSIONS, token = 'good' } = {}) {
+async function start({ permissions = BOT_PERMISSIONS, token = 'good', out = true } = {}) {
   forgetApp();
   const discord = await fakeDiscord({ botPermissions: permissions });
   const { world } = discord;
   const pending = [];
   const env = {
-    DISCORD_TOKEN: token, DISCORD_API: discord.url, GITHUB_API: discord.url, GITHUB_WEB: discord.url,
+    OUT: out, DISCORD_TOKEN: token, DISCORD_API: discord.url, GITHUB_API: discord.url, GITHUB_WEB: discord.url,
     ASSETS: { fetch: async (url) => new Response(readFileSync(new URL(`../public${new URL(url).pathname}`, import.meta.url))) },
   };
   const server = createServer(async (request, response) => {
@@ -56,8 +56,9 @@ async function start({ permissions = BOT_PERMISSIONS, token = 'good' } = {}) {
   return {
     discord, world, env, address, home, settle,
     tick: (minute = 0) => worker.scheduled({ scheduledTime: minute * 60_000 }, env),
-    // A whole server takes two runs, and the last one puts the numbers in
+    // A whole server takes three runs, and the last one puts the numbers in
     build: async () => {
+      await worker.scheduled({}, env);
       await worker.scheduled({}, env);
       await worker.scheduled({}, env);
       await worker.scheduled({}, env);
@@ -97,7 +98,7 @@ test('a wrong or missing token is explained', async () => {
 
 test('an empty server is built by itself, and no run costs more than the free plan allows', async () => {
   const { world, tick, channel, role, address, panel } = await start();
-  for (let run = 0; run < 2; run++) {
+  for (let run = 0; run < 3; run++) {
     world.requests.length = 0;
     await tick();
     assert.ok(world.requests.length <= 48, `${world.requests.length} requests`);
@@ -112,6 +113,9 @@ test('an empty server is built by itself, and no run costs more than the free pl
   assert.equal(world.guild.system_channel_flags & 1, 0);
   assert.equal(BigInt(role('@everyone').permissions) & P.MentionEveryone, 0n);
   assert.deepEqual(world.members[OWNER], [role('Founder').id]);
+  assert.ok(world.members[BOT].includes(role('Official bot').id));
+  assert.ok(world.profile.banner);
+  assert.match(world.app.description, /clean and fast/);
 
   const denied = (name) => BigInt(channel(name).permission_overwrites.find((o) => o.id === GUILD)?.deny ?? 0);
   assert.ok(denied('welcome') & P.SendMessages);
@@ -160,7 +164,7 @@ test('a server with the first look gets the new one, and keeps its channels', as
   world.channels.unshift({ id: '9', name: 'jk', type: 0 });
   world.emojis = [];
 
-  for (let run = 0; run < 4; run++) {
+  for (let run = 0; run < 5; run++) {
     world.requests.length = 0;
     await tick();
     assert.ok(world.requests.length <= 48, `${world.requests.length} requests`);
@@ -178,6 +182,56 @@ test('a server with the first look gets the new one, and keeps its channels', as
   assert.equal(world.messages.length, Object.keys(PANELS).length);
   assert.ok(role('Founder').colors.secondary_color);
   assert.doesNotMatch(JSON.stringify(world.messages), /undefined/);
+});
+
+test('a bug report comes from a form, gets its own thread, and the team says how far it is', async () => {
+  const { world, build, press, channel, panel, discord, settle, role } = await start();
+  await build();
+  const { id } = channel('bug-reports');
+  assert.equal(buttons(panel('bugs')).length, 3);
+  const form = await discord.press('bug-new:game', PLAYER, id);
+  assert.equal(form.data.components.length, 5);
+  assert.ok(form.data.components.every((c) => c.label.length <= 45 && (c.description ?? '').length <= 100));
+  world.files['/files/a'] = Buffer.from('picture');
+  const files = { 7: { filename: 'my shot.png', content_type: 'image/png', size: 7, url: `${discord.url}/files/a` }, 8: { filename: 'x.zip', size: 9e9, url: `${discord.url}/files/b` } };
+  const send = async (more = {}) => {
+    await discord.submit('bug-send:game', PLAYER, { title: 'It closes', version: ['26.3'], did: 'I pressed Play', happened: 'It closed', files: ['7', '8'], ...more }, id, files);
+    await settle();
+    return world.replies.at(-1).content;
+  };
+  assert.match(await send({ did: 'join discord.gg/abc' }), /invite/);
+  assert.match(await send(), /Your report is in/);
+  assert.match(await send(), /Wait a minute/);
+  const report = world.messages.filter((m) => m.channel_id === id).at(-1);
+  const [thread] = world.threads;
+  assert.equal(thread.id, report.id);
+  assert.deepEqual(world.uploads.map((u) => [u.to, u.name]), [[thread.id, '1-my_shot.png']]);
+  assert.match(JSON.stringify(world.messages.at(-1)), /1 of the files did not fit/);
+
+  assert.match(await press('bug-state:fixed', PLAYER, id, { message: report }), /Only the team/);
+  world.members[HELPER].push(role('Team').id);
+  const changed = await discord.press('bug-state:fixed', HELPER, id, { message: { ...report, id: report.id } });
+  await settle();
+  assert.equal(changed.type, 7);
+  assert.match(JSON.stringify(changed.data.components), /Status\*\*  Fixed/);
+  assert.match(JSON.stringify(world.messages.at(-1).components), /<@1001> this is fixed/);
+  assert.ok(thread.archived);
+  assert.match(JSON.stringify((await discord.press('quick', PLAYER, id)).data), /Quick answers/);
+  assert.deepEqual(world.refused, []);
+});
+
+test('an open bug channel becomes one for reports, without losing what is in it', async () => {
+  const { world, build, tick, channel } = await start();
+  await build();
+  const bugs = channel('bug-reports');
+  bugs.permission_overwrites = [];
+  channel('bot-log').topic = 'Look 3.';
+  world.messages.push({ id: '9999', channel_id: bugs.id, content: 'an old report', author: { id: PLAYER } });
+  for (let i = 0; i < 3; i++) await tick();
+  assert.ok(BigInt(bugs.permission_overwrites.find((o) => o.id === GUILD).deny) & P.SendMessages);
+  assert.ok(BigInt(bugs.permission_overwrites.find((o) => o.id === BOT).allow) & P.CreatePublicThreads);
+  assert.ok(world.messages.some((m) => m.id === '9999'));
+  assert.deepEqual(world.refused, []);
 });
 
 test('once the owner turns Community on, the bot fills in the rest, once', async () => {
@@ -210,6 +264,7 @@ test('a server that rheno filled is only changed by /setup', async () => {
   assert.match(await command('setup', PLAYER), /Only the owner/);
   assert.equal(world.channels.length, 1);
   assert.match(await command('setup', OWNER), /go on by myself/);
+  await tick();
   await tick();
   assert.match(await command('setup', OWNER), /already in place[\s\S]*ready/);
   assert.equal(world.channels[0].name, 'my-own');
@@ -244,13 +299,22 @@ test('ping buttons turn a role on and off', async () => {
   assert.deepEqual(world.members[PLAYER], []);
 });
 
+const openAs = async (discord, settle, form, channelId, fields = {}, files = {}) => {
+  await discord.submit(form, PLAYER, { question: 'It closes', version: ['26.3'], files: Object.keys(files), ...fields }, channelId, files);
+  await settle();
+};
+
 test('a ticket is a private channel, opens once, and only the right people can close it', async () => {
-  const { world, build, press, channel, role, panel, discord } = await start();
+  const { world, build, press, channel, role, panel, discord, settle } = await start();
   await build();
   const help = channel('help');
   const { custom_id: button } = buttons(panel('help'))[0];
-  assert.match(await press(button, PLAYER, help.id), /is open/);
+  const form = await discord.press(button, PLAYER, help.id);
+  assert.equal(form.type, 9);
+  await openAs(discord, settle, form.data.custom_id, help.id);
+  assert.match(world.replies.at(-1).content, /is open/);
   const ticket = channel('ticket-player');
+  assert.match(ticket.topic, /^Crash or won't start/);
   assert.equal(ticket.parent_id, help.parent_id);
   const of = (id) => ticket.permission_overwrites.find((o) => o.id === id);
   assert.ok(BigInt(of(GUILD).deny) & P.ViewChannel);
@@ -259,7 +323,8 @@ test('a ticket is a private channel, opens once, and only the right people can c
   assert.deepEqual(hello.allowed_mentions, { parse: [], users: [PLAYER], roles: [role('Team').id] });
   assert.match(await press(button, PLAYER, help.id), /already have/);
 
-  const { custom_id: close } = buttons(hello)[0];
+  assert.match(await press('ticket-take', PLAYER, ticket.id), /Only the team/);
+  const { custom_id: close } = buttons(hello)[1];
   assert.match(await press(close, HELPER, ticket.id), /Only the team/);
   assert.match(await press(close.replace('close', 'close-now'), HELPER, ticket.id), /Only the team/);
   const ask = await discord.press(close, PLAYER, ticket.id);
@@ -271,8 +336,8 @@ test('a ticket is a private channel, opens once, and only the right people can c
 async function startTicket(says = () => {}) {
   const all = await start();
   await all.build();
-  const { world, press, channel, panel, discord, settle } = all;
-  await press(buttons(panel('help'))[0].custom_id, PLAYER, channel('help').id);
+  const { world, channel, discord, settle } = all;
+  await openAs(discord, settle, 'ticket-send:signin', channel('help').id, { question: 'My first question' });
   const ticket = channel('ticket-player');
   const say = (who, content, extra) => world.messages.push({
     id: snowflake(1000, world.messages.length), channel_id: ticket.id, type: 0, content, attachments: [], embeds: [],
@@ -306,6 +371,7 @@ test('closing a ticket sends the whole conversation as a PDF, and then deletes t
   assert.equal(sent(channel('ticket-logs').id).length, 3);
   assert.ok(sent(`dm-${PLAYER}`)[1].bytes.equals(Buffer.from('the log')));
   assert.match(sent(`dm-${PLAYER}`)[2].bytes.toString(), /Alex: Hi @Steve 😀 Привет 日本/);
+  assert.match(sent(`dm-${PLAYER}`)[2].bytes.toString(), /^.*Steve: My first question/, 'the form is in it too');
   const pdf = sent(`dm-${PLAYER}`)[0].bytes;
   assert.ok(pdf.includes(jpeg));
   // The table at the end says exactly where everything starts
@@ -374,11 +440,21 @@ test('the numbers at the top follow the server, and are never guessed', async ()
   env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async () => Response.json(live) }) };
   await tick(1);
   assert.deepEqual(names(), ['👥 Members: 12', '🟢 3  ⛔ 1  🌙 2', '🔊 In voice: 4']);
-  live = { connected: false };
+  live = { connected: false, lostFor: 30_000 };
+  await tick(6);
+  assert.equal(names()[2], '🔊 In voice: 4', 'a short break changes nothing');
+  live = { connected: false, lostFor: 3_600_000 };
   await tick(2);
   assert.equal(names()[2], '🔊 In voice: 4', 'Discord allows a new name only now and then');
   await tick(6);
   assert.deepEqual(names(), NUMBERS);
+});
+
+test('downloads count the installer only, and are unknown without GitHub', () => {
+  const file = (name, download_count) => ({ name, download_count });
+  assert.equal(downloads([{ assets: [file('Arete-Client-Setup.exe', 5), file('notes.txt', 90)] }, { assets: [file('Setup.exe', 2)] }]), 7);
+  assert.equal(downloads([{ name: 'from the feed' }]), undefined);
+  assert.equal(downloads([]), undefined);
 });
 
 test('only recent releases are posted, once, and ping only who asked', async () => {
@@ -390,6 +466,29 @@ test('only recent releases are posted, once, and ping only who asked', async () 
   await tick();
   assert.deepEqual(posted().map((m) => m.components[0].components[0].content.match(/Arete \d/)[0]), ['Arete 2', 'Arete 3']);
   assert.deepEqual(posted()[0].allowed_mentions, { parse: [], roles: [role('Release pings').id] });
+});
+
+test('as long as Arete is not out, no release is posted, and an early post goes away', async () => {
+  const { world, env, tick, build, discord, channel, command } = await start();
+  await build();
+  const about = () => world.messages.filter((m) => m.channel_id === channel('releases').id);
+  world.releases = [discord.release(1)];
+  await tick();
+  assert.equal(about().length, 2);
+  env.OUT = false;
+  channel('bot-log').topic = 'Look 3.';
+  await build();
+  await tick();
+  assert.equal(about().length, 1);
+  assert.match(JSON.stringify(about()[0].components), /banner-releases/);
+  assert.match(await command('download', PLAYER), /not out yet/);
+  // On the day itself, also a release of weeks ago is posted once
+  env.OUT = true;
+  world.releases = [discord.release(2, 20), discord.release(1, 30)];
+  await tick();
+  await tick();
+  assert.equal(about().length, 2);
+  assert.match(JSON.stringify(about()[1].components), /Arete 2/);
 });
 
 test('/download gives the newest version, or says there is none', async () => {
@@ -439,7 +538,7 @@ test('the admin panel is hidden, and its buttons only work for the team', async 
   assert.equal(panel('admin').channel_id, place.id);
   assert.ok(BigInt(place.permission_overwrites.find((o) => o.id === GUILD).deny) & P.ViewChannel);
   const before = world.requests.length;
-  const ids = [...buttons(panel('admin')).map((b) => b.custom_id), `admin:timeout:${OWNER}:600`, `admin:team:${PLAYER}:on`, 'admin:lock-now:on', 'admin:clean-now:1:50', 'admin:news-post:ping'];
+  const ids = [...buttons(panel('admin')).map((b) => b.custom_id), `admin:timeout:${OWNER}:600`, `admin:team:${PLAYER}:on`, 'admin:lock-now:on', 'admin:clean-now:1:50', 'admin:news-post:ping', 'admin:event-make:0:86400'];
   for (const id of ids) assert.match((await discord.press(id, PLAYER, '1')).data.content, /Only the team/);
   assert.match((await discord.submit('admin:news-preview', PLAYER, { title: 'a', text: 'b' })).data.content, /Only the team/);
   assert.equal(world.requests.length, before);
@@ -466,6 +565,75 @@ test('news is shown first, and then posted with or without a ping', async () => 
   assert.ok(!buttons(wrong.data).some((b) => b.style === 5));
 });
 
+test('an event is shown first, and then made with a picture and a link', async () => {
+  const { world, discord, use, logged, tick } = await startAdmin();
+  const fields = { title: 'Arete is here', text: 'Clean and fast.', link: 'https://example.com', starts: ['0'], lasts: ['86400'] };
+  const form = (await use('admin:event')).first;
+  assert.deepEqual(form.data.components.map((c) => c.component.custom_id), Object.keys(fields));
+  const preview = await discord.submit('admin:event-preview', HELPER, fields);
+  assert.match(JSON.stringify(preview.data), /\/event\.jpg.*Arete is here.*Clean and fast.*Starts now/);
+  const message = JSON.parse(JSON.stringify(preview.data), (key, value) => (value?.type ? { ...value, id: 1 } : value));
+  const [make] = buttons(preview.data).filter((b) => b.custom_id?.startsWith('admin:event-make'));
+  assert.match((await use(make.custom_id, HELPER, { message })).last, /turn on \*\*Create Events/);
+  assert.equal(world.events.length, 0);
+  world.mayMakeEvents = true;
+  assert.match((await use(make.custom_id, HELPER, { message })).last, /discord\.com\/events\//);
+  const [event] = world.events;
+  assert.deepEqual([event.name, event.description, event.entity_metadata.location, event.status], ['Arete is here', 'Clean and fast.', 'https://example.com', 2]);
+  assert.equal(Date.parse(event.scheduled_end_time) - Date.parse(event.scheduled_start_time), 86_400_000);
+  assert.match(logged(), /made the event/);
+  const wrong = await discord.submit('admin:event-preview', HELPER, { ...fields, link: 'javascript:alert(1)' });
+  assert.match(JSON.stringify(wrong.data), /has to start with https/);
+  const later = await discord.submit('admin:event-preview', HELPER, { ...fields, starts: ['86400'] });
+  assert.match(JSON.stringify(later.data), /Starts <t:/);
+  const always = await discord.submit('admin:event-preview', HELPER, { ...fields, link: '', lasts: ['always'] });
+  assert.match(JSON.stringify(always.data), /github\.com.*stays until someone ends it/);
+  await use('admin:event-make:0:always', HELPER, { message: always.data });
+  const days = (one) => (Date.parse(one.scheduled_end_time) - Date.now()) / 86_400_000;
+  assert.ok(days(world.events[1]) > 29);
+  for (const one of world.events) one.scheduled_end_time = new Date(Date.parse(one.scheduled_end_time) - 20 * 86_400_000).toISOString();
+  world.events[1].scheduled_start_time = new Date(Date.now() - 20 * 86_400_000).toISOString();
+  const short = world.events[0].scheduled_end_time;
+  await tick(7);
+  assert.ok(days(world.events[1]) > 29, 'an event that lasts always gets a new end');
+  assert.equal(world.events[0].scheduled_end_time, short);
+});
+
+test('the bot makes the event for the launch once, as soon as it may, and moves it with the launch', { skip: OUT || Date.parse(LAUNCH ?? 0) < Date.now() }, async () => {
+  const { world, env, build, tick } = await start();
+  await build();
+  const made = {};
+  env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async (url, { body } = {}) => {
+    if (!url.endsWith('/made')) return Response.json({ connected: false, lostFor: 0 });
+    const { name, done } = JSON.parse(body);
+    if (done) made[name] = true;
+    return Response.json({ made: Boolean(made[name]) });
+  } }) };
+  await tick(1);
+  assert.equal(world.events.length, 0);
+  const mine = world.roles.find((r) => r.name === 'Arete Client');
+  mine.tags = { bot_id: BOT };
+  mine.permissions = String(BigInt(mine.permissions) | (1n << 44n));
+  world.mayMakeEvents = true;
+  await tick(1);
+  await tick(2);
+  assert.equal(world.events.length, 1);
+  assert.equal(Date.parse(world.events[0].scheduled_start_time), Date.parse(LAUNCH));
+  assert.equal(Date.parse(world.events[0].scheduled_end_time) - Date.parse(LAUNCH), 86_400_000);
+  assert.equal(world.events[0].name, 'Arete is coming soon');
+  // Made for another moment by an older version of the bot
+  for (const name of Object.keys(made)) delete made[name];
+  const before = world.events[0].id;
+  world.events[0].scheduled_start_time = new Date(Date.parse(LAUNCH) + 93_600_000).toISOString();
+  await tick(3);
+  assert.deepEqual(world.events.map((e) => e.id), [before]);
+  assert.equal(Date.parse(world.events[0].scheduled_start_time), Date.parse(LAUNCH));
+  assert.equal(Date.parse(world.events[0].scheduled_end_time) - Date.parse(LAUNCH), 86_400_000);
+  world.events = [];
+  await tick(4);
+  assert.equal(world.events.length, 0, 'deleted by a person, so it stays away');
+});
+
 test('the team can mute, but only the owner touches the team', async () => {
   const { world, use, role, logged } = await startAdmin();
   const card = (await use('admin:member', HELPER, { values: [PLAYER] })).last;
@@ -486,6 +654,22 @@ test('the team can mute, but only the owner touches the team', async () => {
   await use(`admin:team:${PLAYER}:off`, OWNER);
   assert.deepEqual(world.members[PLAYER], []);
   assert.match((await use(`admin:timeout:${OWNER}:600`, OWNER)).last, /does not let me/);
+
+  // What Discord would refuse is not offered, and the panel says why
+  const about = async (id, who = OWNER) => (await use('admin:member', who, { values: [id] })).last;
+  assert.match(await about(OWNER), /This is you, the owner/);
+  assert.doesNotMatch(await about(OWNER), /admin:(timeout|team)/);
+  world.roles.push({ id: '88', name: 'VIP', permissions: '0', position: 9 });
+  world.members[PLAYER].push('88');
+  assert.match(await about(PLAYER), /drag <@&2001> above it/);
+  const team = role('Team');
+  team.position = 8;
+  assert.match(await about(HELPER), new RegExp(`drag <@&2001> above <@&${team.id}>`));
+  assert.doesNotMatch(await about(HELPER), /admin:(timeout|team)/);
+  team.position = 0.5;
+  world.members[HELPER] = [team.id];
+  assert.match(await about(HELPER), /admin:team:1002:off/);
+  assert.doesNotMatch(await about(PLAYER), /admin:timeout/);
 });
 
 test('cleaning up asks first, and keeps old, pinned and own messages', async () => {
@@ -515,21 +699,25 @@ test('the lock stops everyone but the team, and opens again', async () => {
   assert.match((await use('admin:lock')).last, /admin:lock-now:on/);
   assert.equal(of('general', GUILD), undefined);
   await use('admin:lock-now:on');
-  for (const name of ['general', 'screenshots', 'ideas', 'bug-reports']) {
+  assert.ok(BigInt(of('bug-reports', GUILD).deny) & P.SendMessagesInThreads);
+  assert.ok(BigInt(of('ideas', GUILD).deny) & P.SendMessagesInThreads);
+  for (const name of ['general', 'screenshots']) {
     assert.ok(BigInt(of(name, GUILD).deny) & P.SendMessages, name);
     assert.ok(BigInt(of(name, role('Team').id).allow) & P.SendMessages, name);
   }
   assert.match((await use('admin:lock')).last, /admin:lock-now:off/);
   await use('admin:lock-now:off');
   assert.equal(of('general', GUILD).deny, '0');
+  assert.ok(BigInt(of('bug-reports', GUILD).deny) & P.SendMessages, 'only the bot posts there');
+  assert.ok(BigInt(of('bug-reports', GUILD).allow) & P.SendMessagesInThreads);
   assert.equal(JSON.stringify(channel('rules').permission_overwrites), rules);
   assert.deepEqual(world.refused, []);
 });
 
 test('open tickets, stats, and what works without the live connection', async () => {
-  const { use, press, channel, panel, world } = await startAdmin();
+  const { use, channel, world, discord, settle } = await startAdmin();
   assert.match((await use('admin:tickets')).last, /No open tickets/);
-  await press(buttons(panel('help'))[0].custom_id, PLAYER, channel('help').id);
+  await openAs(discord, settle, 'ticket-send:other', channel('help').id);
   assert.match((await use('admin:tickets')).last, /Open tickets: 1/);
   assert.match((await use('admin:stats')).last, /\*\*12\*\* members.*\*\*1\*\* open tickets.*can't reach/);
   assert.match((await use('admin:stats-of', HELPER, { values: [PLAYER] })).last, /Account made.*Joined.*Boosts since.*HypeSquad Bravery, Active Developer.*Roles.*321 messages ever/s);

@@ -7,6 +7,7 @@ import { findChannels, sameName } from './setup.js';
 
 const HOUR = 3_600_000;
 const LONGEST = 28 * 24 * HOUR - 60_000; // the longest that Discord allows
+const LOST = 10 * 60_000;
 const RAID = { joins: 10, within: 2 * 60_000 };
 const JOINED = 7; // the type of Discord's own welcome message
 const REASON = 'Arete protection';
@@ -85,6 +86,11 @@ export async function punish(discord, { guildId, logId, userId, messages }) {
 export async function count(discord, { guild, channels, live, minute }) {
   const found = findChannels(channels);
   const known = live?.connected;
+  // Discord closes a connection now and then, and it is back within a minute. Until then the last numbers stay
+  if (!known && (live?.lostFor < LOST || (!live && minute % 30))) {
+    delete found.online;
+    delete found.voice;
+  }
   const names = {
     members: `👥 Members: ${guild.approximate_member_count ?? '–'}`,
     online: known ? `🟢 ${live.online}  ⛔ ${live.dnd}  🌙 ${live.idle}` : '🟢 –  ⛔ –  🌙 –',

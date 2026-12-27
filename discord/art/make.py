@@ -4,7 +4,7 @@
 A banner is one real Minecraft picture from data/arete/versions/art. The rounded steps of the
 launcher lie over it like colored glass. The dot of the logo hops down the steps and back up.
 
-Needs: pip install pillow cairosvg, and ffmpeg.
+Needs: pip install pillow cairosvg numpy scipy, and ffmpeg.
 Run from anywhere: python3 discord/art/make.py [banner ...]
 The icons are from Lucide (https://lucide.dev), see icons/LICENSE.
 """
@@ -17,14 +17,16 @@ import subprocess
 import sys
 
 import cairosvg
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
+from scipy import ndimage
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 PUBLIC = HERE.parent / "public"
 PHOTOS = ROOT / "data/arete/versions/art"
 FONT = ROOT / "packages/oneclient_app/assets/fonts/GoogleSansFlex/GoogleSansFlex-WideBold.ttf"
-GOLD, CREAM = "#F4B942", "#FBF6EA"
+GOLD, CREAM, PLUM = "#F4B942", "#FBF6EA", "#43203F"
 
 W, H, S = 960, 240, 2  # size, and how much bigger it is drawn
 FPS, SECONDS = 25, 3.6
@@ -170,10 +172,93 @@ def banner(name):
         raise SystemExit(f"ffmpeg could not write {name}")
 
 
+def cherries():
+    """The cherry trees, and a mask of the land, so that something can stand behind it."""
+    image = Image.open(PHOTOS / "26.1.2.jpg").convert("RGB")
+    pixels = np.asarray(image).astype(int)
+    sky = ndimage.median_filter(((pixels.mean(2) > 168) & (pixels.max(2) - pixels.min(2) < 60)).astype("uint8"), 7) > 0
+    sky[720:] = False
+    # Sky touches the top and land touches the bottom, so a light spot in a tree and a dark cloud are neither
+    parts, _ = ndimage.label(sky)
+    parts, _ = ndimage.label(~np.isin(parts, np.setdiff1d(parts[2], 0)))
+    land = np.isin(parts, np.setdiff1d(parts[-1], 0))
+    return image, Image.fromarray((land * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(0.8))
+
+
+def cover():
+    """The picture of an event: the name behind the trees, like on the website."""
+    image, front = cherries()
+    with_word = image.copy()
+    font = ImageFont.truetype(str(FONT), 400)
+    ImageDraw.Draw(with_word).text((image.width / 2, 545), "arete", font=font, fill=PLUM, anchor="ms")
+    with_word.paste(image, (0, 0), front)
+    top = 130
+    with_word.crop((0, top, 1920, top + 768)).resize((1600, 640), Image.LANCZOS).save(PUBLIC / "event.jpg", quality=86)
+
+
+def profile():
+    """The moving banner of the bot's profile. The dot of the logo hops over the letters and back, and petals fall."""
+    wide, high, count = 680, 240, 72
+    left, top, zoom = 250, 168, 2.1  # which part of the picture, and how many of its pixels are one in the banner
+    box = (left, top, round(left + wide * zoom), round(top + high * zoom))
+    image, front = cherries()
+    size, base, middle = 250, 486, 1165  # of the word. The profile picture covers the lower left
+    font = ImageFont.truetype(str(FONT), size)
+    with_word = image.copy()
+    draw = ImageDraw.Draw(with_word)
+    draw.text((middle, base), "arete", font=font, fill=PLUM, anchor="ms")
+    start = middle - font.getlength("arete") / 2
+    spots = []
+    for i, letter in enumerate("arete"):
+        x = start + font.getlength("arete"[:i])
+        a, t, b, _ = draw.textbbox((x, base), letter, font=font, anchor="ls")
+        spots.append(((a + b) / 2, t))
+    stops = [0, 1, 2, 3, 4, 3, 2, 1, 0]
+    ball_size = 21
+    rng = np.random.default_rng(4)
+    petals = [(rng.uniform(0, 1), rng.uniform(0, 1), rng.integers(1, 3), rng.uniform(5, 9), rng.uniform(0, 6.28)) for _ in range(16)]
+    frames = []
+    for n in range(count):
+        t = n / count
+        hop = t * 8
+        i = int(hop)
+        (xa, ya), (xb, yb), u = spots[stops[i]], spots[stops[i + 1]], hop - i
+        rest = 0.24
+        v = min(1, max(0, (u - rest / 2) / (1 - rest)))
+        ground = 1 - min(1, min(u, 1 - u) / (rest / 2))
+        flat = 0.24 * math.sin(math.pi / 2 * ground)
+        x = xa + (xb - xa) * v
+        y = ya + (yb - ya) * v - 4 * v * (1 - v) * (46 + abs(yb - ya) * 0.5)
+        w, h = ball_size * (1 + flat * 0.7), ball_size * (1 - flat)
+        one = with_word.copy()
+        ImageDraw.Draw(one).ellipse((x - w, y - 2 * h, x + w, y), fill=GOLD)
+        one.paste(image, (0, 0), front)
+        one = one.convert("RGBA")
+        layer = Image.new("RGBA", one.size)
+        pen = ImageDraw.Draw(layer)
+        for px, py, speed, big, turn in petals:
+            down = (py + t * speed) % 1
+            cx = box[0] + ((px - down * 0.35) % 1) * (box[2] - box[0]) + 14 * math.sin(turn + 2 * math.pi * 2 * t)
+            cy = box[1] - 20 + down * (box[3] - box[1] + 40)
+            tilt = abs(math.sin(turn + 2 * math.pi * 3 * t))
+            pen.ellipse((cx - big, cy - big * (0.35 + 0.4 * tilt), cx + big, cy + big * (0.35 + 0.4 * tilt)), fill=(255, 214, 232, 235))
+        one = Image.alpha_composite(one, layer).convert("RGB")
+        frames.append(one.crop(box).resize((wide, high), Image.LANCZOS))
+    encoder = subprocess.Popen(
+        ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{wide}x{high}", "-r", "20", "-i", "-",
+         "-lavfi", "split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
+         str(PUBLIC / "profile.gif")], stdin=subprocess.PIPE)
+    for one in frames:
+        encoder.stdin.write(one.tobytes())
+    encoder.stdin.close()
+    if encoder.wait():
+        raise SystemExit("ffmpeg could not write the profile")
+
+
 def emoji():
     """The gold icons on the buttons, in one file: the bot may only do so many requests."""
     icons = {}
-    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "channels", "help", "lock", "members", "numbers", "releases")):
+    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "bugs", "channels", "crash", "event", "game", "help", "ideas", "launcher", "lock", "members", "mods", "numbers", "other", "releases", "signin")):
         image = Image.new("RGBA", (128, 128))
         drawing = icon(file.stem, GOLD, 116)
         image.paste(drawing, (6, 6), drawing)
@@ -187,4 +272,6 @@ if __name__ == "__main__":
     PUBLIC.mkdir(exist_ok=True)
     for banner_name in sys.argv[1:] or BANNERS:
         banner(banner_name)
+    cover()
+    profile()
     emoji()

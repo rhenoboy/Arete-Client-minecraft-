@@ -8,13 +8,17 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 | Build the server | An empty server is built within a few minutes after the bot is added: roles, channels, messages, pings and AutoMod from [`src/layout.js`](src/layout.js). The owner can type `/setup` to add what is missing later. Nothing is ever deleted |
 | Welcome | Discord's own welcome messages, in `#general` |
 | Pings | Buttons in `#pings` turn the release and news pings on and off |
-| Support | A button in `#help` opens a private channel with the team. Closing it deletes the channel and sends the conversation as a PDF to the person and to `#ticket-logs` |
-| Admin panel | Buttons in `#admin-panel`, only for the team: news, members, channels, tickets, stats, and an emergency lock. Adding someone to the team needs an administrator. Changes are written in `#bot-log` |
+| Bug reports | Buttons in `#bug-reports` open a form. Every report gets its own thread, and the team sets how far it is |
+| Profile | The bot has its own role with a color (and the logo, when the server may have role icons), a moving banner and a text about Arete. All from `src/layout.js` |
+| Support | Buttons in `#help` open a form, and then a private channel with the team. There are quick answers too. Closing it deletes the channel and sends the conversation as a PDF to the person and to `#ticket-logs` |
+| Admin panel | Buttons in `#admin-panel`, only for the team: news, events (needs the permission Create Events), members, channels, tickets, stats, and an emergency lock. Adding someone to the team needs an administrator. Changes are written in `#bot-log` |
+| Status | The bot's profile shows how many people have Arete open (binding `PLAYERS`, the service of the party), else how often the installer was downloaded, else the slogan |
 | Stats | Messages, voice time and emoji of the last 30 days, of everyone or of one member. Only ids and counts are kept, not what people write |
 | Numbers | Locked voice channels at the top show the members, who is online and who is in voice. Discord allows a new name about every 5 minutes |
 | Protection | AutoMod stops spam, scams, invites and mass pings. Whoever types in `#dont-type-here` or floods the chat is muted. When 10 people join within 2 minutes, the invites are paused for an hour |
 | Community | When the owner turns Community on, the bot fills in the channels, the welcome screen and the rules |
 | New versions | Looks at the GitHub releases every 5 minutes and posts new ones in `#releases` |
+| Coming soon | As long as `OUT` in `src/layout.js` is false, the server says that Arete is not out yet and no release is posted. On the day itself: make it true and raise `LOOK`. The bot makes the event that counts down to `LAUNCH` once, as soon as its role has Create Events, and moves it when `LAUNCH` changes |
 | `/download` | The newest public version |
 
 Discord calls the bot when something happens, and one Durable Object ([`src/live.js`](src/live.js)) stays connected

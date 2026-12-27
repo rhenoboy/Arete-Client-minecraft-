@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- data-soon: the launch. Until then the page says "Coming soon", after that the download buttons are there by themselves -->
+<html lang="en" data-soon="2026-12-28T17:00:00Z">
 <head>
 <meta charset="utf-8">
 <title>Arete Client</title>
-<meta name="claude:search" content="Website of Arete Client, a free and open source Minecraft launcher. Pick a Minecraft version to change the big picture, see which performance mods are switched on, try the on-screen parts such as keys and clicks, and look at screenshots. Full-screen Minecraft landscapes, with the name Arete huge in the sky behind a hill.">
+<meta name="claude:search" content="Website of Arete Client, a free and open source Minecraft launcher. Pick a Minecraft version to change the big picture, see which performance mods are switched on, try the on-screen parts such as keys and clicks, and look at screenshots. You travel sideways through full-screen Minecraft landscapes with giant words behind the trees.">
 <meta name="description" content="A clean and fast open source Minecraft launcher. Pick a version and press Play. The performance mods are already in place.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#6f8fbd">
+<meta name="theme-color" content="#4b161b">
 <link rel="icon" href="favicon.png">
 <link rel="preload" href="fonts/WideBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -18,44 +19,55 @@
   <symbol id="left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
-<a class="skip" href="#speed">Skip to content</a>
-
-<header class="scene hero" id="top">
-  <div class="land"><img src="img/1.8.9-1920.webp" srcset="img/1.8.9-960.webp 960w, img/1.8.9-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="A village between green hills, in Minecraft with shaders" fetchpriority="high"></div>
-  <h1 class="word"><svg viewBox="0 0 139.4 32.5" role="img" aria-label="Arete"><use href="#word"/></svg></h1>
-  <div class="land front"><img src="img/1.8.9-front-1920.webp" srcset="img/1.8.9-front-960.webp 960w, img/1.8.9-front-1920.webp 1920w" sizes="max(100vw, 178vh)" alt=""></div>
-  <nav aria-label="Main">
-    <a class="logo" href="#top" aria-label="Arete Client"><svg class="mark" viewBox="0 0 80 80" aria-hidden="true"><use href="#mark"/><circle cx="41" cy="63.4" r="8"/></svg></a>
-    <a href="#speed">Speed</a><a href="#screen">On screen</a><a href="#look">Look</a><a href="#versions">Versions</a><a href="#questions">Questions</a>
-  </nav>
-  <div class="hello">
-    <p>Minecraft, clean and fast.</p>
-    <a class="button" data-download href="#download">Get Arete</a>
-  </div>
-</header>
+<a class="skip" href="#mods">Skip to content</a>
+<nav aria-label="Main">
+  <a class="logo" href="#top" aria-label="Arete Client"><svg class="mark" viewBox="0 0 80 80" aria-hidden="true"><use href="#mark"/><circle cx="41" cy="63.4" r="8"/></svg></a>
+  <a href="#fast">Fast</a><a href="#screen">Yours</a><a href="#art">Art</a><a href="#versions">Versions</a><a href="#questions">Questions</a>
+  <a class="get" href="#download"><span class="soon">Coming soon</span><span class="out">Download</span></a>
+</nav>
 
 <main>
-  <section id="speed">
-    <div class="scene lake">
-      <div class="land"><img src="img/lake-1920.webp" srcset="img/lake-960.webp 960w, img/lake-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="A lake with orange autumn trees, in Minecraft with shaders" loading="lazy"></div>
-      <h2 class="word">fast</h2>
-      <div class="land front"><img src="img/lake-front-1920.webp" srcset="img/lake-front-960.webp 960w, img/lake-front-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="" loading="lazy"></div>
-    </div>
-    <div class="wrap mods">
-      <p class="lead">The mods that make Minecraft run better are already in place. Press Play and you have them.</p>
-      <dl>
-        <div><dt>Sodium</dt><dd>Draws the world with less work</dd></div>
-        <div><dt>Lithium</dt><dd>Speeds up the game rules</dd></div>
-        <div><dt>Entity Culling</dt><dd>Skips mobs you can't see</dd></div>
-        <div><dt>ImmediatelyFast</dt><dd>Draws text, items and particles in one go</dd></div>
-        <div><dt>ModernFix</dt><dd>Starts the game sooner</dd></div>
-        <div><dt>FerriteCore</dt><dd>Uses less memory</dd></div>
-      </dl>
-      <p class="note">For the Fabric versions. 1.8.9 has its own set.</p>
-    </div>
-  </section>
+  <div class="ride" id="top">
+    <div class="pin"><div class="track">
+      <section class="scene hill">
+        <div class="land"><img src="img/26.1.2-1920.webp" srcset="img/26.1.2-960.webp 960w, img/26.1.2-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="Cherry trees on green hills, in Minecraft with shaders" fetchpriority="high"></div>
+        <h1 class="word">arete</h1>
+        <div class="land front"><img src="img/26.1.2-front-1920.webp" srcset="img/26.1.2-front-960.webp 960w, img/26.1.2-front-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="" fetchpriority="high"></div>
+        <div class="say"><p>Minecraft, clean and fast.</p><a class="button" href="#download"><span class="soon">Coming soon</span><span class="out">Download</span></a><button id="motion" hidden>Turn on motion</button></div>
+      </section>
+      <section class="scene lake" id="fast">
+        <div class="land"><img src="img/lake-1920.webp" srcset="img/lake-960.webp 960w, img/lake-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="A lake with orange autumn trees, in Minecraft with shaders" loading="lazy"></div>
+        <h2 class="word">fast</h2>
+        <div class="land front"><img src="img/lake-front-1920.webp" srcset="img/lake-front-960.webp 960w, img/lake-front-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="" loading="lazy"></div>
+        <div class="say"><p>The mods that make Minecraft run better are already in place.</p></div>
+      </section>
+      <section class="paper" id="mods">
+        <dl>
+          <div><dt>Sodium</dt><dd>Draws the world with less work</dd></div>
+          <div><dt>Lithium</dt><dd>Speeds up the game rules</dd></div>
+          <div><dt>Entity Culling</dt><dd>Skips mobs you can't see</dd></div>
+          <div><dt>ImmediatelyFast</dt><dd>Draws text, items and particles in one go</dd></div>
+          <div><dt>ModernFix</dt><dd>Starts the game sooner</dd></div>
+          <div><dt>FerriteCore</dt><dd>Uses less memory</dd></div>
+        </dl>
+        <p class="note">For the Fabric versions. 1.8.9 has its own set.</p>
+      </section>
+      <section class="scene river">
+        <div class="land"><img src="img/1.21.11-1920.webp" srcset="img/1.21.11-960.webp 960w, img/1.21.11-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="A river through the jungle, in Minecraft with shaders" loading="lazy"></div>
+        <h2 class="word">clean</h2>
+        <div class="land front"><img src="img/1.21.11-front-1920.webp" srcset="img/1.21.11-front-960.webp 960w, img/1.21.11-front-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="" loading="lazy"></div>
+        <div class="say"><p>No ads, no tracking, no crash reports. All the code is <a href="https://github.com/rhenoboy/Arete-Client-minecraft-">open for everyone</a>.</p></div>
+      </section>
+      <section class="scene village">
+        <div class="land"><img src="img/1.8.9-1920.webp" srcset="img/1.8.9-960.webp 960w, img/1.8.9-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="A village between green hills, in Minecraft with shaders" loading="lazy"></div>
+        <h2 class="word">yours</h2>
+        <div class="land front"><img src="img/1.8.9-front-1920.webp" srcset="img/1.8.9-front-960.webp 960w, img/1.8.9-front-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="" loading="lazy"></div>
+        <div class="say"><p>Switch every part on or off, right in the game. Keep going to try it.</p></div>
+      </section>
+    </div></div>
+  </div>
 
-  <section class="screen" id="screen">
+  <section class="screen" id="screen"><div class="glide">
     <div class="game" id="game" tabindex="0" role="group" aria-label="Example of the parts on your screen">
       <img src="img/cherry-1920.webp" srcset="img/cherry-960.webp 960w, img/cherry-1920.webp 1920w" sizes="100vw" alt="Cherry trees on a hill, in Minecraft with shaders" loading="lazy" draggable="false">
       <i class="cross" aria-hidden="true"></i>
@@ -80,29 +92,26 @@
       <label>Coordinates<input type="checkbox" role="switch" id="on-place" data-for="place"></label>
       <fieldset><legend>Color</legend><div id="colors"></div></fieldset>
     </div>
-  </section>
+  </div></section>
 
-  <section class="look" id="look">
-    <div class="wrap">
-      <h2 class="slogan">The client is ART</h2>
-      <p class="lead">Your own character stands in the title screen, and Play takes you back to where you were. For Minecraft 26.1.2 and newer.</p>
-    </div>
-    <img class="grow" src="img/title-1920.webp" srcset="img/title-960.webp 960w, img/title-1920.webp 1920w" sizes="100vw" width="1920" height="1080" alt="The Arete title screen: your character stands on the ice next to a Play button" loading="lazy">
-    <div class="shots" id="shots" tabindex="0" role="group" aria-label="Screenshots">
-      <figure><img src="img/versions-1600.webp" srcset="img/versions-800.webp 800w, img/versions-1600.webp 1600w" sizes="(min-width: 960px) 60vw, 88vw" width="1600" height="1067" alt="The versions page of the launcher, with a picture for every Minecraft version" loading="lazy"><figcaption><b>Versions</b> Every version has its own place, photographed in the game.</figcaption></figure>
-      <figure><img src="img/mods-1600.webp" srcset="img/mods-800.webp 800w, img/mods-1600.webp 1600w" sizes="(min-width: 960px) 70vw, 88vw" width="1600" height="900" alt="The mods menu in the game, with a switch on every mod" loading="lazy"><figcaption><b>Mods in the game</b> See everything that's on and switch it without leaving Minecraft. Most mods change after a restart.</figcaption></figure>
-      <figure><img src="img/browse-1600.webp" srcset="img/browse-800.webp 800w, img/browse-1600.webp 1600w" sizes="(min-width: 960px) 60vw, 88vw" width="1600" height="1067" alt="The page where you search for mods on Modrinth" loading="lazy"><figcaption><b>More mods</b> Search mods, textures, shaders and modpacks, and install them with one click.</figcaption></figure>
-    </div>
-    <div class="wrap arrows"><button id="prev" aria-label="Previous picture"><svg><use href="#left"/></svg></button><button id="next" aria-label="Next picture"><svg><use href="#right"/></svg></button></div>
-  </section>
+  <div class="ride back" id="art">
+    <div class="pin"><div class="track gallery">
+      <header><h2>The ART of a&nbsp;Minecraft client</h2><p>From the launcher to the pause menu, everything has the same look.</p></header>
+      <figure><img src="img/title-1920.webp" srcset="img/title-960.webp 960w, img/title-1920.webp 1920w" sizes="(min-width: 760px) 60vw, 84vw" width="1920" height="1080" alt="The Arete title screen: your character stands on the ice next to a Play button" loading="lazy"><figcaption><b>The title screen</b> Your own character stands in the world. For Minecraft 26.1.2 and newer.</figcaption></figure>
+      <figure><img src="img/versions-1600.webp" srcset="img/versions-800.webp 800w, img/versions-1600.webp 1600w" sizes="(min-width: 760px) 60vw, 84vw" width="1600" height="1067" alt="The versions page of the launcher, with a picture for every Minecraft version" loading="lazy"><figcaption><b>Versions</b> Every version has its own place, photographed in the game.</figcaption></figure>
+      <figure><img src="img/mods-1600.webp" srcset="img/mods-800.webp 800w, img/mods-1600.webp 1600w" sizes="(min-width: 760px) 60vw, 84vw" width="1600" height="900" alt="The mods menu in the game, with a switch on every mod" loading="lazy"><figcaption><b>Mods in the game</b> Switch them without leaving Minecraft. Most change after a restart.</figcaption></figure>
+      <figure><img src="img/browse-1600.webp" srcset="img/browse-800.webp 800w, img/browse-1600.webp 1600w" sizes="(min-width: 760px) 60vw, 84vw" width="1600" height="1067" alt="The page where you search for mods on Modrinth" loading="lazy"><figcaption><b>More mods</b> Search mods, textures, shaders and modpacks, and install them with one click.</figcaption></figure>
+    </div></div>
+  </div>
 
-  <section class="worlds" id="versions">
-    <div class="view" id="view"><img src="img/26.4.1-1920.webp" srcset="img/26.4.1-960.webp 960w, img/26.4.1-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="Ice spikes above a frozen sea, in Minecraft with shaders" loading="lazy"></div>
-    <div class="name" aria-live="polite"><h2 id="number">26.4.1</h2><p id="name">Deep Freeze</p></div>
-    <div class="picks" id="picks" role="group" aria-label="Show a Minecraft version"></div>
-  </section>
+  <section class="scene worlds" id="versions"><div class="glide">
+    <div class="land" id="view"><img src="img/26.3-1920.webp" srcset="img/26.3-960.webp 960w, img/26.3-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="An orange autumn forest by the sea, in Minecraft with shaders" loading="lazy"></div>
+    <h2 class="word" id="number" aria-live="polite">26.3</h2>
+    <div class="land front" id="front"><img src="img/26.3-front-1920.webp" srcset="img/26.3-front-960.webp 960w, img/26.3-front-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="" loading="lazy"></div>
+    <div class="picks"><p id="name">Wilderness Bound</p><div id="picks" role="group" aria-label="Show a Minecraft version"></div></div>
+  </div></section>
 
-  <section class="wrap questions" id="questions">
+  <section class="questions" id="questions">
     <h2>Good to know</h2>
     <div>
       <details open><summary>Is it safe?</summary><p>You sign in at Microsoft, so Arete never sees your password. There are no ads, no tracking and no crash reports. All the code is <a href="https://github.com/rhenoboy/Arete-Client-minecraft-">on GitHub</a>, so anyone can check.</p></details>
@@ -113,13 +122,11 @@
     </div>
   </section>
 
-  <section class="end" id="download">
-    <img src="img/26.3-1920.webp" srcset="img/26.3-960.webp 960w, img/26.3-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="An orange autumn forest by the sea, in Minecraft with shaders" loading="lazy">
-    <div>
-      <h2 id="get-title">Almost here</h2>
-      <p id="get-text">Arete is still being tested. On GitHub, choose Watch, then Custom, then Releases, and you get a mail when it's out.</p>
-      <a class="button" id="get" href="https://github.com/rhenoboy/Arete-Client-minecraft-">Follow on GitHub</a>
-    </div>
+  <section class="scene lake end" id="download">
+      <div class="land"><img src="img/lake-1920.webp" srcset="img/lake-960.webp 960w, img/lake-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="A lake with orange autumn trees, in Minecraft with shaders" loading="lazy"></div>
+      <h2 class="word">play</h2>
+      <div class="land front"><img src="img/lake-front-1920.webp" srcset="img/lake-front-960.webp 960w, img/lake-front-1920.webp 1920w" sizes="max(100vw, 178vh)" alt="" loading="lazy"></div>
+      <div class="say"><p class="soon">Arete Client is not officially out yet. It comes out on <time id="launch" datetime="2026-12-28T17:00:00Z">Monday 28 December, 18:00 CET</time>.</p><p class="out" id="get-text">Arete Client for Windows. Free.</p><a class="button out" id="get" href="download">Download for Windows</a></div>
   </section>
 </main>
 

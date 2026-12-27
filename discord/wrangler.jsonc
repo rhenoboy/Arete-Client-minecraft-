@@ -12,5 +12,7 @@
   // Stays connected with Discord (src/live.js). One of these fits in the free plan, two do not
   "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }],
+  // How many people have Arete open (service/ in this repository). A deploy fails when that Worker does not exist
+  "services": [{ "binding": "PLAYERS", "service": "arete-players" }],
   "observability": { "enabled": true }
 }
