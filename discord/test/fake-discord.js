@@ -8,6 +8,7 @@ export const OWNER = '1000';
 export const PLAYER = '1001';
 export const BOT = '1586756993584996414';
 export const GUILD = '2000';
+export const HELPER = '1002';
 const BOT_ROLE = '2001';
 const DAY = 86_400_000;
 
@@ -25,8 +26,8 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     guild: { id: GUILD, name: 'Arete test', owner_id: OWNER, features: ['BANNER', 'ENHANCED_ROLE_COLORS'], banner: null, system_channel_id: null, system_channel_flags: 1 },
     roles: [role(GUILD, '@everyone', (1n << 17n) | (1n << 10n) | (1n << 11n)), role(BOT_ROLE, 'Arete Client', allowed)],
     channels: [], messages: [], rules: [], threads: [], replies: [], commands: [], requests: [], refused: [], releases: [], emojis: [],
-    members: { [OWNER]: [], [PLAYER]: [], [BOT]: [BOT_ROLE] },
-    slowDown: 0,
+    members: { [OWNER]: [], [PLAYER]: [], [HELPER]: [], [BOT]: [BOT_ROLE] },
+    timeouts: {}, slowDown: 0,
   };
 
   async function deliver(payload, tamper = false) {
@@ -107,9 +108,10 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     if (p[0] === 'guilds') {
       if (p.length === 2) {
         if (method === 'PATCH') Object.assign(world.guild, body);
-        return [200, { ...world.guild, roles: world.roles }];
+        return [200, { ...world.guild, approximate_member_count: 12, approximate_presence_count: 5, roles: world.roles }];
       }
       if (p[2] === 'roles') {
+        if (method === 'GET') return [200, world.roles];
         if (method === 'POST' && BigInt(body.permissions) & ~allowed) return refuse(`role ${body.name}`);
         if (method === 'POST') {
           world.roles.push({ ...body, id: id() });
@@ -142,7 +144,14 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
           if (method === 'PUT') world.members[p[3]].push(p[5]);
           return [204];
         }
-        return [200, { roles: world.members[p[3]] }];
+        if (method === 'PATCH') {
+          if (p[3] === OWNER) return refuse('timeout of the owner');
+          world.timeouts[p[3]] = body.communication_disabled_until;
+        }
+        return [200, {
+          user: { id: p[3], bot: p[3] === BOT }, roles: world.members[p[3]], joined_at: '2026-01-01T00:00:00Z',
+          communication_disabled_until: world.timeouts[p[3]] ?? null,
+        }];
       }
       if (p[2] === 'threads') return [200, { threads: world.threads.filter((t) => !t.archived) }];
       if (p[2] === 'auto-moderation') {
@@ -152,7 +161,18 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     }
     if (p[0] === 'channels') {
       if (p[2] === 'messages') {
-        if (method === 'GET') return [200, world.messages.filter((m) => m.channel_id === p[1])];
+        // Newest first, like the real one
+        if (method === 'GET') return [200, world.messages.filter((m) => m.channel_id === p[1]).reverse()];
+        if (p[3] === 'bulk-delete') {
+          const old = body.messages.some((m) => Date.now() - Number((BigInt(m) >> 22n) + 1420070400000n) > 14 * DAY);
+          if (old || body.messages.length < 2 || body.messages.length > 100) return [400, { message: 'bulk delete refused' }];
+          world.messages = world.messages.filter((m) => !body.messages.includes(m.id));
+          return [204];
+        }
+        if (method === 'DELETE') {
+          world.messages = world.messages.filter((m) => m.id !== p[3]);
+          return [204];
+        }
         const wrong = wrongWith(body, method === 'PATCH');
         if (method !== 'GET' && wrong) {
           world.refused.push(wrong);
@@ -170,6 +190,11 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         return [201, world.threads.at(-1)];
       }
       const channel = world.channels.find((c) => c.id === p[1]);
+      if (p[2] === 'permissions') {
+        if ((BigInt(body.allow) | BigInt(body.deny)) & ~allowed) return refuse(`permissions of ${channel.name}`);
+        channel.permission_overwrites = [...channel.permission_overwrites.filter((o) => o.id !== p[3]), { ...body, id: p[3] }];
+        return [204];
+      }
       if (channel) return [200, Object.assign(channel, body)];
       const thread = world.threads.find((t) => t.id === p[1]);
       if (p[2] === 'thread-members') thread.members.push(p[3]);
@@ -198,14 +223,24 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
   });
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
 
-  const interact = (type, who, channelId, data) => deliver({
-    type, data, id: id(), token: 'tok', application_id: BOT, guild_id: GUILD, channel: { id: channelId },
-    member: { user: { id: who, username: who === OWNER ? 'owner' : 'player' }, roles: world.members[who], permissions: who === OWNER ? '8' : '0' },
+  // The team has ManageMessages, ManageThreads and ModerateMembers
+  const powerOf = (who) => {
+    if (who === OWNER) return '8';
+    const team = world.roles.find((r) => r.name === 'Team');
+    return world.members[who].includes(team?.id) ? team.permissions : '0';
+  };
+  const interact = (type, who, channelId, data, message) => deliver({
+    type, data, message, id: id(), token: 'tok', application_id: BOT, guild_id: GUILD, channel: { id: channelId },
+    member: { user: { id: who, username: who === OWNER ? 'owner' : 'player' }, roles: world.members[who], permissions: powerOf(who) },
   }).then((r) => r.json());
   return {
     world, deliver, url: `http://127.0.0.1:${server.address().port}`,
     command: (name, who) => interact(2, who, '1', { name }),
-    press: (customId, who, channelId) => interact(3, who, channelId, { custom_id: customId }),
+    press: (customId, who, channelId, { values, message } = {}) => interact(3, who, channelId, { custom_id: customId, values }, message),
+    submit: (customId, who, fields) => interact(5, who, '1', {
+      custom_id: customId,
+      components: Object.entries(fields).map(([name, value], i) => ({ type: 18, id: 2 * i + 1, component: { type: 4, id: 2 * i + 2, custom_id: name, value } })),
+    }),
     release: (n, daysAgo = 0) => ({
       id: n, name: `Arete ${n}`, tag_name: `v${n}`, body: 'Notes', html_url: `https://github.com/x/v${n}`, assets: [],
       published_at: new Date(Date.now() - daysAgo * DAY).toISOString(),

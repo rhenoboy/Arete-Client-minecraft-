@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { BOT_PERMISSIONS, CATEGORIES, LOOK, P, PANELS } from '../src/layout.js';
 import { releaseMessage } from '../src/releases.js';
 import worker, { forgetApp } from '../src/worker.js';
-import { BOT, GUILD, OWNER, PLAYER, fakeDiscord } from './fake-discord.js';
+import { BOT, GUILD, HELPER, OWNER, PLAYER, fakeDiscord } from './fake-discord.js';
 
 // Every button in a message, wherever it is
 const buttons = (part) => [part, ...(part.components ?? []).flatMap(buttons), ...(part.accessory ? [part.accessory] : [])].filter((c) => c.type === 2);
@@ -268,4 +268,122 @@ test('when GitHub says there were too many requests, the feed on its website is 
   assert.equal(posted.length, 1);
   assert.equal(posted[0].components[0].components[0].content, '## [Arete 2 & more](https://github.com/x/releases/tag/v2)');
   assert.equal(posted[0].components[0].components[1].content, 'New\n- Faster & rounder');
+});
+
+// A built server with one helper in the team, and a way to press buttons of the admin panel
+async function startAdmin() {
+  const all = await start();
+  await all.build();
+  const { world, discord, settle, role } = all;
+  world.members[HELPER].push(role('Team').id);
+  const use = async (customId, who = HELPER, more = {}) => {
+    const first = await discord.press(customId, who, '1', more);
+    const before = world.replies.length;
+    if (first.type !== 9) await settle();
+    return { first, last: JSON.stringify(world.replies.length > before || !first.data?.components ? world.replies.at(-1) ?? first : first.data) };
+  };
+  const logged = () => JSON.stringify(world.messages.filter((m) => m.channel_id === all.channel('bot-log').id).at(-1)?.components ?? '');
+  return { ...all, use, logged };
+}
+const snowflake = (ageMs, n = 0) => String((BigInt(Date.now() - ageMs - 1420070400000) << 22n) + BigInt(n));
+
+test('the admin panel is hidden, and its buttons only work for the team', async () => {
+  const { world, channel, panel, discord } = await startAdmin();
+  const place = channel('admin-panel');
+  assert.equal(panel('admin').channel_id, place.id);
+  assert.ok(BigInt(place.permission_overwrites.find((o) => o.id === GUILD).deny) & P.ViewChannel);
+  const before = world.requests.length;
+  const ids = [...buttons(panel('admin')).map((b) => b.custom_id), `admin:timeout:${OWNER}:600`, `admin:team:${PLAYER}:on`, 'admin:lock-now:on', 'admin:clean-now:1:50', 'admin:news-post:ping'];
+  for (const id of ids) assert.match((await discord.press(id, PLAYER, '1')).data.content, /Only the team/);
+  assert.match((await discord.submit('admin:news-preview', PLAYER, { title: 'a', text: 'b' })).data.content, /Only the team/);
+  assert.equal(world.requests.length, before);
+});
+
+test('news is shown first, and then posted with or without a ping', async () => {
+  const { world, discord, use, channel, role, logged } = await startAdmin();
+  assert.equal((await use('admin:news')).first.type, 9);
+  const preview = await discord.submit('admin:news-preview', HELPER, { title: 'Big news', text: 'Hi @everyone', link: 'https://example.com/a' });
+  assert.equal(preview.data.flags, 32768 | 64);
+  const posted = () => world.messages.filter((m) => m.channel_id === channel('announcements').id);
+  const count = posted().length;
+  // Discord numbers every part of a message
+  const message = JSON.parse(JSON.stringify(preview.data), (key, value) => (value?.type ? { ...value, id: 1 } : value));
+  await use('admin:news-post:quiet', HELPER, { message });
+  assert.equal(posted().length, count + 1);
+  assert.deepEqual(posted().at(-1).allowed_mentions, { parse: [] });
+  assert.equal(posted().at(-1).flags, 32768);
+  assert.doesNotMatch(JSON.stringify(posted().at(-1).components), /Only you|admin:|"id"/);
+  await use('admin:news-post:ping', HELPER, { message });
+  assert.deepEqual(posted().at(-1).allowed_mentions, { parse: [], roles: [role('News pings').id] });
+  assert.match(logged(), /posted news/);
+  const wrong = await discord.submit('admin:news-preview', HELPER, { title: 'a', text: 'b', link: 'javascript:alert(1)' });
+  assert.ok(!buttons(wrong.data).some((b) => b.style === 5));
+});
+
+test('the team can mute, but only the owner touches the team', async () => {
+  const { world, use, role, logged } = await startAdmin();
+  const card = (await use('admin:member', HELPER, { values: [PLAYER] })).last;
+  assert.match(card, /admin:timeout:1001:600/);
+  assert.doesNotMatch(card, /admin:team/);
+  await use(`admin:timeout:${PLAYER}:3600`);
+  assert.ok(Math.abs(Date.parse(world.timeouts[PLAYER]) - Date.now() - 3_600_000) < 10_000);
+  assert.match(logged(), /muted <@1001> for 1 hour/);
+  await use(`admin:timeout:${PLAYER}:0`);
+  assert.equal(world.timeouts[PLAYER], null);
+
+  await use(`admin:team:${PLAYER}:on`);
+  assert.deepEqual(world.members[PLAYER], []);
+  await use(`admin:team:${PLAYER}:on`, OWNER);
+  assert.deepEqual(world.members[PLAYER], [role('Team').id]);
+  await use(`admin:timeout:${PLAYER}:600`);
+  assert.equal(world.timeouts[PLAYER], null);
+  await use(`admin:team:${PLAYER}:off`, OWNER);
+  assert.deepEqual(world.members[PLAYER], []);
+  assert.match((await use(`admin:timeout:${OWNER}:600`, OWNER)).last, /does not let me/);
+});
+
+test('cleaning up asks first, and keeps old, pinned and own messages', async () => {
+  const { world, use, channel, logged } = await startAdmin();
+  const { id } = channel('screenshots');
+  const say = (age, n, extra) => world.messages.push({ id: snowflake(age, n), channel_id: id, author: { id: PLAYER }, ...extra });
+  say(20 * 86_400_000, 1);
+  say(5000, 2, { pinned: true });
+  for (let n = 3; n < 15; n++) say(1000, n);
+  const count = () => world.messages.filter((m) => m.channel_id === id && m.author.id === PLAYER).length;
+  assert.match((await use(`admin:clean:${id}:10`)).last, /can't be undone/);
+  assert.equal(count(), 14);
+  await use(`admin:clean-now:${id}:10`);
+  assert.equal(count(), 4);
+  await use(`admin:clean-now:${id}:50`);
+  assert.equal(count(), 2);
+  assert.ok(world.messages.some((m) => m.channel_id === id && m.author.id === BOT));
+  assert.match(logged(), /deleted 2 messages/);
+  await use(`admin:slow:${id}:30`);
+  assert.equal(channel('screenshots').rate_limit_per_user, 30);
+});
+
+test('the lock stops everyone but the team, and opens again', async () => {
+  const { world, use, channel, role } = await startAdmin();
+  const of = (name, id) => channel(name).permission_overwrites.find((o) => o.id === id);
+  const rules = JSON.stringify(channel('rules').permission_overwrites);
+  assert.match((await use('admin:lock')).last, /admin:lock-now:on/);
+  assert.equal(of('general', GUILD), undefined);
+  await use('admin:lock-now:on');
+  for (const name of ['general', 'screenshots', 'ideas', 'bug-reports']) {
+    assert.ok(BigInt(of(name, GUILD).deny) & P.SendMessages, name);
+    assert.ok(BigInt(of(name, role('Team').id).allow) & P.SendMessages, name);
+  }
+  assert.match((await use('admin:lock')).last, /admin:lock-now:off/);
+  await use('admin:lock-now:off');
+  assert.equal(of('general', GUILD).deny, '0');
+  assert.equal(JSON.stringify(channel('rules').permission_overwrites), rules);
+  assert.deepEqual(world.refused, []);
+});
+
+test('open tickets and numbers', async () => {
+  const { use, press, channel, panel } = await startAdmin();
+  assert.match((await use('admin:tickets')).last, /No open tickets/);
+  await press(buttons(panel('help'))[0].custom_id, PLAYER, channel('help').id);
+  assert.match((await use('admin:tickets')).last, /Open tickets: 1/);
+  assert.match((await use('admin:numbers')).last, /\*\*12\*\* members.*\*\*1\*\* open tickets/);
 });

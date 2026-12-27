@@ -9,7 +9,7 @@ import {
 const REASON = 'Arete setup';
 // "💬・general" is still "general"
 const plain = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-const sameName = (a, b) => plain(a) === plain(b);
+export const sameName = (a, b) => plain(a) === plain(b);
 
 export function overwritesFor(access, ids) {
   const entry = (id, type, allow, deny = 0n) => ({ id, type, allow: String(allow), deny: String(deny) });
@@ -20,6 +20,7 @@ export function overwritesFor(access, ids) {
     case 'read': return [everyone(0n, silent), entry(ids.team, 0, P.SendMessages), bot];
     case 'help': return [everyone(P.SendMessagesInThreads, silent), bot];
     case 'team': return [everyone(0n, P.ViewChannel), entry(ids.team, 0, P.ViewChannel), bot];
+    case 'panel': return [everyone(0n, P.ViewChannel | silent), entry(ids.team, 0, P.ViewChannel), bot];
     default: return [];
   }
 }
@@ -27,6 +28,9 @@ export function overwritesFor(access, ids) {
 const colorsOf = (spec, guild) => ({
   primary_color: spec.color ?? 0, secondary_color: (guild.features.includes('ENHANCED_ROLE_COLORS') && spec.second) || null, tertiary_color: null,
 });
+// A name with an emoji is from this bot or chosen by a person. Only bare names get the new one.
+const isBare = (name) => !/\p{Extended_Pictographic}/u.test(name);
+
 const roleBody = (spec, guild) => ({
   name: spec.name, permissions: String(spec.permissions ?? 0n), hoist: spec.hoist ?? false, colors: colorsOf(spec, guild),
 });
@@ -34,6 +38,10 @@ const roleBody = (spec, guild) => ({
 const LOG = CATEGORIES.flatMap((c) => c.channels).find((c) => c.key === 'log');
 const isSpec = (channel, spec) => channel.type === (spec.type ?? TEXT_CHANNEL)
   && (sameName(channel.name, spec.name) || Boolean(spec.was && sameName(channel.name, spec.was)));
+
+/** The channels of this bot in a list, by their key in layout.js. */
+export const findChannels = (channels) => Object.fromEntries(CATEGORIES.flatMap((c) => c.channels)
+  .map((spec) => [spec.key, channels.find((c) => isSpec(c, spec))]).filter(([, channel]) => channel));
 
 // Built by this bot, but with an older look. Without its log channel there is nothing to go by.
 function isOld(guild, channels) {
@@ -115,9 +123,9 @@ export async function buildServer(discord, { guild, channels, app, origin, files
         if (channel) found[spec.key] = channel;
         return !channel;
       });
-      if (old && parent && parent.name !== category.name) await rename(parent, { name: category.name });
+      if (old && parent && parent.name !== category.name && isBare(parent.name)) await rename(parent, { name: category.name });
       if (!parent && absent.length) {
-        const hidden = category.channels.every((c) => c.access === 'team');
+        const hidden = category.channels.every((c) => ['team', 'panel'].includes(c.access));
         parent = await discord.post(`${base}/channels`, {
           name: category.name, type: CATEGORY, permission_overwrites: hidden ? overwritesFor('team', ids) : [],
         }, REASON);
@@ -137,10 +145,11 @@ export async function buildServer(discord, { guild, channels, app, origin, files
         if (channel.parent_id === parent?.id) order.push(channel);
         // The topic of the log says which look this is, so that one comes last
         const topic = spec === LOG ? channel.topic : spec.topic;
-        if (old && (channel.name !== spec.name || (channel.topic ?? undefined) !== topic)) await rename(channel, { name: spec.name, topic });
+        const name = isBare(channel.name) ? spec.name : channel.name;
+        if (old && (channel.name !== name || (channel.topic ?? undefined) !== topic)) await rename(channel, { name, topic });
       }
     }
-    if (old) await attempt('order of the channels', () => discord.patch(`${base}/channels`, order.map(({ id }, position) => ({ id, position })), REASON));
+    if (old && fresh.size) await attempt('order of the channels', () => discord.patch(`${base}/channels`, order.map(({ id }, position) => ({ id, position })), REASON));
 
     const icons = await loadIcons();
     const idOf = Object.fromEntries(Object.entries(found).map(([key, channel]) => [key, channel.id]));

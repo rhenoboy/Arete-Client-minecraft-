@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 2;
+export const LOOK = 3;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -40,7 +40,7 @@ export const ROLES = {
 // Made last: as long as it is missing, the build is not finished
 export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: true };
 
-// access: 'open' = everyone talks, 'read' = only the team posts, 'help' = tickets only, 'team' = hidden
+// access: 'open' = everyone talks, 'read' = only the team posts, 'help' = tickets only, 'team' = hidden, 'panel' = hidden and only the bot posts
 // was: the name in an older look, so the channel is renamed and not made again
 export const CATEGORIES = [
   {
@@ -79,6 +79,7 @@ export const CATEGORIES = [
   {
     name: '🔧 Team',
     channels: [
+      { key: 'admin', name: '🎛️・admin-panel', access: 'panel', topic: 'Run the server with buttons. Only the team sees this.' },
       { key: 'team', name: '🔧・team-chat', access: 'team', topic: 'Only the team sees this.' },
       { key: 'log', name: '🧹・bot-log', access: 'team', topic: 'What the spam filter stopped.' },
     ],
@@ -97,9 +98,9 @@ export const COMMANDS = [
 // Discord calls these "components v2": 40 parts and 4000 letters in one message at most
 const V2 = 1 << 15;
 export const text = (content) => ({ type: 10, content });
-const line = { type: 14, divider: true, spacing: 1 };
+export const line = { type: 14, divider: true, spacing: 1 };
 export const row = (...components) => ({ type: 1, components });
-const button = (custom_id, label, icon, style = 1) => ({ type: 2, custom_id, label, style, ...(icon ? { emoji: { id: icon } } : {}) });
+export const button = (custom_id, label, icon, style = 1) => ({ type: 2, custom_id, label, style, ...(icon ? { emoji: { id: icon } } : {}) });
 export const link = (label, url) => ({ type: 2, style: 5, label, url });
 // A line of text with its button right beside it
 const beside = (content, accessory) => ({ type: 9, components: [text(content)], accessory });
@@ -187,6 +188,20 @@ export const PANELS = {
   bugs: {
     color: COLORS.red,
     parts: () => [text('**Tell us three things**\n1. Your Minecraft version\n2. What you did\n3. What happened\n\nA screenshot helps a lot.')],
+  },
+  admin: {
+    color: COLORS.gold,
+    parts: ({ icons }) => [
+      text('Only the team sees this. Every answer is only for you, and what you change is written in the log.'),
+      line,
+      beside('**News**\nWrite it, look at it, then post it.', button('admin:news', 'Post news', icons.announcements)),
+      beside('**Members**\nMute someone, or change the team.', button('admin:members', 'Members', icons.members)),
+      beside('**Channels**\nSlow mode, and cleaning up messages.', button('admin:channels', 'Channels', icons.channels)),
+      beside('**Tickets**\nWho is waiting for help.', button('admin:tickets', 'Open tickets', icons.help)),
+      beside('**Numbers**\nMembers, online and tickets.', button('admin:numbers', 'Numbers', icons.numbers)),
+      line,
+      beside('**Emergency**\nStop everyone from writing, and open it again.', button('admin:lock', 'Lock', icons.lock, 4)),
+    ],
   },
 };
 

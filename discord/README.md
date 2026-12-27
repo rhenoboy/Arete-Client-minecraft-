@@ -9,6 +9,7 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 | Welcome | Discord's own welcome messages, in `#general` |
 | Pings | Buttons in `#pings` turn the release and news pings on and off |
 | Support | A button in `#help` opens a private ticket with the team |
+| Admin panel | Buttons in `#admin-panel`, only for the team: post news, mute members, slow mode, clean up, open tickets, numbers, and a lock for emergencies. Adding someone to the team needs an administrator. Changes are written in `#bot-log` |
 | New versions | Looks at the GitHub releases every 5 minutes and posts new ones in `#releases` |
 | `/download` | The newest public version |
 

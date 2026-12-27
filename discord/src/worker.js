@@ -1,3 +1,4 @@
+import { admin } from './admin.js';
 import { Discord, isFromDiscord } from './discord.js';
 import {
   BOT_PERMISSIONS, COMMANDS, GITHUB, P, PRIVATE_THREAD, ROLES, TEXT_CHANNEL, ticketMessage,
@@ -108,6 +109,7 @@ async function interact(request, env, ctx) {
       await answer(latest ? releaseMessage(latest) : `There is no public release yet. It will be posted in this server first. The code is on [GitHub](<${GITHUB}>).`);
     }, 0);
   }
+  if (interaction.data.custom_id?.startsWith('admin:')) return admin(interaction, { discord, app: application, ctx });
   if (interaction.type !== 3) return quiet('I don\'t know that one.');
 
   const [action, value] = interaction.data.custom_id.split(':');
