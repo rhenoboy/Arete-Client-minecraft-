@@ -13,7 +13,7 @@ async function start(t) {
   const db = new DatabaseSync(':memory:');
   const sockets = [];
   const env = {
-    DISCORD_TOKEN: 'good', DISCORD_API: discord.url,
+    OUT: true, DISCORD_TOKEN: 'good', DISCORD_API: discord.url,
     openSocket: (url) => {
       const socket = Object.assign(new EventTarget(), {
         url, sent: [], send: (data) => socket.sent.push(JSON.parse(data)), close: () => { socket.closed = true; },
@@ -40,7 +40,11 @@ async function start(t) {
   );
   world.guild.system_channel_id = '1';
   const place = { guildId: GUILD, ownerId: OWNER, trapId: '2', logId: '3', teamId: '77' };
-  const look = async () => (await live.fetch(new Request('https://live/look', { method: 'POST', body: JSON.stringify(place) }))).json();
+  const look = async () => {
+    const { lostFor, ...now } = await (await live.fetch(new Request('https://live/look', { method: 'POST', body: JSON.stringify(place) }))).json();
+    if (now.connected) assert.ok(lostFor < 1000);
+    return now;
+  };
   const stats = async (user = '') => (await live.fetch(new Request(`https://live/stats${user && `?user=${user}`}`))).json();
   const hello = (socket) => socket.say({ op: 10, d: { heartbeat_interval: 40_000 } });
   const join = () => {
@@ -63,12 +67,36 @@ async function start(t) {
     sockets.at(-1).event('MESSAGE_CREATE', m);
     return m;
   };
-  return { discord, world, live, sockets, look, stats, join, hello, say, db };
+  return { discord, world, live, sockets, look, stats, join, hello, say, db, place };
 }
 const until = async (check) => {
   for (let i = 0; i < 100 && !check(); i++) await sleep(20);
   assert.ok(check());
 };
+
+test('the profile shows only real numbers', async (t) => {
+  const { look, join, sockets, place, live } = await start(t);
+  await look();
+  join();
+  const texts = () => sockets[0].sent.filter(({ op }) => op === 2 || op === 3).map(({ op, d }) => (op === 2 ? d.presence : d).activities[0].state);
+  await look();
+  assert.deepEqual(texts(), ['Become your best.']);
+  place.downloads = 12;
+  await look();
+  delete place.downloads;
+  await look();
+  assert.deepEqual(texts().slice(1), ['12 downloads'], 'said once, and remembered when GitHub is silent');
+  place.playing = 1;
+  await look();
+  place.playing = 134;
+  await look();
+  place.playing = 0;
+  await look();
+  assert.deepEqual(texts().slice(2), ['1 player online!', '134 players online!', '12 downloads']);
+  live.env.OUT = false;
+  await look();
+  assert.equal(texts().at(-1), 'Coming soon');
+});
 
 test('it knows who is online and in voice, and counts for the last 30 days', async (t) => {
   const { look, stats, join, sockets, say, live, db, world } = await start(t);

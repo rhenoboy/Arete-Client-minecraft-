@@ -2,10 +2,11 @@
 // as a PDF and into the team's archive, and only then the channel is deleted.
 import { allowIntents } from './discord.js';
 import {
-  COLORS, P, TEXT_CHANNEL, bits, button, message, row, text, ticketMessage,
+  COLORS, FORM_TEXT, P, TEXT_CHANNEL, bits, button, ROLES, message, row, text, ticketMessage,
 } from './layout.js';
+import { TOPICS, answersOf, takeFiles } from './forms.js';
 import { canWrite, jpegSize, makePdf } from './pdf.js';
-import { findChannels } from './setup.js';
+import { findChannels, sameName } from './setup.js';
 
 const PAGES = 10; // of 100 messages
 const MOST_PICTURES = 12;
@@ -17,20 +18,28 @@ const born = (id) => Number((BigInt(id) >> 22n) + 1420070400000n);
 /** The open tickets in a list of channels. The topic says whose it is. */
 export const openTickets = (channels) => channels.filter((c) => c.type === TEXT_CHANNEL && c.name.includes('ticket-') && /<@\d+>/.test(c.topic ?? ''));
 
-export async function openTicket(discord, { interaction, app, teamId, answer }) {
+export const ticketOf = (channels, userId) => openTickets(channels).find((c) => c.topic.includes(`<@${userId}>`));
+
+export async function openTicket(discord, { interaction, app, topic, answer }) {
   const { user } = interaction.member;
   const guildId = interaction.guild_id;
-  const channels = await discord.get(`/guilds/${guildId}/channels`);
-  const open = openTickets(channels).find((c) => c.topic.includes(`<@${user.id}>`));
+  const [channels, roles] = await Promise.all([discord.get(`/guilds/${guildId}/channels`), discord.get(`/guilds/${guildId}/roles`)]);
+  const teamId = roles.find((r) => sameName(r.name, ROLES.team.name)).id;
+  const open = ticketOf(channels, user.id);
   if (open) return answer(`You already have a ticket: <#${open.id}>`);
   const see = bits(P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.AttachFiles, P.EmbedLinks);
   const entry = (id, type, allow, deny = 0n) => ({ id, type, allow: String(allow), deny: String(deny) });
   const channel = await discord.post(`/guilds/${guildId}/channels`, {
-    name: `🎫・ticket-${user.username}`, type: TEXT_CHANNEL, topic: `The ticket of <@${user.id}>. Only this person and the team can see it.`,
+    name: `🎫・ticket-${user.username}`, type: TEXT_CHANNEL, topic: `${TOPICS[topic].name}. The ticket of <@${user.id}>. Only this person and the team can see it.`,
     parent_id: channels.find((c) => c.id === interaction.channel.id)?.parent_id,
     permission_overwrites: [entry(guildId, 0, 0n, P.ViewChannel), entry(teamId, 0, see), entry(app.id, 1, see), entry(user.id, 1, see)],
   }, 'Ticket');
-  await discord.send(channel.id, ticketMessage(user.id, teamId), { users: [user.id], roles: [teamId] });
+  const { question, version, files } = answersOf(interaction.data);
+  const { taken, missing, parts } = await takeFiles(discord, files);
+  await discord.send(channel.id, ticketMessage({
+    userId: user.id, teamId, topic: TOPICS[topic].name, version, question,
+    files: [...parts, ...(missing ? [text(`-# ${missing} of the files did not fit. Send them here.`)] : [])],
+  }), { users: [user.id], roles: [teamId] }, taken);
   return answer(`Your ticket is open: <#${channel.id}>`);
 }
 
@@ -53,6 +62,12 @@ export async function closeTicket(discord, { interaction, app, userId, files }) 
     messages.push(...some);
     if (some.length < 100) break;
     before = some.at(-1).id;
+  }
+  // What the person filled in to open the ticket is theirs, even though the bot wrote it down
+  const allParts = (part) => [part, ...(part.components ?? []).flatMap(allParts)];
+  for (const m of messages.filter((one) => one.author.id === app.id)) {
+    const form = (m.components ?? []).flatMap(allParts).find((part) => part.id === FORM_TEXT && part.type === 10);
+    if (form) Object.assign(m, { content: form.content, author: m.mentions?.find((u) => u.id === userId) ?? { id: userId, username: 'member' }, components: [] });
   }
   // Oldest first, without what the bot said and without lines like "pinned a message"
   const said = messages.reverse().filter((m) => m.author.id !== app.id && [0, 19, 20, 23].includes(m.type ?? 0));

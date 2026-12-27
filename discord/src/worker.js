@@ -1,13 +1,17 @@
 import { admin } from './admin.js';
 import { Discord, isFromDiscord, ownerOf } from './discord.js';
 import { filesFrom } from './files.js';
+import { renewEvents } from './events.js';
+import {
+  AREAS, QUICK, TOPICS, bugForm, changeBug, isTeam, sendBug, tellBug, ticketForm,
+} from './forms.js';
 import { count, guard } from './guard.js';
 import {
-  BOT_PERMISSIONS, COLORS, COMMANDS, GITHUB, P, ROLES, TEXT_CHANNEL, message, text,
+  BOT_PERMISSIONS, COLORS, COMMANDS, GITHUB, OUT, ROLES, TEXT_CHANNEL, message, text,
 } from './layout.js';
-import { fetchReleases, postReleases, releaseMessage } from './releases.js';
+import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
 import { buildServer, findChannels, needsBuild } from './setup.js';
-import { askToClose, closeTicket, openTicket } from './tickets.js';
+import { askToClose, closeTicket, openTicket, ticketOf } from './tickets.js';
 
 export { Live } from './live.js';
 
@@ -103,14 +107,22 @@ async function interact(request, env, ctx) {
   }
   if (interaction.type === 2 && interaction.data.name === 'download') {
     return work(async () => {
+      if (!(env.OUT ?? OUT)) {
+        await answer('Arete is not out yet. The first version is posted in this server first.');
+        return;
+      }
       const [latest] = await fetchReleases(env);
       await answer(latest ? releaseMessage(latest) : `There is no public release yet. It will be posted in this server first. The code is on [GitHub](<${GITHUB}>).`);
     }, 0);
   }
-  if (interaction.data.custom_id?.startsWith('admin:')) return admin(interaction, { discord, app: application, ctx, live: (path) => askLive(env, path) });
+  if (interaction.data.custom_id?.startsWith('admin:')) return admin(interaction, { discord, app: application, ctx, live: (path) => askLive(env, path), files: filesFrom(env), origin: origin(application) });
+  const [action, value] = interaction.data.custom_id?.split(':') ?? [];
+  if (interaction.type === 5 && action === 'ticket-send' && TOPICS[value]) {
+    return work(() => openTicket(discord, { interaction, app: application, topic: value, answer }));
+  }
+  if (interaction.type === 5 && action === 'bug-send' && AREAS[value]) return work(() => sendBug(discord, { interaction, area: value, answer }));
   if (interaction.type !== 3) return quiet('I don\'t know that one.');
 
-  const [action, value] = interaction.data.custom_id.split(':');
   if (action === 'ping') {
     return work(async () => {
       const on = !interaction.member.roles.includes(value);
@@ -118,11 +130,29 @@ async function interact(request, env, ctx) {
       await answer(on ? 'These pings are on.' : 'These pings are off.');
     });
   }
-  if (action === 'ticket-open') return work(() => openTicket(discord, { interaction, app: application, teamId: value, answer }));
+  if (action === 'bug-new' && AREAS[value]) return json(bugForm(value));
+  if (action === 'bug-state') {
+    if (!isTeam(interaction.member)) return quiet('Only the team can use this.');
+    ctx.waitUntil(tellBug(discord, interaction, value).catch((error) => console.error(`Bug report: ${error.message}`)));
+    return json({ type: 7, data: { ...changeBug(interaction, value), allowed_mentions: { parse: [] } } });
+  }
+  if (action === 'quick') return json({ type: 4, data: { ...QUICK, flags: QUICK.flags | EPHEMERAL } });
+  // ticket-open is the button of an older look
+  if (action === 'ticket-new' || action === 'ticket-open') {
+    // Better to know before filling in the form. Discord waits 3 seconds, so this may take 1.5
+    const channels = await Promise.race([
+      discord.get(`/guilds/${interaction.guild_id}/channels`).catch(() => []), new Promise((resolve) => setTimeout(resolve, 1500, [])),
+    ]);
+    const open = ticketOf(channels, user.id);
+    return open ? quiet(`You already have a ticket: <#${open.id}>`) : json(ticketForm(TOPICS[value] ? value : 'other'));
+  }
+  if (action === 'ticket-take') {
+    if (!isTeam(interaction.member)) return quiet('Only the team can use this.');
+    return json({ type: 4, data: { ...message(COLORS.sky, text(`<@${user.id}> is going to help you.`)), allowed_mentions: { parse: [] } } });
+  }
   if (action === 'ticket-stay') return json({ type: 7, data: message(COLORS.sky, text('The ticket stays open.')) });
   if (action === 'ticket-close' || action === 'ticket-close-now') {
-    const isTeam = BigInt(interaction.member.permissions) & (P.ManageThreads | (1n << 3n));
-    if (user.id !== value && !isTeam) return quiet('Only the team or the person who opened it can close this.');
+    if (user.id !== value && !isTeam(interaction.member)) return quiet('Only the team or the person who opened it can close this.');
     const ask = askToClose(value);
     if (action === 'ticket-close') return json({ type: 4, data: { ...ask, flags: ask.flags | EPHEMERAL } });
     ctx.waitUntil((async () => {
@@ -148,10 +178,22 @@ function report({ done, problems, finished }) {
 }
 
 // Runs every minute, and must be done before the next one starts
+/** How many people have Arete open right now. Undefined until the service for that is online (binding PLAYERS). */
+async function playing(env) {
+  try {
+    const answer = await env.PLAYERS?.fetch('https://players/count', { signal: AbortSignal.timeout(5000) });
+    const { playing: amount } = answer?.ok ? await answer.json() : {};
+    return Number.isInteger(amount) ? amount : undefined;
+  } catch (error) {
+    console.error(`Players: ${error.message}`);
+    return undefined;
+  }
+}
+
 async function tick(env, minute) {
   const discord = new Discord(env, { seconds: 50 });
   const application = await loadApp(discord);
-  const releases = minute % 5 ? [] : await fetchReleases(env).catch((error) => {
+  const releases = minute % 5 || !(env.OUT ?? OUT) ? [] : await fetchReleases(env).catch((error) => {
     console.error(`Releases: ${error.message}`);
     return [];
   });
@@ -166,10 +208,12 @@ async function tick(env, minute) {
     const { trap, log } = findChannels(channels);
     const live = await askLive(env, '/look', {
       guildId: id, ownerId: guild.owner_id, trapId: trap?.id, logId: log?.id, teamId: guild.roles.find((r) => r.name === ROLES.team.name)?.id,
+      playing: await playing(env), downloads: downloads(releases),
     });
     // The live connection does this at once. Without it, once a minute has to do
     if (!live?.connected) await guard(discord, { guild, channels, app: application });
     await count(discord, { guild, channels, live, minute });
+    if (minute % 60 === 7) await renewEvents(discord, { guildId: id, botId: application.id }).catch((error) => console.error(`Events: ${error.message}`));
     if (!releases.length) continue;
     const channel = channels.find((c) => c.type === TEXT_CHANNEL && c.name.endsWith('releases'));
     const role = guild.roles.find((r) => r.name === ROLES.releases.name);

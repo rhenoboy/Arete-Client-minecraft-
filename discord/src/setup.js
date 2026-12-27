@@ -1,9 +1,11 @@
 // Builds the server from layout.js. Safe to run again: it finds what is already there by
-// name, only adds what is missing, and never deletes a channel, role or message. After a new
+// name, only adds what is missing, and never deletes a channel, role or message
+// (only its own posts about releases, as long as Arete is not out). After a new
 // LOOK it also gives what it built before the new names, colors and texts.
 import { OutOfTime, allowIntents } from './discord.js';
+import { RELEASE_PAGE } from './releases.js';
 import {
-  CATEGORIES, CATEGORY, FOUNDER, LOOK, P, PANELS, ROLES, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
+  CATEGORIES, CATEGORY, FOUNDER, LOOK, OUT, P, PANELS, ROLES, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
 } from './layout.js';
 
 const REASON = 'Arete setup';
@@ -14,7 +16,7 @@ export const sameName = (a, b) => plain(a) === plain(b);
 export function overwritesFor(access, ids) {
   const entry = (id, type, allow, deny = 0n) => ({ id, type, allow: String(allow), deny: String(deny) });
   const everyone = (allow, deny) => entry(ids.everyone, 0, allow, deny);
-  const bot = entry(ids.bot, 1, bits(P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory, P.CreatePrivateThreads, P.SendMessagesInThreads));
+  const bot = entry(ids.bot, 1, bits(P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory, P.CreatePublicThreads, P.CreatePrivateThreads, P.SendMessagesInThreads));
   const silent = bits(P.SendMessages, P.CreatePublicThreads, P.CreatePrivateThreads);
   switch (access) {
     case 'read': return [everyone(0n, silent), entry(ids.team, 0, P.SendMessages), bot];
@@ -158,6 +160,16 @@ export async function buildServer(discord, { guild, channels, app, origin, files
         if (old && (channel.name !== name || (channel.topic ?? undefined) !== topic)) await rename(channel, { name, topic });
       }
     }
+    // A channel that got buttons in a new look: from then on only the bot starts something there
+    for (const spec of old ? CATEGORIES.flatMap((c) => c.channels).filter((c) => c.access === 'help' && !fresh.has(found[c.key].id)) : []) {
+      const now = found[spec.key].permission_overwrites ?? [];
+      const wanted = overwritesFor('help', ids).filter((o) => {
+        const has = now.find((one) => one.id === o.id) ?? { allow: '0', deny: '0' };
+        return (BigInt(has.allow) & BigInt(o.allow)) !== BigInt(o.allow) || (BigInt(has.deny) & BigInt(o.deny)) !== BigInt(o.deny);
+      });
+      // The bot itself first, or it would lock itself out
+      for (const { id, ...change } of wanted.reverse()) await attempt(`rights in ${spec.name}`, () => discord.put(`/channels/${found[spec.key].id}/permissions/${id}`, change, REASON));
+    }
     if (old && fresh.size) await attempt('order of the channels', () => discord.patch(`${base}/channels`, order.map(({ id }, position) => ({ id, position })), REASON));
 
     const icons = await loadIcons();
@@ -166,13 +178,19 @@ export async function buildServer(discord, { guild, channels, app, origin, files
       await panel(discord, idOf[key], app.id, key, panelFor(key, { origin, roles, icons, channels: idOf }), fresh.has(idOf[key]));
     }
 
+    if (old && !OUT) {
+      const recent = await discord.get(`/channels/${idOf.releases}/messages?limit=100`);
+      const early = recent.filter((m) => m.author.id === app.id && JSON.stringify(m.components ?? []).includes(RELEASE_PAGE));
+      for (const { id } of early) await attempt('a release that is not out yet', () => discord.call('DELETE', `/channels/${idOf.releases}/messages/${id}`, undefined, REASON));
+    }
+
     // Discord itself says hello to new members, in #general (flag 1 would turn that off)
     if (guild.system_channel_id !== idOf.general || guild.system_channel_flags & 1) {
       await discord.patch(base, { system_channel_id: idOf.general, system_channel_flags: guild.system_channel_flags & ~1 }, REASON);
       done.push('welcome messages');
     }
     if (!guild.banner && guild.features.includes('BANNER')) {
-      const image = await files.banner().catch(() => null);
+      const image = await files.picture('server-banner').catch(() => null);
       if (image) await attempt('server banner', () => discord.patch(base, { banner: image }, REASON));
     }
 

@@ -4,7 +4,7 @@
 A banner is one real Minecraft picture from data/arete/versions/art. The rounded steps of the
 launcher lie over it like colored glass. The dot of the logo hops down the steps and back up.
 
-Needs: pip install pillow cairosvg, and ffmpeg.
+Needs: pip install pillow cairosvg numpy scipy, and ffmpeg.
 Run from anywhere: python3 discord/art/make.py [banner ...]
 The icons are from Lucide (https://lucide.dev), see icons/LICENSE.
 """
@@ -17,7 +17,9 @@ import subprocess
 import sys
 
 import cairosvg
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
+from scipy import ndimage
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -170,10 +172,29 @@ def banner(name):
         raise SystemExit(f"ffmpeg could not write {name}")
 
 
+def cover():
+    """The picture of an event: the name behind the trees, like on the website."""
+    image = Image.open(PHOTOS / "26.1.2.jpg").convert("RGB")
+    pixels = np.asarray(image).astype(int)
+    sky = ndimage.median_filter(((pixels.mean(2) > 168) & (pixels.max(2) - pixels.min(2) < 60)).astype("uint8"), 7) > 0
+    sky[720:] = False
+    # Sky touches the top and land touches the bottom, so a light spot in a tree and a dark cloud are neither
+    parts, _ = ndimage.label(sky)
+    parts, _ = ndimage.label(~np.isin(parts, np.setdiff1d(parts[2], 0)))
+    land = np.isin(parts, np.setdiff1d(parts[-1], 0))
+    front = Image.fromarray((land * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(0.8))
+    with_word = image.copy()
+    font = ImageFont.truetype(str(FONT), 400)
+    ImageDraw.Draw(with_word).text((image.width / 2, 545), "arete", font=font, fill="#43203F", anchor="ms")
+    with_word.paste(image, (0, 0), front)
+    top = 130
+    with_word.crop((0, top, 1920, top + 768)).resize((1600, 640), Image.LANCZOS).save(PUBLIC / "event.jpg", quality=86)
+
+
 def emoji():
     """The gold icons on the buttons, in one file: the bot may only do so many requests."""
     icons = {}
-    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "channels", "help", "lock", "members", "numbers", "releases")):
+    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "bugs", "channels", "crash", "event", "game", "help", "ideas", "launcher", "lock", "members", "mods", "numbers", "other", "releases", "signin")):
         image = Image.new("RGBA", (128, 128))
         drawing = icon(file.stem, GOLD, 116)
         image.paste(drawing, (6, 6), drawing)
@@ -187,4 +208,5 @@ if __name__ == "__main__":
     PUBLIC.mkdir(exist_ok=True)
     for banner_name in sys.argv[1:] or BANNERS:
         banner(banner_name)
+    cover()
     emoji()

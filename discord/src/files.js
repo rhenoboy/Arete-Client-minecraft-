@@ -9,8 +9,8 @@ export const filesFrom = (env) => {
     fonts: async () => (await file('pdf/fonts.json')).json(),
     font: async (name) => new Uint8Array(await (await file(`pdf/${name}.font`)).arrayBuffer()),
     icons: async () => (await file('icons.json')).json(),
-    banner: async () => {
-      const bytes = new Uint8Array(await (await file('server-banner.jpg')).arrayBuffer());
+    picture: async (name) => {
+      const bytes = new Uint8Array(await (await file(`${name}.jpg`)).arrayBuffer());
       let binary = '';
       for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
       return `data:image/jpeg;base64,${btoa(binary)}`;
