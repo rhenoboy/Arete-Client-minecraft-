@@ -16,6 +16,10 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Try it
-        shell: pwsh
-        run: ./try/try.ps1
+      - name: Get the installer
+        run: gh run download 52045690617 -R $env:GITHUB_REPOSITORY -n Arete-Client-Windows -D target/release
+      - name: Check it
+        run: |
+          $t = Get-Date
+          ./distribution/windows/check-installer.ps1 *>&1 | Tee-Object out.txt
+          Write-Host "::notice title=check::$((Get-Content out.txt) -join ' %0A') in $([int]((Get-Date)-$t).TotalSeconds) s, left: $(Test-Path "$env:LOCALAPPDATA/Arete Client/arete-client.exe")"
