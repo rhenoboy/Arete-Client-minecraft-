@@ -18,5 +18,5 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: npm ci
       - run: npx --yes node@24 --test test/*.test.js
-      # Mojang does not answer everywhere, but it does here. The log shows the public keys
-      - run: node keys.js && cat src/mojang-keys.json
+      # Fails when Mojang signs with other keys than the service knows
+      - run: node keys.js --check
