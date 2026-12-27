@@ -10,8 +10,11 @@ One page of plain HTML, CSS and JavaScript in [`public`](public). There is nothi
   out, by color. A new picture needs its own line in `SKY` and `EDGES`.
 - **A new Minecraft version:** add it to `VERSIONS` in `make.py` and to `versions` in [`public/site.js`](public/site.js).
 
-The page looks at the newest GitHub release. As soon as there is one with an `.exe`, the buttons become download buttons by
-themselves. A draft or a pre-release does not count.
+## The download
+
+Visitors download the installer from the website itself: `/download` passes on the file of the newest GitHub release, see
+[`src/worker.js`](src/worker.js). In every release the installer must be called **`Arete-Client-Setup.exe`**. As long as there is
+none, the buttons lead to GitHub. A draft or a pre-release does not count. `npm test` tests it against a stand-in for GitHub.
 
 ## Put it online
 

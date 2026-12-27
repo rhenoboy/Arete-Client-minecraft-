@@ -1,5 +1,4 @@
 {
-  const REPO = 'rhenoboy/Arete-Client-minecraft-';
   const $ = (query) => document.querySelector(query);
   const all = (query) => [...document.querySelectorAll(query)];
 
@@ -144,21 +143,23 @@
 
   // ---- Download ----
 
-  // As soon as there is a release with an installer, the buttons become download buttons by themselves
+  // As soon as there is a release, the buttons download the installer from this website itself, see src/worker.js
   const findRelease = async () => {
-    const answer = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
-    if (!answer.ok) return;
-    const { tag_name: tag, assets } = await answer.json();
-    const installer = assets.find(({ name }) => name.endsWith('.exe'));
-    if (!installer) return;
-    const url = installer.browser_download_url;
-    if (!url.startsWith(`https://github.com/${REPO}/`)) return;
+    const answer = await fetch('release');
+    const release = answer.ok ? await answer.json() : null;
+    if (!release) return;
     $('#get-title').textContent = 'Ready to play?';
-    $('#get-text').textContent = `Arete Client ${tag.replace(/^v/, '')} for Windows, ${Math.round(installer.size / 1e6)} MB. Windows may show a warning, because the installer has no paid signature yet.`;
-    $('#get').textContent = 'Download for Windows';
-    $('#get').href = url;
-    $('[data-download]').textContent = 'Download for Windows';
-    $('[data-download]').href = url;
+    $('#get-text').textContent = `Arete Client ${release.version} for Windows, ${Math.round(release.size / 1e6)} MB. Free.`;
+    for (const button of [$('#get'), $('[data-download]')]) {
+      button.textContent = 'Download for Windows';
+      button.href = 'download';
+      button.addEventListener('click', () => {
+        $('#get-title').textContent = 'Almost there';
+        $('#get-text').textContent = 'Open Arete Client Setup in your downloads. Windows may show a warning, because the installer has no paid signature yet. You can read why under Good to know.';
+        $('#get').textContent = 'Download again';
+        if (button !== $('#get')) $('#download').scrollIntoView();
+      });
+    }
   };
-  findRelease().catch(() => {}); // GitHub can't be reached: the page stays as it is
+  findRelease().catch(() => {}); // no answer: the page stays as it is
 }
