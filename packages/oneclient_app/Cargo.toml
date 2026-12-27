@@ -79,6 +79,7 @@ base64.workspace = true
 
 [dev-dependencies]
 freya-testing.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 mimalloc = "=0.1.52"

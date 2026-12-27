@@ -27,6 +27,7 @@ pub mod recovery;
 mod routes;
 pub mod state;
 pub mod theme;
+pub mod tidy;
 mod transfer;
 pub mod translations;
 mod ui;

@@ -336,6 +336,7 @@ fn main() {
         )
         .with_plugin(freya::borderless::BorderlessPlugin::new())
         .with_plugin(freya::metrics::MetricsPlugin::default())
+        .with_plugin(oneclient_app::tidy::TidyPlugin::default())
         .with_default_font(theme::DEFAULT_FONT);
 
     #[cfg(target_os = "windows")]
