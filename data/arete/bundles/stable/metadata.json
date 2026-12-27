@@ -44,11 +44,7 @@
       "ornithe": [
         {
           "path": "/arete/bundles/stable/performance-1.8.9-ornithe.mrpack",
-          "sha1": "cd1868c277346893563d6b119f9d717ed9e84a31"
-        },
-        {
-          "path": "/arete/bundles/stable/looks-1.8.9-ornithe.mrpack",
-          "sha1": "da3432f65be4fdb74ef8eaaf8a05649e0c71684b"
+          "sha1": "0c725234e70ecef08b15d4a62dae5b6de5a38652"
         }
       ]
     },

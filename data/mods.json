@@ -14,7 +14,7 @@
       },
       "ornithe": {
         "on": ["argentum", "argentum-extras", "cera", "sarcio", "exploint"],
-        "off": ["legacydynamicfps"]
+        "off": []
       }
     },
     "HUD": {
@@ -29,8 +29,7 @@
       "fabric": {
         "on": ["3dskinlayers", "lambdynamiclights", "continuity"],
         "off": ["entitytexturefeatures", "entity-model-features"]
-      },
-      "ornithe": { "on": ["legacyskinlayers"], "off": [] }
+      }
     },
     "Tools": {
       "on": false,
