@@ -161,6 +161,7 @@ public enum HudPart {
         }
     }
 
+    /** On a card, or on the screen itself. */
     public void preview(Canvas canvas, float x, float y, float size) {
         try (Canvas own = canvas.zoomed(x, y, size)) {
             this.draw(own, Minecraft.getInstance(), 0, 0);
