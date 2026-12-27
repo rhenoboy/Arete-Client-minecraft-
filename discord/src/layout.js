@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 3;
+export const LOOK = 4;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -27,7 +27,7 @@ export const BOT_PERMISSIONS = bits(...Object.values(P));
 
 export const COLORS = {
   gold: 0xf4b942, brown: 0xc98352, green: 0x7fa65a, plum: 0xc07bb2, blue: 0x7f8ce0, copper: 0xe07a45,
-  teal: 0x3fb3a8, violet: 0xa98ae0, sky: 0x5fa3e0, red: 0xe0685f,
+  teal: 0x3fb3a8, violet: 0xa98ae0, sky: 0x5fa3e0, red: 0xe0685f, gray: 0x80848e,
 };
 
 // `second` makes it a gradient, for servers that have those
@@ -39,7 +39,7 @@ export const ROLES = {
 // Made last: as long as it is missing, the build is not finished
 export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: true };
 
-// access: 'open' = everyone talks, 'read' = only the team posts, 'help' = tickets only, 'team' = hidden, 'panel' = hidden and only the bot posts
+// access: 'open' = everyone talks, 'read' = only the team posts, 'help' = only the bot posts, and people talk in threads, 'team' = hidden, 'panel' = hidden and only the bot posts
 // 'locked' = a voice channel that nobody can join. counted: how to know one whose name has numbers in it
 // was: the name in an older look, so the channel is renamed and not made again
 export const CATEGORIES = [
@@ -75,7 +75,7 @@ export const CATEGORIES = [
     name: '🛟 Support',
     channels: [
       { key: 'help', name: '🎫・help', access: 'help', topic: 'Stuck? Open a private ticket with the team.' },
-      { key: 'bugs', name: '🐛・bug-reports', access: 'open', topic: 'Say your Minecraft version, what you did and what happened.' },
+      { key: 'bugs', name: '🐛・bug-reports', access: 'help', topic: 'Something broken? Report it with a button.' },
     ],
   },
   {
@@ -202,14 +202,28 @@ export const PANELS = {
   ideas: { color: COLORS.violet, parts: () => [text('What should Arete do next? One idea per message, so people can react to it.')] },
   help: {
     color: COLORS.sky,
-    parts: ({ roles, icons }) => [
-      beside('**Need a hand?**\nOpen a private ticket. Only you and the team can see it.', button(`ticket-open:${roles.team}`, 'Open a ticket', icons.help)),
-      text('-# Handy to have ready: your Minecraft version, what you did and what went wrong.'),
+    parts: ({ icons }) => [
+      text('**What do you need help with?**\nYou answer a few short questions, and get a private channel with the team.'),
+      line,
+      beside('**Crash or won\'t start**\nMinecraft closes, or never opens.', button('ticket-new:crash', 'Get help', icons.crash)),
+      beside('**Signing in**\nYour Microsoft account does not work.', button('ticket-new:signin', 'Get help', icons.signin)),
+      beside('**Mods and FPS**\nA mod does not work, or the game is slow.', button('ticket-new:mods', 'Get help', icons.mods)),
+      beside('**Something else**\nAny other question for the team.', button('ticket-new:other', 'Get help', icons.other)),
+      line,
+      beside('**In a hurry?**\nThe answers to what people ask most.', button('quick', 'Quick answers', icons.ideas, 2)),
+      text('-# The team never asks for your password. When the ticket closes, you get the conversation as a PDF.'),
     ],
   },
   bugs: {
     color: COLORS.red,
-    parts: () => [text('**Tell us three things**\n1. Your Minecraft version\n2. What you did\n3. What happened\n\nA screenshot helps a lot.')],
+    parts: ({ icons, channels }) => [
+      text('**Found something that is broken?**\nChoose where it is and fill in the form. Everyone can follow your report here.'),
+      line,
+      beside('**The launcher**\nInstalling, starting or a screen in Arete.', button('bug-new:launcher', 'Report', icons.launcher)),
+      beside('**In the game**\nMinecraft itself, a mod or our menus.', button('bug-new:game', 'Report', icons.game)),
+      beside('**Something else**\nThe website, this server or anything else.', button('bug-new:other', 'Report', icons.bugs)),
+      text(`-# A screenshot or a log helps a lot. Is it private? Then open a ticket in <#${channels.help}>.`),
+    ],
   },
   trap: {
     color: COLORS.red,
@@ -243,8 +257,12 @@ export function panelFor(key, { origin, ...ids }) {
   return message(color, ...(origin ? [banner] : []), ...parts(ids));
 }
 
-export const ticketMessage = (userId, teamId) => message(
+// The number of the text that the person wrote in the form. The PDF takes it from there
+export const FORM_TEXT = 77;
+export const ticketMessage = ({ userId, teamId, topic, version, question, files = [] }) => message(
   COLORS.sky,
-  text(`### Hi <@${userId}>\nTell us what is going on and add a screenshot if you can. Someone from <@&${teamId}> will reply here.`),
-  row(button(`ticket-close:${userId}`, 'Close ticket', null, 2)),
+  text(`### ${topic}\nHi <@${userId}>, someone from <@&${teamId}> will reply here.`),
+  line,
+  ...(question ? [text(`**Minecraft version**  ${version}`), { ...text(question), id: FORM_TEXT }, ...files, line] : []),
+  row(button('ticket-take', 'I will help', null, 1), button(`ticket-close:${userId}`, 'Close ticket', null, 2)),
 );

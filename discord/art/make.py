@@ -173,7 +173,7 @@ def banner(name):
 def emoji():
     """The gold icons on the buttons, in one file: the bot may only do so many requests."""
     icons = {}
-    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "channels", "help", "lock", "members", "numbers", "releases")):
+    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "bugs", "channels", "crash", "game", "help", "ideas", "launcher", "lock", "members", "mods", "numbers", "other", "releases", "signin")):
         image = Image.new("RGBA", (128, 128))
         drawing = icon(file.stem, GOLD, 116)
         image.paste(drawing, (6, 6), drawing)

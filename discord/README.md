@@ -8,7 +8,8 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 | Build the server | An empty server is built within a few minutes after the bot is added: roles, channels, messages, pings and AutoMod from [`src/layout.js`](src/layout.js). The owner can type `/setup` to add what is missing later. Nothing is ever deleted |
 | Welcome | Discord's own welcome messages, in `#general` |
 | Pings | Buttons in `#pings` turn the release and news pings on and off |
-| Support | A button in `#help` opens a private channel with the team. Closing it deletes the channel and sends the conversation as a PDF to the person and to `#ticket-logs` |
+| Bug reports | Buttons in `#bug-reports` open a form. Every report gets its own thread, and the team sets how far it is |
+| Support | Buttons in `#help` open a form, and then a private channel with the team. There are quick answers too. Closing it deletes the channel and sends the conversation as a PDF to the person and to `#ticket-logs` |
 | Admin panel | Buttons in `#admin-panel`, only for the team: news, members, channels, tickets, stats, and an emergency lock. Adding someone to the team needs an administrator. Changes are written in `#bot-log` |
 | Stats | Messages, voice time and emoji of the last 30 days, of everyone or of one member. Only ids and counts are kept, not what people write |
 | Numbers | Locked voice channels at the top show the members, who is online and who is in voice. Discord allows a new name about every 5 minutes |

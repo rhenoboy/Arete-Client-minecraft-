@@ -14,7 +14,7 @@ export const sameName = (a, b) => plain(a) === plain(b);
 export function overwritesFor(access, ids) {
   const entry = (id, type, allow, deny = 0n) => ({ id, type, allow: String(allow), deny: String(deny) });
   const everyone = (allow, deny) => entry(ids.everyone, 0, allow, deny);
-  const bot = entry(ids.bot, 1, bits(P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory, P.CreatePrivateThreads, P.SendMessagesInThreads));
+  const bot = entry(ids.bot, 1, bits(P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory, P.CreatePublicThreads, P.CreatePrivateThreads, P.SendMessagesInThreads));
   const silent = bits(P.SendMessages, P.CreatePublicThreads, P.CreatePrivateThreads);
   switch (access) {
     case 'read': return [everyone(0n, silent), entry(ids.team, 0, P.SendMessages), bot];
@@ -157,6 +157,16 @@ export async function buildServer(discord, { guild, channels, app, origin, files
         const name = isBare(channel.name) ? spec.name : channel.name;
         if (old && (channel.name !== name || (channel.topic ?? undefined) !== topic)) await rename(channel, { name, topic });
       }
+    }
+    // A channel that got buttons in a new look: from then on only the bot starts something there
+    for (const spec of old ? CATEGORIES.flatMap((c) => c.channels).filter((c) => c.access === 'help' && !fresh.has(found[c.key].id)) : []) {
+      const now = found[spec.key].permission_overwrites ?? [];
+      const wanted = overwritesFor('help', ids).filter((o) => {
+        const has = now.find((one) => one.id === o.id) ?? { allow: '0', deny: '0' };
+        return (BigInt(has.allow) & BigInt(o.allow)) !== BigInt(o.allow) || (BigInt(has.deny) & BigInt(o.deny)) !== BigInt(o.deny);
+      });
+      // The bot itself first, or it would lock itself out
+      for (const { id, ...change } of wanted.reverse()) await attempt(`rights in ${spec.name}`, () => discord.put(`/channels/${found[spec.key].id}/permissions/${id}`, change, REASON));
     }
     if (old && fresh.size) await attempt('order of the channels', () => discord.patch(`${base}/channels`, order.map(({ id }, position) => ({ id, position })), REASON));
 

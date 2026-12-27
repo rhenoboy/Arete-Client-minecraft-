@@ -11,8 +11,9 @@ const ADMIN = 1n << 3n;
 const RED = 4;
 const GREY = 2;
 const FOURTEEN_DAYS = 14 * 24 * 60 * 60_000;
-const LOCKABLE = ['general', 'screenshots', 'ideas', 'bugs'];
-const TALK = P.SendMessages | P.SendMessagesInThreads;
+const LOCKABLE = ['general', 'screenshots', 'ideas'];
+// In #bug-reports people only talk in threads
+const TALK = (key) => (key === 'bugs' ? P.SendMessagesInThreads : P.SendMessages | P.SendMessagesInThreads);
 const TIMEOUTS = { 600: '10 minutes', 3600: '1 hour', 86400: '1 day' };
 
 const json = (data) => Response.json(data);
@@ -71,7 +72,7 @@ export function admin(interaction, { discord, app, ctx, live }) {
   const run = (work) => ctx.waitUntil(work().then(edit).catch((error) => {
     console.error(`Admin panel, ${action}: ${error.message}`);
     return edit(note(error.status === 403
-      ? `Discord does not let me do that. ${['timeout', 'team'].includes(action) ? 'My role has to be above the role of that person, and I can never touch the owner.' : 'I may not have access to that channel.'}`
+      ? `Discord does not let me do that. ${['timeout', 'team'].includes(action) ? 'Choose this member again in the panel, and I tell you why.' : 'I may not have access to that channel.'}`
       : 'That did not work. Try again in a moment.')).catch(() => {});
   }));
   const only = (body) => ({ ...body, flags: body.flags | EPHEMERAL });
@@ -98,12 +99,27 @@ export function admin(interaction, { discord, app, ctx, live }) {
   };
 
   async function memberCard(userId, done) {
-    const [person, roles] = await Promise.all([discord.get(`${base}/members/${userId}`), discord.get(`${base}/roles`)]);
+    const [person, roles, guild, self] = await Promise.all([
+      discord.get(`${base}/members/${userId}`), discord.get(`${base}/roles`), discord.get(base), discord.get(`${base}/members/${app.id}`),
+    ]);
     const team = roles.find((r) => sameName(r.name, ROLES.team.name));
     const inTeam = person.roles.includes(team?.id);
     const until = Date.parse(person.communication_disabled_until ?? 0);
     const quiet = until > Date.now();
-    const allowed = !person.user.bot && userId !== me && (!inTeam || mine & ADMIN);
+    // Discord's own rules: nobody can mute the owner or an administrator, and a bot only people below its highest role
+    const highest = (ids) => roles.filter((r) => ids.includes(r.id)).sort((a, b) => b.position - a.position)[0] ?? { position: 0, name: '@everyone' };
+    const [myRole, theirRole] = [highest(self.roles), highest(person.roles)];
+    const isAdmin = roles.some((r) => person.roles.includes(r.id) && BigInt(r.permissions) & ADMIN);
+    let reason;
+    if (person.user.bot) reason = 'This is a bot.';
+    else if (userId === guild.owner_id) reason = userId === me ? 'This is you, the owner of the server. Discord lets nobody mute the owner.' : 'This is the owner of the server. Discord lets nobody mute the owner.';
+    else if (userId === me) reason = 'This is you.';
+    else if (isAdmin) reason = 'This is an administrator. Discord lets nobody mute an administrator.';
+    else if (inTeam && !(mine & ADMIN)) reason = 'This is someone of the team. Only the owner can mute them.';
+    else if (theirRole.position >= myRole.position) {
+      reason = `My role <@&${myRole.id}> is not above <@&${theirRole.id}>. Go to **Server Settings > Roles** and drag <@&${myRole.id}> above it. Then I can mute this member.`;
+    }
+    const canTeam = mine & ADMIN && team && team.position < myRole.position && !person.user.bot && userId !== guild.owner_id;
     return card(
       ...(done ? [text(done), line] : []),
       text([
@@ -113,14 +129,14 @@ export function admin(interaction, { discord, app, ctx, live }) {
         ...(inTeam ? ['Member of the team'] : []),
         ...(quiet ? [`Can't talk until <t:${Math.floor(until / 1000)}:f>`] : []),
       ].join('\n')),
-      ...(allowed ? [
+      ...(reason ? [text(`-# ${reason}`)] : [
         row(
           ...Object.entries(TIMEOUTS).map(([seconds, name]) => button(`admin:timeout:${userId}:${seconds}`, `Mute ${name}`, null, GREY)),
           ...(quiet ? [button(`admin:timeout:${userId}:0`, 'Let them talk')] : []),
         ),
-        // Only an administrator decides who is in the team
-        ...(mine & ADMIN && team ? [row(button(`admin:team:${userId}:${inTeam ? 'off' : 'on'}`, inTeam ? 'Remove from the team' : 'Add to the team', null, inTeam ? RED : 1))] : []),
-      ] : []),
+      ]),
+      // Only an administrator decides who is in the team
+      ...(canTeam ? [row(button(`admin:team:${userId}:${inTeam ? 'off' : 'on'}`, inTeam ? 'Remove from the team' : 'Add to the team', null, inTeam ? RED : 1))] : []),
       line, pickMember,
     );
   }
@@ -291,13 +307,16 @@ export function admin(interaction, { discord, app, ctx, live }) {
       const on = target === 'on';
       const [list, roles] = await Promise.all([channels(), discord.get(`${base}/roles`)]);
       const team = roles.find((r) => sameName(r.name, ROLES.team.name));
-      for (const channel of LOCKABLE.map((key) => list[key]).filter(Boolean)) {
+      for (const key of [...LOCKABLE, 'bugs'].filter((one) => list[one])) {
+        const channel = list[key];
+        const talk = TALK(key);
         const now = (id) => channel.permission_overwrites?.find((o) => o.id === id) ?? { allow: '0', deny: '0' };
         const everyone = now(guildId);
         const set = (id, allow, deny) => discord.put(`/channels/${channel.id}/permissions/${id}`, { type: 0, allow: String(allow), deny: String(deny) }, `Admin panel, by ${me}`);
         // The team first, so that they can always go on writing
-        if (on && team) await set(team.id, BigInt(now(team.id).allow) | TALK, BigInt(now(team.id).deny) & ~TALK);
-        await set(guildId, on ? BigInt(everyone.allow) & ~TALK : BigInt(everyone.allow), on ? BigInt(everyone.deny) | TALK : BigInt(everyone.deny) & ~TALK);
+        if (on && team) await set(team.id, BigInt(now(team.id).allow) | talk, BigInt(now(team.id).deny) & ~talk);
+        const allow = on ? BigInt(everyone.allow) & ~talk : BigInt(everyone.allow) | (key === 'bugs' ? talk : 0n);
+        await set(guildId, allow, on ? BigInt(everyone.deny) | talk : BigInt(everyone.deny) & ~talk);
       }
       await log(on ? 'locked the server' : 'opened the server', list);
       return note(on ? '**The server is locked**\nPress Emergency again to open it.' : '**The server is open again**');

@@ -17,7 +17,8 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
   const id = () => String(nextId++);
   const allowed = BigInt(botPermissions);
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const role = (rid, name, permissions, extra = {}) => ({ id: rid, name, permissions: String(permissions), ...extra });
+  let position = 0;
+  const role = (rid, name, permissions, extra = {}) => ({ id: rid, name, position: position++, permissions: String(permissions), ...extra });
   const world = {
     app: {
       id: BOT, name: 'Arete Client', owner: { id: OWNER }, team: null, interactions_endpoint_url: null, flags: 1 << 23,
@@ -119,7 +120,8 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         if (method === 'GET') return [200, world.roles];
         if (method === 'POST' && BigInt(body.permissions) & ~allowed) return refuse(`role ${body.name}`);
         if (method === 'POST') {
-          world.roles.push({ ...body, id: id() });
+          // New roles come at the bottom, under the one of the bot
+          world.roles.push({ ...body, id: id(), position: 0.5 });
           return [200, world.roles.at(-1)];
         }
         const found = world.roles.find((r) => r.id === p[3]);
@@ -175,6 +177,10 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       }
     }
     if (p[0] === 'channels') {
+      if (p[2] === 'messages' && p[4] === 'threads') {
+        world.threads.push({ ...body, id: p[3], parent_id: p[1], members: [] });
+        return [201, world.threads.at(-1)];
+      }
       if (p[2] === 'messages') {
         // Newest first, like the real one, and empty without the right to read them
         if (method === 'GET') {
@@ -203,7 +209,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
           Object.assign(world.messages.find((m) => m.id === p[3]), body);
           return [200, {}];
         }
-        world.messages.push({ embeds: [], ...body, id: id(), channel_id: p[1], author: { id: BOT }, timestamp: new Date().toISOString() });
+        world.messages.push({ embeds: [], mentions: (body.allowed_mentions?.users ?? []).map((one) => ({ id: one, username: 'player', global_name: 'Steve' })), ...body, id: id(), channel_id: p[1], author: { id: BOT }, timestamp: new Date().toISOString() });
         return [200, world.messages.at(-1)];
       }
       if (p[2] === 'threads') {
@@ -269,9 +275,9 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     world, deliver, id, url: `http://127.0.0.1:${server.address().port}`,
     command: (name, who) => interact(2, who, '1', { name }),
     press: (customId, who, channelId, { values, message } = {}) => interact(3, who, channelId, { custom_id: customId, values }, message),
-    submit: (customId, who, fields) => interact(5, who, '1', {
-      custom_id: customId,
-      components: Object.entries(fields).map(([name, value], i) => ({ type: 18, id: 2 * i + 1, component: { type: 4, id: 2 * i + 2, custom_id: name, value } })),
+    submit: (customId, who, fields, channelId = '1', files = {}) => interact(5, who, channelId, {
+      custom_id: customId, resolved: { attachments: files },
+      components: Object.entries(fields).map(([name, value], i) => ({ type: 18, id: 2 * i + 1, component: { ...(Array.isArray(value) ? { type: name === 'files' ? 19 : 3, values: value } : { type: 4, value }), id: 2 * i + 2, custom_id: name } })),
     }),
     release: (n, daysAgo = 0) => ({
       id: n, name: `Arete ${n}`, tag_name: `v${n}`, body: 'Notes', html_url: `https://github.com/x/v${n}`, assets: [],
