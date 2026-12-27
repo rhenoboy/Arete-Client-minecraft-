@@ -95,6 +95,7 @@ legend { position: absolute; clip-path: inset(50%); }
 /* Look */
 .look { padding-top: clamp(90px, 13vw, 200px); }
 .look > .wrap:first-child { display: grid; justify-items: center; gap: 26px; text-align: center; }
+.slogan { font: 700 clamp(38px, 8.4vw, 150px)/1 "Arete Wide", Figtree, sans-serif; letter-spacing: -.03em; }
 .look .lead { max-width: 40ch; color: var(--soft); }
 .grow { width: 100%; height: auto; margin-top: clamp(40px, 6vw, 90px); }
 .shots { --side: max(24px, (100vw - 1280px) / 2); display: flex; gap: 28px; margin-top: clamp(64px, 8vw, 130px); padding: 4px var(--side); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--side); scrollbar-width: none; }
