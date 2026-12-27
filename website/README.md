@@ -1,0 +1,17 @@
+# Arete website
+
+One page of plain HTML, CSS and JavaScript in [`public`](public). There is nothing to build.
+
+- **Look at it:** `python3 -m http.server -d website/public`, then open <http://localhost:8000>.
+- **Change a text:** in [`public/index.html`](public/index.html).
+- **Change a picture:** the landscapes come from the launcher and the game, the screenshots are in [`shots`](shots). Run
+  `python3 website/make.py` after a change (needs `pillow`, `fonttools` and `brotli`).
+- **A new Minecraft version:** add it to `VERSIONS` in `make.py` and to `versions` in [`public/site.js`](public/site.js).
+
+The page looks at the newest GitHub release. As soon as there is one with an `.exe`, the buttons become download buttons by
+themselves. A draft or a pre-release does not count.
+
+## Put it online
+
+In Cloudflare: **Workers & Pages > Create > Import a repository**. Choose this repository, set the root directory to
+`website` and leave the build command empty. After that, every change on `main` goes online by itself.
