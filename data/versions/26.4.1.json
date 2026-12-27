@@ -16,6 +16,10 @@
       "project": "VSNURh3q",
       "version": "vzQuYLE3"
     },
+    "cloth-config": {
+      "project": "9s6osm5g",
+      "version": "FFM7lJli"
+    },
     "continuity": {
       "project": "1IjD5062",
       "version": "Jt2sCWTQ"
@@ -104,9 +108,17 @@
       "project": "2M01OLQq",
       "version": "KdyofmCJ"
     },
+    "simple-voice-chat": {
+      "project": "9eGKb6K1",
+      "version": "yAnufIxa"
+    },
     "sodium": {
       "project": "AANobbMI",
       "version": "Q5eO2uNw"
+    },
+    "sodium-extra": {
+      "project": "PtjYWJkn",
+      "version": "tYzJ2H4y"
     },
     "status-effect-bars": {
       "project": "x02cBj9Y",

@@ -48,17 +48,25 @@ def newest(project, minecraft, loader):
     return (stable or versions or [None])[0]
 
 
+def pin_new(names, minecraft, loader, pins):
+    """Pins a mod that was just added to mods.json, the first name that has a version wins."""
+    for name in names:
+        version = newest(name, minecraft, loader)
+        if version:
+            pins[name] = {"project": version["project_id"], "version": version["id"]}
+            print(f"  {minecraft}: added {name} {version['version_number']}")
+            return name
+    return None
+
+
 def jar(version):
     files = version["files"]
     return next((f for f in files if f["primary"]), files[0])
 
 
-def required(version, ignored):
-    return [
-        d["project_id"]
-        for d in version["dependencies"]
-        if d["dependency_type"] == "required" and d["project_id"] and d["project_id"] not in ignored
-    ]
+def required(version, forgotten, ignored):
+    named = [d["project_id"] for d in version["dependencies"] if d["dependency_type"] == "required"]
+    return [p for p in named + forgotten.get(version["project_id"], []) if p and p not in ignored]
 
 
 def pack_file(version, project, on, hidden):
@@ -97,13 +105,20 @@ def build(lock_path, mods, update):
         for on in (True, False):
             for names in picks["on" if on else "off"]:
                 names = [names] if isinstance(names, str) else names
-                name = next((n for n in names if n in pins), None)
                 if any(n in skip for n in names):
                     continue
+                name = next((n for n in names if n in pins), None) or pin_new(names, minecraft, loader, pins)
                 if name is None:
                     print(f"  {minecraft}: no version of {names[0]}")
                     continue
                 wanted[title].append((pins[name]["project"], on))
+
+    # Some mods forget to name a helper on their page
+    forgotten = {}
+    for name, helpers in mods["needs"].items():
+        for helper in helpers:
+            if name in pins and (helper in pins or pin_new([helper], minecraft, loader, pins)):
+                forgotten.setdefault(pins[name]["project"], []).append(pins[helper]["project"])
 
     if update:
         for name, pin in pins.items():
@@ -137,7 +152,7 @@ def build(lock_path, mods, update):
                     continue
                 sys.exit(f"{minecraft}: {project} is needed but has no version for it")
             versions[project] = version
-        queue += required(versions[project], ignored)
+        queue += required(versions[project], forgotten, ignored)
 
     projects = by_id("projects", seen)
     lock["pins"] = {
@@ -151,7 +166,7 @@ def build(lock_path, mods, update):
         files = [pack_file(versions[p], projects[p], on, False) for p, on in picks]
         chosen, queue, helpers = {p for p, _ in picks}, [p for p, _ in picks], []
         while queue:
-            for needed in required(versions[queue.pop()], ignored):
+            for needed in required(versions[queue.pop()], forgotten, ignored):
                 if needed not in chosen:
                     chosen.add(needed)
                     queue.append(needed)
