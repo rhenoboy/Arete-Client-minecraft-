@@ -2,21 +2,26 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 7;
+export const LOOK = 8;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
 export const GITHUB = `https://github.com/${REPO}`;
+export const WEBSITE = 'https://arete-client.rhenoboy-fortnite.workers.dev';
 
 // Is Arete officially out? As long as it is not, nothing here says that you can download it, and releases on
 // GitHub are not posted. On the day itself: make this true and raise LOOK
 export const OUT = false;
 // The moment it comes out, like '2027-01-31T20:00:00+01:00'. The welcome channel then counts down to it
-export const LAUNCH = '2026-12-29T18:00:00+01:00';
-// The event that the bot makes by itself, once, to count down to that moment
+export const LAUNCH = '2026-12-28T18:00:00+01:00';
+// The events that the bot makes by itself, once: one that runs until that moment, and one that starts then and stays
 export const COMING = {
   title: 'Arete is coming soon',
   text: 'A clean and fast Minecraft launcher, with the performance mods already in place. Free, for Windows.',
+};
+export const HERE = {
+  title: 'Arete is out',
+  text: 'A clean and fast Minecraft launcher, with the performance mods already in place. Free, for Windows. Download it on the website.',
 };
 // A video in public/ for the welcome channel, shown as long as Arete is not out
 const VIDEO = null;
@@ -47,20 +52,32 @@ export const COLORS = {
 
 // `second` makes it a gradient, for servers that have those
 export const ROLES = {
-  team: { name: 'Team', color: 0x8fb4ff, second: 0xc79bff, hoist: true, permissions: bits(P.ManageMessages, P.ManageThreads, P.ModerateMembers) },
+  team: { name: 'Team', color: 0x4f9be8, second: 0x9fdcf7, hoist: true, icon: 'role-team.png', permissions: bits(P.ManageMessages, P.ManageThreads, P.ModerateMembers) },
   releases: { name: 'Release pings' },
   news: { name: 'News pings' },
 };
 // Made last: as long as it is missing, the build is not finished
-export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: true };
+export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: true, icon: 'role-founder.png' };
 
 // The bot's own role "Arete Client" can only be changed by a person. This one gives its name a color
 export const BOT_ROLE = { name: 'Official bot', color: 0xd9982b, second: 0xffdd8c, hoist: true, icon: 'role.png' };
+// Roles without any power, for people to be proud of. The team gives them in the admin panel. The bot makes them once:
+// what a person changes in them, or a role with the same name that was there already, stays as it is
+export const EXTRA_ROLES = [
+  { name: 'Artist', color: 0x9b7be8, second: 0xcdb2ff, hoist: true, icon: 'role-artist.png' },
+  { name: 'Creator', color: 0x5fae4e, second: 0xbfe07a, icon: 'role-creator.png' },
+  { name: 'Bug hunter', color: 0xe0584f, second: 0xff9e7a, icon: 'role-bughunter.png' },
+  { name: 'Early access', color: 0x2fb8a6, second: 0xa5ebcb, icon: 'role-early.png' },
+];
+// Discord makes this one itself for people who boost, in pink
+export const BOOSTER_ROLE = { name: 'Server Booster', color: 0xaebbd0, second: 0xf4f7fc, icon: 'role-booster.png' };
+// From high to low. Someone with more roles gets the color and the icon of the highest one
+export const ROLE_ORDER = [FOUNDER.name, 'Artist', ROLES.team.name, BOT_ROLE.name, 'Creator', 'Bug hunter', 'Early access', ROLES.releases.name, ROLES.news.name];
 // "About me" on the bot's profile
 export const ABOUT = () => [
   '**Minecraft, clean and fast.**', 'The ART of a Minecraft client.', '',
   OUT ? 'Out now, free for Windows.' : `${LAUNCH ? `Out <t:${Date.parse(LAUNCH) / 1000}:R>` : 'Coming soon'}. Free, for Windows.`,
-  `[See the code on GitHub](${GITHUB})`,
+  `[Go to the website](${WEBSITE})`,
 ].join('\n');
 
 // access: 'open' = everyone talks, 'read' = only the team posts, 'help' = only the bot posts, and people talk in threads, 'team' = hidden, 'panel' = hidden and only the bot posts
@@ -183,6 +200,7 @@ export const PANELS = {
           to('help', 'Private help from the team'),
         ].join('\n')),
         line,
+        beside('See what it looks like.', link('Website', WEBSITE)),
         beside('Arete is open source. Anyone can read the code.', link('GitHub', GITHUB)),
         text('-# Arete is ancient Greek for becoming the best version of yourself.\n'
           + '-# Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.'),
@@ -271,6 +289,7 @@ export const PANELS = {
       beside('**News**\nWrite it, look at it, then post it.', button('admin:news', 'Post news', icons.announcements)),
       beside('**Events**\nA card at the top of the server, with a picture and a link.', button('admin:event', 'Make event', icons.event)),
       beside('**Members**\nMute someone, or change the team.', button('admin:members', 'Members', icons.members)),
+      beside('**Roles**\nGive someone a role, or take it away.', button('admin:roles', 'Roles', icons.tag)),
       beside('**Channels**\nSlow mode, and cleaning up messages.', button('admin:channels', 'Channels', icons.channels)),
       beside('**Tickets**\nWho is waiting for help.', button('admin:tickets', 'Open tickets', icons.help)),
       beside('**Stats**\nMessages, voice and emoji, of everyone or one member.', button('admin:stats', 'Stats', icons.numbers)),

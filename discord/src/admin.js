@@ -1,10 +1,10 @@
 // The admin panel in #admin-panel. Every button answers with a message only the person who
 // pressed it can see, and everything that changes something is written in the bot's log channel.
 import {
-  GOLD, GREY, P, ROLES, TEXT_CHANNEL, button, line, link, message, row, text,
+  BOT_ROLE, GOLD, GREY, P, ROLES, TEXT_CHANNEL, button, line, link, message, row, text,
 } from './layout.js';
 import { eventForm, eventPreview, makeEvent, readPreview } from './events.js';
-import { findChannels, sameName } from './setup.js';
+import { bornAt, byRank as above, findChannels, sameName } from './setup.js';
 import { openTickets } from './tickets.js';
 
 const EPHEMERAL = 64;
@@ -19,11 +19,18 @@ const TIMEOUTS = { 600: '10 minutes', 3600: '1 hour', 86400: '1 day' };
 const json = (data) => Response.json(data);
 const card = (...parts) => message(GOLD, ...parts);
 const note = (content) => card(text(content));
-const born = (id) => Math.floor(Number((BigInt(id) >> 22n) + 1420070400000n) / 1000);
+const highestOf = (roles, ids, guildId) => roles.filter((r) => ids.includes(r.id)).sort(above)[0] ?? roles.find((r) => r.id === guildId);
+const born = (id) => Math.floor(bornAt(id) / 1000);
 const isLocked = (channel, everyone) => Boolean(BigInt(channel.permission_overwrites?.find((o) => o.id === everyone)?.deny ?? 0) & P.SendMessages);
 
 const pickMember = row({ type: 5, custom_id: 'admin:member', placeholder: 'Choose a member' });
 const pickChannel = row({ type: 8, custom_id: 'admin:channel', placeholder: 'Choose a channel', channel_types: [TEXT_CHANNEL] });
+
+const pickRoles = row({ type: 5, custom_id: 'admin:roles-of', placeholder: 'Choose a member' });
+// Roles with one of these can do harm, so only the owner of the server hands them out
+const HEAVY = ADMIN | P.ManageGuild | P.ManageRoles | P.ManageChannels | P.ManageMessages | P.ManageThreads | P.ModerateMembers | P.MentionEveryone
+  | (1n << 1n) | (1n << 2n) | (1n << 27n) | (1n << 29n); // Kick, Ban, Manage Nicknames, Manage Webhooks
+const MOST_ROLES = 25;
 
 const pickStats = row({ type: 5, custom_id: 'admin:stats-of', placeholder: 'See the stats of one member' });
 const number = (n) => (n ?? 0).toLocaleString('en-US');
@@ -72,7 +79,7 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
   const run = (work) => ctx.waitUntil(work().then(edit).catch((error) => {
     console.error(`Admin panel, ${action}: ${error.message}`);
     return edit(note(error.status === 403
-      ? `Discord does not let me do that. ${['timeout', 'team'].includes(action) ? 'Choose this member again in the panel, and I tell you why.' : 'I may not have access to that channel.'}`
+      ? `Discord does not let me do that. ${['timeout', 'team', 'role'].includes(action) ? 'Choose this member again in the panel, and I tell you why.' : 'I may not have access to that channel.'}`
       : 'That did not work. Try again in a moment.')).catch(() => {});
   }));
   const only = (body) => ({ ...body, flags: body.flags | EPHEMERAL });
@@ -107,10 +114,7 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
     const until = Date.parse(person.communication_disabled_until ?? 0);
     const quiet = until > Date.now();
     // Discord's own rules: nobody can mute the owner or an administrator, and a bot only people below its highest role
-    // With the same position, the oldest role is the highest
-    const above = (a, b) => b.position - a.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1);
-    const highest = (ids) => roles.filter((r) => ids.includes(r.id)).sort(above)[0] ?? roles.find((r) => r.id === guildId);
-    const [myRole, theirRole] = [highest(self.roles), highest(person.roles)];
+    const [myRole, theirRole] = [self, person].map((one) => highestOf(roles, one.roles, guildId));
     const isAdmin = roles.some((r) => person.roles.includes(r.id) && BigInt(r.permissions) & ADMIN);
     let reason;
     if (person.user.bot) reason = 'This is a bot.';
@@ -146,6 +150,41 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
       // Only an administrator decides who is in the team
       ...(canTeam ? [row(button(`admin:team:${userId}:${inTeam ? 'off' : 'on'}`, inTeam ? 'Remove from the team' : 'Add to the team', null, inTeam ? RED : 1))] : []),
       line, pickMember,
+    );
+  }
+
+  /** The roles that this person may give to or take from someone, or the reason why there are none. */
+  async function rolesFor(userId) {
+    const [person, roles, guild, self] = await Promise.all([
+      discord.get(`${base}/members/${userId}`), discord.get(`${base}/roles`), discord.get(base), discord.get(`${base}/members/${app.id}`),
+    ]);
+    const owner = me === guild.owner_id;
+    const [myRole, theirs, yours] = [self.roles, person.roles, member.roles].map((ids) => highestOf(roles, ids, guildId));
+    const found = { person, list: [], over: [], myRole };
+    if (person.user.bot) return { ...found, reason: 'This is a bot. Its roles stay as they are.' };
+    if (!owner && userId !== me && (userId === guild.owner_id || above(yours, theirs) >= 0)) return { ...found, reason: 'This member is not below you, so you can\'t change their roles.' };
+    // The team has a button of its own, and roles of bots and boosters can't be given
+    const possible = roles.filter((r) => r.id !== guildId && !r.managed && !sameName(r.name, ROLES.team.name) && !sameName(r.name, BOT_ROLE.name)
+      && (owner || (above(yours, r) < 0 && !(BigInt(r.permissions) & HEAVY)))).sort(above);
+    return { ...found, list: possible.filter((r) => above(myRole, r) < 0), over: possible.filter((r) => above(myRole, r) >= 0) };
+  }
+
+  async function rolesCard(userId, done) {
+    const { person, list, over, myRole, reason } = await rolesFor(userId);
+    const pick = (way, placeholder, options) => (options.length ? [row({
+      type: 3, custom_id: `admin:role:${userId}:${way}`, placeholder, options: options.slice(0, MOST_ROLES).map((r) => ({ label: r.name, value: r.id })),
+    })] : []);
+    const has = (r) => person.roles.includes(r.id);
+    return card(
+      ...(done ? [text(done), line] : []),
+      text(`### <@${userId}>\n**Roles**  ${person.roles.slice(0, 30).map((id) => `<@&${id}>`).join(' ') || 'None yet'}`),
+      ...(reason ? [text(`-# ${reason}`)] : [
+        ...pick('on', 'Give a role', list.filter((r) => !has(r))),
+        ...pick('off', 'Take a role away', list.filter(has)),
+        ...(list.length ? [] : [text('There is no role here that you can give.')]),
+        ...(over.length ? [text(`-# I can't give ${over.slice(0, 5).map((r) => `<@&${r.id}>`).join(' ')}, because my role <@&${myRole.id}> is not above it. Go to **Server Settings > Roles** and drag <@&${myRole.id}> up.`)] : []),
+      ]),
+      line, pickRoles,
     );
   }
 
@@ -229,6 +268,17 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
         return memberCard(target, extra === 'on' ? 'Added to the team.' : 'Removed from the team.');
       });
     }
+    case 'roles': return open(card(text('**Who is it about?**'), pickRoles));
+    case 'roles-of': return changeLater(() => rolesCard(data.values[0]));
+    case 'role': return changeLater(async () => {
+      // Looked up again, because the message can be old
+      const role = (await rolesFor(target)).list.find((r) => r.id === data.values[0]);
+      if (!role) return rolesCard(target, 'You can\'t give or take that role.');
+      const on = extra === 'on';
+      await discord.call(on ? 'PUT' : 'DELETE', `${base}/members/${target}/roles/${role.id}`, undefined, `Admin panel, by ${me}`);
+      await log(on ? `gave <@${target}> the role <@&${role.id}>` : `took the role <@&${role.id}> from <@${target}>`);
+      return rolesCard(target, on ? `<@&${role.id}> given.` : `<@&${role.id}> taken away.`);
+    });
     case 'channels': return open(card(text('**Which channel?**'), pickChannel));
     case 'channel': return changeLater(() => channelCard(data.values?.[0] ?? target));
     case 'slow': return changeLater(async () => {
