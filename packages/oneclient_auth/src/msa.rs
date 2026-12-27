@@ -29,7 +29,6 @@ const AUTH_STEPS: u64 = 5;
 
 #[tracing::instrument(level = "debug", skip_all)]
 pub async fn begin_device_login(client: &Client) -> Result<DeviceCodeLogin, MinecraftAuthError> {
-    require_client_id(MICROSOFT_CLIENT_ID)?;
     request_device_code(client).await
 }
 
@@ -100,28 +99,8 @@ pub struct PendingBrowserLogin {
     page_copy: LoginPageCopy,
 }
 
-/// Whether this build has a Microsoft app id, without one nobody can sign in
-pub const fn sign_in_available() -> bool {
-    !MICROSOFT_CLIENT_ID.is_empty()
-}
-
-fn require_client_id(id: &str) -> Result<(), MinecraftAuthError> {
-    if id.is_empty() {
-        return Err(MinecraftAuthError::MissingClientId);
-    }
-    Ok(())
-}
-
 #[tracing::instrument(level = "debug", skip_all)]
 pub async fn begin_browser_login(
-    page_copy: LoginPageCopy,
-) -> Result<(BrowserLogin, PendingBrowserLogin), MinecraftAuthError> {
-    require_client_id(MICROSOFT_CLIENT_ID)?;
-    listen_for_browser_login(page_copy).await
-}
-
-/// The part of [`begin_browser_login`] that works without an app id
-pub(crate) async fn listen_for_browser_login(
     page_copy: LoginPageCopy,
 ) -> Result<(BrowserLogin, PendingBrowserLogin), MinecraftAuthError> {
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -816,6 +795,9 @@ fn parse_json_text<T: for<'de> Deserialize<'de>>(
     if !status.is_success() {
         tracing::error!(sentry = false, ?step, %status, body = %text, "MSA endpoint returned a non-success status");
     }
+    if refuses_our_app(status, &text) {
+        return Err(MinecraftAuthError::AppNotApproved);
+    }
 
     serde_json::from_str(&text).map_err(|source| {
         if !status.is_success() {
@@ -832,6 +814,13 @@ fn parse_json_text<T: for<'de> Deserialize<'de>>(
             }
         }
     })
+}
+
+/// Microsoft does not know the app id, or Mojang still has to let it in. Mojang
+/// answers with a link to its page about that, see <https://aka.ms/AppRegInfo>
+fn refuses_our_app(status: reqwest::StatusCode, body: &str) -> bool {
+    status.is_client_error()
+        && (body.contains("\"unauthorized_client\"") || body.contains("AppRegInfo"))
 }
 
 async fn auth_retry<F>(request_fn: impl Fn() -> F) -> Result<reqwest::Response, reqwest::Error>
@@ -870,7 +859,7 @@ mod tests {
             failed_heading: "".into(),
             failed_body: "".into(),
         };
-        let (login, pending) = listen_for_browser_login(copy).await.unwrap();
+        let (login, pending) = begin_browser_login(copy).await.unwrap();
         let address = login
             .redirect_uri
             .strip_prefix("http://")
@@ -891,5 +880,41 @@ mod tests {
 
         assert_eq!(wait_for_redirect(&pending).await.unwrap(), "the-code");
         assert!(browser.await.unwrap().contains("Signed in"));
+    }
+
+    #[test]
+    fn an_app_that_is_not_let_in_yet_says_so() {
+        let refused = |step, status, body: &str| {
+            parse_json_text::<MinecraftToken>(
+                reqwest::StatusCode::from_u16(status).unwrap(),
+                body.to_string(),
+                step,
+            )
+            .err()
+        };
+        for (step, status, body) in [
+            (
+                MinecraftAuthStep::DeviceCodeRequest,
+                400,
+                r#"{"error":"unauthorized_client","error_description":"AADSTS700016: Application with identifier 'x' was not found"}"#,
+            ),
+            (
+                MinecraftAuthStep::MinecraftToken,
+                403,
+                r#"{"path":"/authentication/login_with_xbox","errorMessage":"Invalid app registration, see https://aka.ms/AppRegInfo for more information"}"#,
+            ),
+        ] {
+            assert!(
+                matches!(
+                    refused(step, status, body),
+                    Some(MinecraftAuthError::AppNotApproved)
+                ),
+                "{step:?}"
+            );
+        }
+        assert!(matches!(
+            refused(MinecraftAuthStep::MinecraftToken, 403, "{}"),
+            Some(MinecraftAuthError::ServiceError { .. })
+        ));
     }
 }

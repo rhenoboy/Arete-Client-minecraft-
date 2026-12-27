@@ -17,10 +17,9 @@ pub enum MinecraftAuthStep {
 
 #[derive(Debug, thiserror::Error)]
 pub enum MinecraftAuthError {
-    #[error(
-        "sign-in is not set up in this build: it was made without ARETE_MICROSOFT_CLIENT_ID, see docs/microsoft-login.md"
-    )]
-    MissingClientId,
+    /// Not something the player can fix, Microsoft has to let this app in first
+    #[error("Microsoft has not approved Arete Client for sign-in yet")]
+    AppNotApproved,
     #[error("failed to serialize JSON during MSA step {step:?}: {source}")]
     SerializeError {
         step: MinecraftAuthStep,
