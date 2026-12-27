@@ -1,8 +1,9 @@
 // Builds the server from layout.js. Safe to run again: it finds what is already there by
-// name, only adds what is missing, and never deletes a channel, role or message.
+// name, only adds what is missing, and never deletes a channel, role or message. After a new
+// LOOK it also gives what it built before the new names, colors and texts.
 import { OutOfTime } from './discord.js';
 import {
-  BOT_PERMISSIONS, CATEGORIES, CATEGORY, FOUNDER, P, ROLES, TEXT_CHANNEL, bits, helpPanel, startPanel,
+  CATEGORIES, CATEGORY, FOUNDER, LOOK, P, PANELS, ROLES, TEXT_CHANNEL, bannerFile, bits, iconName, lookTopic, panelFor,
 } from './layout.js';
 
 const REASON = 'Arete setup';
@@ -23,10 +24,22 @@ export function overwritesFor(access, ids) {
   }
 }
 
-const roleBody = (spec) => ({
-  name: spec.name, permissions: String(spec.permissions ?? 0n), hoist: spec.hoist ?? false,
-  ...(spec.color ? { colors: { primary_color: spec.color } } : {}),
+const colorsOf = (spec, guild) => ({
+  primary_color: spec.color ?? 0, secondary_color: (guild.features.includes('ENHANCED_ROLE_COLORS') && spec.second) || null, tertiary_color: null,
 });
+const roleBody = (spec, guild) => ({
+  name: spec.name, permissions: String(spec.permissions ?? 0n), hoist: spec.hoist ?? false, colors: colorsOf(spec, guild),
+});
+
+const LOG = CATEGORIES.flatMap((c) => c.channels).find((c) => c.key === 'log');
+const isSpec = (channel, spec) => channel.type === (spec.type ?? TEXT_CHANNEL)
+  && (sameName(channel.name, spec.name) || Boolean(spec.was && sameName(channel.name, spec.was)));
+
+// Built by this bot, but with an older look. Without its log channel there is nothing to go by.
+function isOld(guild, channels) {
+  const log = channels.find((c) => isSpec(c, LOG));
+  return Boolean(log && guild.roles.some((r) => sameName(r.name, FOUNDER.name)) && log.topic !== lookTopic(LOG.topic));
+}
 
 const RULES = [
   { name: 'Arete: no invites', trigger_type: 1, trigger_metadata: { keyword_filter: ['*discord.gg/*', '*discord.com/invite/*', '*discordapp.com/invite/*'] } },
@@ -35,22 +48,27 @@ const RULES = [
   { name: 'Arete: no slurs or NSFW', trigger_type: 4, trigger_metadata: { presets: [2, 3] } },
 ];
 
-// True for a server that is still empty, or where a build was cut off
+// True for a server that is still empty, where a build was cut off, or with an older look
 export function needsBuild(guild, channels) {
   const has = (name) => guild.roles.some((r) => sameName(r.name, name));
-  return !channels.some((c) => c.type === TEXT_CHANNEL) || (has(ROLES.team.name) && !has(FOUNDER.name));
+  return !channels.some((c) => c.type === TEXT_CHANNEL) || (has(ROLES.team.name) && !has(FOUNDER.name)) || isOld(guild, channels);
 }
 
-async function panel(discord, channelId, botId, prefix, message) {
-  const recent = await discord.get(`/channels/${channelId}/messages?limit=50`);
-  const old = recent.find((m) => m.author.id === botId
-    && m.components?.some((r) => r.components?.some((c) => c.custom_id?.startsWith(prefix))));
-  if (old) await discord.patch(`/channels/${channelId}/messages/${old.id}`, message);
-  else await discord.send(channelId, message);
+// The buttons of the first look, which had no banners of their own
+const OLD_BUTTONS = { welcome: '"ping:', help: '"ticket-open:' };
+
+async function panel(discord, channelId, botId, key, body, isNew) {
+  const recent = isNew ? [] : await discord.get(`/channels/${channelId}/messages?limit=100`);
+  const mine = recent.filter((m) => m.author.id === botId).map((m) => ({ id: m.id, json: JSON.stringify(m.components ?? []) }));
+  const old = mine.find((m) => m.json.includes(`/${bannerFile(key)}`) || (OLD_BUTTONS[key] && m.json.includes(OLD_BUTTONS[key])));
+  if (!old) await discord.send(channelId, body);
+  else if (!old.json.includes(`/${bannerFile(key)}?look=${LOOK}"`)) {
+    await discord.patch(`/channels/${channelId}/messages/${old.id}`, { ...body, content: null, embeds: null });
+  }
 }
 
 /** Returns what was added, what did not work, and whether the build is finished. */
-export async function buildServer(discord, { guild, channels, app, origin, banner }) {
+export async function buildServer(discord, { guild, channels, app, origin, files }) {
   const done = [];
   const problems = [];
   try {
@@ -62,6 +80,7 @@ export async function buildServer(discord, { guild, channels, app, origin, banne
   }
 
   async function build() {
+    const old = isOld(guild, channels);
     const base = `/guilds/${guild.id}`;
     const me = await discord.get(`${base}/members/${app.id}`);
     const everyone = guild.roles.find((r) => r.id === guild.id);
@@ -74,9 +93,9 @@ export async function buildServer(discord, { guild, channels, app, origin, banne
     for (const [key, spec] of Object.entries(ROLES)) {
       let role = guild.roles.find((r) => sameName(r.name, spec.name));
       if (!role) {
-        role = await discord.post(`${base}/roles`, roleBody(spec), REASON);
+        role = await discord.post(`${base}/roles`, roleBody(spec, guild), REASON);
         done.push(`role ${spec.name}`);
-      }
+      } else if (old) await recolor(role, spec);
       roles[key] = role.id;
     }
     if (BigInt(everyone.permissions) & P.MentionEveryone) {
@@ -86,13 +105,16 @@ export async function buildServer(discord, { guild, channels, app, origin, banne
 
     const ids = { everyone: guild.id, team: roles.team, bot: app.id };
     const found = {};
+    const fresh = new Set();
+    const order = [];
     for (const category of CATEGORIES) {
       let parent = channels.find((c) => c.type === CATEGORY && sameName(c.name, category.name));
       const absent = category.channels.filter((spec) => {
-        const channel = channels.find((c) => c.type === (spec.type ?? TEXT_CHANNEL) && sameName(c.name, spec.name));
-        if (channel) found[spec.key] = channel.id;
+        const channel = channels.find((c) => isSpec(c, spec));
+        if (channel) found[spec.key] = channel;
         return !channel;
       });
+      if (old && parent && parent.name !== category.name) await rename(parent, { name: category.name });
       if (!parent && absent.length) {
         const hidden = category.channels.every((c) => c.access === 'team');
         parent = await discord.post(`${base}/channels`, {
@@ -104,21 +126,34 @@ export async function buildServer(discord, { guild, channels, app, origin, banne
           name: spec.name, type: spec.type ?? TEXT_CHANNEL, parent_id: parent.id, topic: spec.topic,
           permission_overwrites: overwritesFor(spec.access, ids),
         }, REASON);
-        found[spec.key] = channel.id;
+        found[spec.key] = channel;
+        fresh.add(channel.id);
         done.push(`#${spec.name}`);
       }
+      if (parent) order.push(parent);
+      for (const spec of category.channels) {
+        const channel = found[spec.key];
+        if (channel.parent_id === parent?.id) order.push(channel);
+        // The topic of the log says which look this is, so that one comes last
+        const topic = spec === LOG ? channel.topic : spec.topic;
+        if (old && (channel.name !== spec.name || (channel.topic ?? undefined) !== topic)) await rename(channel, { name: spec.name, topic });
+      }
+    }
+    if (old) await attempt('order of the channels', () => discord.patch(`${base}/channels`, order.map(({ id }, position) => ({ id, position })), REASON));
+
+    const icons = await loadIcons();
+    const idOf = Object.fromEntries(Object.entries(found).map(([key, channel]) => [key, channel.id]));
+    for (const key of Object.keys(PANELS)) {
+      await panel(discord, idOf[key], app.id, key, panelFor(key, { origin, roles, icons, channels: idOf }), fresh.has(idOf[key]));
     }
 
-    await panel(discord, found.start, app.id, 'ping:', startPanel(origin, roles));
-    await panel(discord, found.help, app.id, 'ticket-open:', helpPanel(roles));
-
     // Discord itself says hello to new members, in #general (flag 1 would turn that off)
-    if (guild.system_channel_id !== found.general || guild.system_channel_flags & 1) {
-      await discord.patch(base, { system_channel_id: found.general, system_channel_flags: guild.system_channel_flags & ~1 }, REASON);
+    if (guild.system_channel_id !== idOf.general || guild.system_channel_flags & 1) {
+      await discord.patch(base, { system_channel_id: idOf.general, system_channel_flags: guild.system_channel_flags & ~1 }, REASON);
       done.push('welcome messages');
     }
     if (!guild.banner && guild.features.includes('BANNER')) {
-      const image = await banner().catch(() => null);
+      const image = await files.banner().catch(() => null);
       if (image) await attempt('server banner', () => discord.patch(base, { banner: image }, REASON));
     }
 
@@ -128,17 +163,47 @@ export async function buildServer(discord, { guild, channels, app, origin, banne
       if (existing.some((r) => r.name === rule.name || (once && r.trigger_type === rule.trigger_type))) continue;
       await attempt(rule.name, () => discord.post(`${base}/auto-moderation/rules`, {
         ...rule, event_type: 1, enabled: true, exempt_roles: [roles.team],
-        actions: [{ type: 1 }, { type: 2, metadata: { channel_id: found.log } }],
+        actions: [{ type: 1 }, { type: 2, metadata: { channel_id: idOf.log } }],
       }, REASON));
     }
 
     // Last, because this role is the sign that everything above is there
     let founder = guild.roles.find((r) => sameName(r.name, FOUNDER.name));
     if (!founder) {
-      founder = await discord.post(`${base}/roles`, roleBody(FOUNDER), REASON);
+      founder = await discord.post(`${base}/roles`, roleBody(FOUNDER, guild), REASON);
       done.push(`role ${FOUNDER.name}`);
       await discord.put(`${base}/members/${guild.owner_id}/roles/${founder.id}`, undefined, REASON);
+    } else if (old) await recolor(founder, FOUNDER);
+    if (found.log.topic !== lookTopic(LOG.topic)) {
+      await discord.patch(`/channels/${idOf.log}`, { topic: lookTopic(LOG.topic) }, REASON);
+      if (old) done.push(`look ${LOOK}`);
     }
+  }
+
+  function rename(channel, changes) {
+    return attempt(`#${changes.name}`, () => discord.patch(`/channels/${channel.id}`, changes, REASON));
+  }
+
+  async function recolor(role, spec) {
+    const colors = colorsOf(spec, guild);
+    if (role.colors?.primary_color === colors.primary_color && (role.colors.secondary_color ?? null) === colors.secondary_color) return;
+    await attempt(`color of ${spec.name}`, () => discord.patch(`/guilds/${guild.id}/roles/${role.id}`, { colors }, REASON));
+  }
+
+  // The app has its own emoji, which work in every server. Without them the messages are still fine.
+  async function loadIcons() {
+    const icons = {};
+    try {
+      const { items } = await discord.get(`/applications/${app.id}/emojis`);
+      for (const [name, image] of Object.entries(await files.icons())) {
+        const there = items.find((e) => e.name === iconName(name));
+        icons[name] = (there ?? await discord.post(`/applications/${app.id}/emojis`, { name: iconName(name), image: `data:image/png;base64,${image}` })).id;
+      }
+    } catch (error) {
+      if (error instanceof OutOfTime) throw error;
+      problems.push(`icons: ${error.message}`);
+    }
+    return icons;
   }
 
   async function attempt(name, action) {
