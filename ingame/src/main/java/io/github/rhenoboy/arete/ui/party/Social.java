@@ -76,6 +76,7 @@ public final class Social {
         if (!exists()) {
             return;
         }
+        Voice.tick();
         long now = System.currentTimeMillis();
         if (line != null) {
             line.keep(now);
@@ -92,6 +93,7 @@ public final class Social {
     }
 
     public static void stop() {
+        Voice.stop();
         if (line != null) {
             line.close();
         }

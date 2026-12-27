@@ -89,6 +89,10 @@ public class PartyScreen extends Screen {
         say(Words.get("arete.party.no." + reason, player == null ? "" : Names.name(player)), true);
     }
 
+    private static int changes() {
+        return Social.changes() + Voice.changes();
+    }
+
     private Runnable act(Runnable action) {
         return () -> {
             say("", false);
@@ -99,7 +103,7 @@ public class PartyScreen extends Screen {
 
     @Override
     protected void init() {
-        this.shown = Social.changes();
+        this.shown = changes();
         float unit = Canvas.unitNow();
         float width = this.minecraft.getWindow().getWidth() / unit, height = this.minecraft.getWindow().getHeight() / unit;
         float all = Math.min(width - 96, 1120);
@@ -220,8 +224,34 @@ public class PartyScreen extends Screen {
                 }
             }
         }
+        if (Voice.exists()) {
+            this.placeVoice();
+        }
         RoundButton leave = RoundButton.text(Style.SOFT, "leave", Words.of("arete.party.leave"), this.act(Social::leave));
         this.addRenderableWidget(leave.place(this.right + INSIDE, this.bottom - INSIDE - 48, this.rightWide - 2 * INSIDE, 48));
+    }
+
+    /** Above the button to leave: talk to each other, or link Discord first. */
+    private void placeVoice() {
+        float x = this.right + INSIDE, y = this.voiceTop(), wide = this.rightWide - 2 * INSIDE;
+        if (Voice.account() == Voice.Account.UNLINKED || Voice.account() == Voice.Account.UNKNOWN) {
+            RoundButton link = RoundButton.text(Style.GOLD, "mic", Words.of("arete.voice.link"), this.act(Voice::link));
+            this.addRenderableWidget(link.place(x, y, wide, 48));
+        } else if (Voice.account() != Voice.Account.LINKING) {
+            RoundButton mute = RoundButton.icon(Style.SOFT, Voice.muted() || Voice.deaf() ? "mic_off" : "mic",
+                Words.of(Voice.muted() || Voice.deaf() ? "arete.voice.unmute" : "arete.voice.mute"),
+                () -> Voice.mute(!Voice.muted() && !Voice.deaf()));
+            this.addRenderableWidget(mute.place(x + wide - 48, y, 48, 48));
+            RoundButton deaf = RoundButton.icon(Style.SOFT, Voice.deaf() ? "sound_off" : "sound",
+                Words.of(Voice.deaf() ? "arete.voice.undeafen" : "arete.voice.deafen"), () -> Voice.deafen(!Voice.deaf()));
+            this.addRenderableWidget(deaf.place(x + wide - 104, y, 48, 48));
+            RoundButton unlink = RoundButton.icon(Style.BARE, "link", Words.of("arete.voice.unlink"), this.act(Voice::unlink));
+            this.addRenderableWidget(unlink.place(x + wide - 160, y, 48, 48));
+        }
+    }
+
+    private float voiceTop() {
+        return this.bottom - INSIDE - 48 - 12 - 48;
     }
 
     /** Only the newest two, so the party stays in view. */
@@ -268,7 +298,7 @@ public class PartyScreen extends Screen {
         if (this.sure != null && System.currentTimeMillis() - this.sureSince > SURE) {
             this.sure = null;
         }
-        if (this.shown != Social.changes()) {
+        if (this.shown != changes()) {
             this.rebuildWidgets();
         }
     }
@@ -420,6 +450,9 @@ public class PartyScreen extends Screen {
         }
         String count = (party.members().size()) + " / 8";
         canvas.text(count, this.right + this.rightWide - INSIDE - 8, this.top + 36, 15, Letters.SEMI, Look.TEXT_DIM, Canvas.Align.RIGHT);
+        if (Voice.exists()) {
+            this.drawVoice(canvas);
+        }
         for (int i = 0; i < party.members().size(); i++) {
             State.Friend member = party.members().get(i);
             this.drawMember(canvas, i, member.player(), member.here(),
@@ -430,9 +463,36 @@ public class PartyScreen extends Screen {
         }
     }
 
+    private void drawVoice(Canvas canvas) {
+        String what = switch (Voice.account()) {
+            case UNKNOWN, UNLINKED -> null;
+            case LINKING -> "linking";
+            case CONNECTING -> "connecting";
+            case READY -> switch (Voice.call()) {
+                case ON -> "on";
+                case FAILED -> "failed";
+                default -> "connecting";
+            };
+        };
+        if (what != null) {
+            boolean on = what.equals("on");
+            float room = this.rightWide - 2 * INSIDE - (what.equals("linking") ? 16 : 176);
+            canvas.text(canvas.fit(Words.get("arete.voice." + what), 14, Letters.SEMI, room), this.right + INSIDE + 8, this.voiceTop() + 24,
+                14, Letters.SEMI, on ? Look.TEXT : Look.TEXT_SOFT, Canvas.Align.LEFT);
+        }
+    }
+
     private void drawMember(Canvas canvas, int place, UUID player, boolean here, String about) {
         float x = this.memberX(place), y = this.memberY(place);
+        if (Voice.isSpeaking(player)) {
+            canvas.pill(x - 33, y - 33, 66, 66, Look.GOLD);
+            canvas.pill(x - 30, y - 30, 60, 60, Look.PAGE);
+        }
         Faces.draw(canvas, player, x, y, 56, Look.PAGE, here ? 1 : 0.4f);
+        if (Voice.isIn(player) && Voice.isMuted(player)) {
+            canvas.pill(x + 8, y + 8, 24, 24, Look.PAGE);
+            canvas.icon("mic_off", x + 20, y + 20, 14, Look.TEXT_SOFT);
+        }
         String name = canvas.fit(Names.name(player), 13, Letters.SEMI, (this.rightWide - 2 * INSIDE) / COLUMNS - 8);
         canvas.text(name, x, y + 42, 13, Letters.SEMI, here ? Look.TEXT : Look.TEXT_SOFT, Canvas.Align.CENTER);
         if (about != null) {
