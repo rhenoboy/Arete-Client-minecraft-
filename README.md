@@ -49,6 +49,8 @@ EGL, Wayland, X11, xkbcommon and D-Bus.
 | `ARETE_DISCORD_CLIENT_ID` | Showing the game on Discord |
 | `ARETE_META_URL_BASE` | Reading the mod list from another address, for testing |
 
+Set `ARETE_JVM_ARGS` when you *start* Arete to add Java arguments to every game of that session, for example to measure them.
+
 ## Where things are
 
 | Folder | What is in it |
