@@ -118,6 +118,7 @@ test('an empty server is built by itself, and no run costs more than the free pl
     assert.ok(existsSync(new URL(`../public/banner-${key}.gif`, import.meta.url)));
   }
   assert.ok(role('Founder').colors.secondary_color);
+  assert.doesNotMatch(JSON.stringify(world.messages), /undefined/);
 });
 
 test('a finished server is left alone, and /setup adds nothing twice', async () => {
@@ -168,6 +169,7 @@ test('a server with the first look gets the new one, and keeps its channels', as
   assert.equal(panel('help').id, '71');
   assert.equal(world.messages.length, Object.keys(PANELS).length);
   assert.ok(role('Founder').colors.secondary_color);
+  assert.doesNotMatch(JSON.stringify(world.messages), /undefined/);
 });
 
 test('a server that rheno filled is only changed by /setup', async () => {
