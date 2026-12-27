@@ -1,6 +1,7 @@
 package io.github.rhenoboy.arete.ui.screen;
 
 import io.github.rhenoboy.arete.ui.AreteUi;
+import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
@@ -76,13 +77,14 @@ public final class Travel {
         shown += (Math.clamp(progress, 0, 1) - shown) * (1 - (float) Math.exp(-(now - last) / 220_000_000.0));
         last = now;
         Recent goal = goal();
+        String doing = Words.english(status);
         try (Canvas canvas = Canvas.open(graphics)) {
             Backdrop.draw(canvas);
             canvas.steps(0, 0, buttonWidth > 0 ? buttonWidth + Look.EDGE + 18 : 0, 96);
             if (goal != null) {
                 drawTrack(canvas, goal);
             }
-            drawTitle(canvas, goal == null ? status.getString() : goal.name, goal == null ? "" : status.getString(),
+            drawTitle(canvas, goal == null ? doing : goal.name, goal == null ? "" : doing,
                 canvas.width - buttonWidth - 120);
         }
     }
@@ -113,7 +115,7 @@ public final class Travel {
         try (Canvas canvas = Canvas.open(graphics)) {
             Backdrop.draw(canvas);
             canvas.steps(0, 0, 0, 0);
-            drawTitle(canvas, text.getString(), "", canvas.width - 80);
+            drawTitle(canvas, Words.english(text), "", canvas.width - 80);
         }
     }
 }

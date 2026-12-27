@@ -13,6 +13,9 @@ Minecraft's own screen comes back.
 | `hud` | What you see while you play, and the logo before names |
 | `mixin` | Hangs all of it in Minecraft |
 
+The words on Arete's own screens are always English, whatever language Minecraft is set to (`Words`).
+Minecraft's own menus keep the language that the player chose.
+
 ## One source for every version
 
 Minecraft's own code differs a little per version. `versions.json` lists the versions and the names that changed. Bigger

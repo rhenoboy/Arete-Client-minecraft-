@@ -1,6 +1,7 @@
 package io.github.rhenoboy.arete.ui.screen;
 
 import io.github.rhenoboy.arete.ui.AreteUi;
+import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Pixels;
 import io.github.rhenoboy.arete.ui.draw.Textures;
 import java.io.IOException;
@@ -117,10 +118,10 @@ public final class Recent {
     static Component ago(long time) {
         long minutes = Math.max(0, (System.currentTimeMillis() - time) / 60_000);
         if (minutes < 1) {
-            return Component.translatable("arete.ago.now");
+            return Words.of("arete.ago.now");
         }
         String unit = minutes < 60 ? "minute" : minutes < 60 * 24 ? "hour" : "day";
         long count = minutes < 60 ? minutes : minutes < 60 * 24 ? minutes / 60 : minutes / (60 * 24);
-        return Component.translatable("arete.ago." + unit + (count == 1 ? "" : "s"), count);
+        return Words.of("arete.ago." + unit + (count == 1 ? "" : "s"), count);
     }
 }

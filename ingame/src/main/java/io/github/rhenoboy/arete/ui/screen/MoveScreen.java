@@ -1,8 +1,8 @@
 package io.github.rhenoboy.arete.ui.screen;
 
 import static io.github.rhenoboy.arete.ui.screen.RoundButton.Style;
-
 import io.github.rhenoboy.arete.ui.AreteUi;
+import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
@@ -11,8 +11,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.Component;
 
 /** Drag the things on your screen to where you want them. */
 public class MoveScreen extends Screen {
@@ -24,7 +22,7 @@ public class MoveScreen extends Screen {
     private float gripY;
 
     public MoveScreen(Screen parent) {
-        super(Component.translatable("arete.move"));
+        super(Words.of("arete.move"));
         this.parent = parent;
     }
 
@@ -32,7 +30,7 @@ public class MoveScreen extends Screen {
     protected void init() {
         float unit = Canvas.unitNow();
         float width = this.minecraft.getWindow().getWidth() / unit, height = this.minecraft.getWindow().getHeight() / unit;
-        RoundButton done = RoundButton.text(Style.GOLD, "check", Component.translatable("gui.done"), this::onClose);
+        RoundButton done = RoundButton.text(Style.GOLD, "check", Words.of("gui.done"), this::onClose);
         float wide = Math.max(170, done.wants());
         this.addRenderableWidget(done.place((width - wide) / 2, height / 2 + 10, wide, 56));
     }
@@ -127,7 +125,7 @@ public class MoveScreen extends Screen {
                     part.preview(canvas, x, y);
                 }
             }
-            canvas.text(I18n.get(any ? "arete.move.how" : "arete.move.none"), canvas.width / 2, canvas.height / 2 - 26, 22,
+            canvas.text(Words.get(any ? "arete.move.how" : "arete.move.none"), canvas.width / 2, canvas.height / 2 - 26, 22,
                 Letters.WIDE, Look.TEXT, Canvas.Align.CENTER);
         }
         for (var child : this.children()) {
