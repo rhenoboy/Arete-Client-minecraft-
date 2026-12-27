@@ -10,6 +10,7 @@ use crate::images::ImageCacheStore;
 use crate::settings::{LauncherSettings, store};
 use crate::versions::VersionsManager;
 use oneclient_auth::AuthService;
+use oneclient_common::constants::DISCORD_CLIENT_ID;
 use oneclient_common::paths;
 use oneclient_content::bundles::{BundlesManager, Prefetches};
 use oneclient_content::packages::provider::PackageProviderRegistry;
@@ -92,9 +93,7 @@ impl LauncherState {
             services.requester.clone(),
             services.events.clone(),
         );
-        let discord = DiscordRpc::spawn(
-            settings.discord_enabled && !oneclient_common::constants::DISCORD_CLIENT_ID.is_empty(),
-        );
+        let discord = DiscordRpc::spawn(settings.discord_enabled && !DISCORD_CLIENT_ID.is_empty());
 
         let clusters = ClusterManager::new(services.db.clone());
 

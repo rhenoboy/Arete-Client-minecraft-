@@ -46,7 +46,7 @@ EGL, Wayland, X11, xkbcommon and D-Bus.
 |---|---|
 | `ARETE_MICROSOFT_CLIENT_ID` | Your own app id for [Microsoft sign-in](docs/microsoft-login.md) |
 | `ARETE_CURSEFORGE_API_KEY` | Mods from CurseForge. A player can also fill in their own key in Settings |
-| `ARETE_DISCORD_CLIENT_ID` | Showing the game on Discord |
+| `ARETE_DISCORD_CLIENT_ID` | Your own Discord app: its name is what Discord shows while you play. Empty turns it off |
 | `ARETE_META_URL_BASE` | Reading the mod list from another address, for testing |
 
 Set `ARETE_JVM_ARGS` when you *start* Arete to add Java arguments to every game of that session, for example to measure them.

@@ -27,3 +27,4 @@ jobs:
           cargo test --locked --no-fail-fast
           -p oneclient_common -p oneclient_auth -p oneclient_net
           -p oneclient_content -p oneclient_db -p oneclient_core
+          -p oneclient_discord

@@ -23,6 +23,7 @@ use crate::game::{DirBusy, GameError};
 use crate::settings::GameSettingsProfile;
 use crate::state::{LauncherServices, LauncherState};
 use oneclient_auth::MinecraftAccount;
+use oneclient_common::constants::DISCORD_CLIENT_ID;
 use oneclient_common::domain::GameLoader;
 use oneclient_common::paths;
 use oneclient_content::bundles::BUNDLE_APPLY_BUDGET;
@@ -635,7 +636,11 @@ async fn start(
     }
 
     jvm_args.push(crate::game::in_game_mods::folder_argument(&cluster)?);
-    jvm_args.push("-Doneclient.discordDetect=net.minecraft.client.main.Main".to_owned());
+    // Discord finds Minecraft by this class name in the command line. With our own presence on, it
+    // would show plain "Minecraft" next to, or instead of, Arete Client
+    if DISCORD_CLIENT_ID.is_empty() || !state.settings.read().discord_enabled {
+        jvm_args.push("-Doneclient.discordDetect=net.minecraft.client.main.Main".to_owned());
+    }
     jvm_args.push(format!(
         "-Doneclient.bundles={}",
         if cluster.uses_bundles() {
