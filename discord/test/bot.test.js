@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { afterEach, test } from 'node:test';
@@ -261,7 +262,7 @@ test('a bug report comes from a form, gets its own thread, and the team says how
     return world.replies.at(-1).content;
   };
   assert.match(await send({ did: 'join discord.gg/abc' }), /invite/);
-  assert.match(await send(), /Your report is in/);
+  assert.match(await send(), /It is in/);
   assert.match(await send(), /Wait a minute/);
   const report = world.messages.filter((m) => m.channel_id === id).at(-1);
   const [thread] = world.threads;
@@ -278,6 +279,33 @@ test('a bug report comes from a form, gets its own thread, and the team says how
   assert.match(JSON.stringify(world.messages.at(-1).components), /<@1001> this is fixed/);
   assert.ok(thread.archived);
   assert.match(JSON.stringify((await discord.press('quick', PLAYER, id)).data), /Quick answers/);
+  assert.deepEqual(world.refused, []);
+});
+
+test('an idea comes from a form, gets votes, and the team says how far it is', async () => {
+  const { world, env, build, press, channel, panel, discord, settle, role } = await start();
+  await build();
+  const { id } = channel('ideas');
+  assert.equal(buttons(panel('ideas')).length, 3);
+  const form = await discord.press('idea-new:game', PLAYER, id);
+  assert.ok(form.data.components.length <= 5 && form.data.components.every((c) => c.label.length <= 45 && (c.description ?? '').length <= 100));
+  await discord.submit('idea-send:game', PLAYER, { title: 'More colors', what: 'Pick your own', how: 'Press one', why: 'It is mine', files: [] }, id);
+  await settle();
+  const idea = world.messages.filter((m) => m.channel_id === id).at(-1);
+  assert.match(JSON.stringify(idea.components), /More colors.*For in the game.*Pick your own.*Open for votes.*Idea of <@1001>/);
+  assert.equal(world.threads.length, 1);
+  assert.match(await press('idea-vote', HELPER, id, { message: idea }), /can't count your vote now/);
+  env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async () => Response.json({ amount: 7 }) }) };
+  const voted = await discord.press('idea-vote', HELPER, id, { message: idea });
+  assert.equal(voted.type, 7);
+  assert.match(JSON.stringify(voted.data.components), /I want this {2}7/);
+  assert.match(await press('idea-state:planned', PLAYER, id, { message: idea }), /Only the team/);
+  world.members[HELPER].push(role('Team').id);
+  const changed = await discord.press('idea-state:planned', HELPER, id, { message: { ...idea, components: voted.data.components } });
+  await settle();
+  assert.match(JSON.stringify(changed.data.components), /Status\*\*  Planned.*I want this {2}7/);
+  assert.match(JSON.stringify(world.messages.at(-1).components), /<@1001> your idea is planned/);
+  assert.ok(!world.threads[0].archived);
   assert.deepEqual(world.refused, []);
 });
 
@@ -968,4 +996,25 @@ test('who was caught in the trap can say that it was a mistake', async () => {
   assert.match(logged(), /mistake, says <@1001>.*admin:free:1001/);
   assert.match(JSON.stringify(world.replies.at(-1)), /The team knows/);
   assert.deepEqual(world.refused, []);
+});
+
+test('new ideas can be read with the key, without who sent them, and only once', async () => {
+  const { env, build, discord, settle, channel, address } = await start();
+  await build();
+  env.IDEAS_KEY = createHash('sha256').update('secret').digest('hex');
+  let seen = 0;
+  env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async (url, { body } = {}) => {
+    if (url.endsWith('/ideas')) seen = JSON.parse(body).seen ?? seen;
+    return Response.json({ seen, connected: false, lostFor: 0 });
+  } }) };
+  const read = async (path) => (await fetch(`${address}/ideas/${path}`)).text();
+  assert.equal(await read('wrong'), 'Not found');
+  assert.equal(await read('secret'), 'NOTHING NEW');
+  await discord.submit('idea-send:game', PLAYER, { title: 'More colors', what: 'Pick your own', how: 'Press one', why: 'It is mine', files: [] }, channel('ideas').id);
+  await settle();
+  const words = await read('secret');
+  assert.match(words, /NEW IDEAS: 1[\s\S]*votes: 0[\s\S]*More colors[\s\S]*Press one[\s\S]*It is mine$/);
+  assert.doesNotMatch(words, /1001|Status/);
+  assert.equal(await read(`secret/seen/${words.match(/LAST: (\d+)/)[1]}`), 'OK');
+  assert.equal(await read('secret'), 'NOTHING NEW');
 });

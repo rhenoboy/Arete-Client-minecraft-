@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 9;
+export const LOOK = 10;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -109,7 +109,7 @@ export const CATEGORIES = [
     channels: [
       { key: 'general', name: '💬・general', access: 'open', topic: 'Talk about Arete, Minecraft and everything around it.' },
       { key: 'screenshots', name: '📸・screenshots', access: 'open', topic: 'Your worlds, builds and shaders.' },
-      { key: 'ideas', name: '💡・ideas', access: 'open', topic: 'What should Arete do next?' },
+      { key: 'ideas', name: '💡・ideas', access: 'help', topic: 'What should Arete do next? Share it with a button, and vote.' },
       { key: 'trap', name: '🚫・dont-type-here', access: 'open', topic: 'A trap for spam bots. Whoever types here can\'t talk any more.' },
     ],
   },
@@ -257,7 +257,17 @@ export const PANELS = {
   },
   general: { color: COLORS.green, parts: () => [text('Talk about Arete, Minecraft and everything around it.')] },
   screenshots: { color: COLORS.gold, parts: () => [text('Show your worlds, builds and shaders.')] },
-  ideas: { color: COLORS.violet, parts: () => [text('What should Arete do next? One idea per message, so people can react to it.')] },
+  ideas: {
+    color: COLORS.violet,
+    parts: ({ icons }) => [
+      text('**What should Arete do next?**\nTell us everything: what it is, how it works and why you want it. Your idea comes here for everyone, and you can vote for the ones you want too.'),
+      line,
+      beside('**The launcher**\nSomething new in Arete itself.', button('idea-new:launcher', 'Share an idea', icons.launcher)),
+      beside('**In the game**\nMenus, mods or how it looks.', button('idea-new:game', 'Share an idea', icons.game)),
+      beside('**Something else**\nThe website, this server or anything else.', button('idea-new:other', 'Share an idea', icons.ideas)),
+      text('-# The team says when an idea is planned or done, and you get a ping when it is yours.'),
+    ],
+  },
   help: {
     color: COLORS.sky,
     parts: ({ icons }) => [

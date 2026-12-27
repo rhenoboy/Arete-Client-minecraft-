@@ -27,6 +27,7 @@ export class Live {
     this.sql.exec('CREATE TABLE IF NOT EXISTS stats (day INTEGER, user TEXT, kind TEXT, item TEXT, amount INTEGER, PRIMARY KEY (day, user, kind, item)) WITHOUT ROWID');
     this.sql.exec('CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value INTEGER)');
     this.builds = new Builds(this.sql);
+    this.sql.exec('CREATE TABLE IF NOT EXISTS votes (idea TEXT, user TEXT, PRIMARY KEY (idea, user)) WITHOUT ROWID');
     this.status = new Map();
     this.playing = new Map();
     this.voice = new Map();
@@ -65,6 +66,19 @@ export class Live {
         if (error.status) this.forget(name);
         return Response.json({ error: error.message });
       }
+    }
+    // Everyone has one vote for an idea. Pressing again takes it back
+    if (pathname === '/vote') {
+      const { idea, user } = await request.json();
+      const had = this.sql.exec('SELECT 1 FROM votes WHERE idea = ? AND user = ?', idea, user).toArray().length;
+      this.sql.exec(had ? 'DELETE FROM votes WHERE idea = ? AND user = ?' : 'INSERT INTO votes VALUES (?, ?)', idea, user);
+      return Response.json({ amount: this.sql.exec('SELECT COUNT(*) AS amount FROM votes WHERE idea = ?', idea).toArray()[0].amount });
+    }
+    // Up to which moment the ideas were read
+    if (pathname === '/ideas') {
+      const { seen } = await request.json();
+      if (seen) this.setFact('ideas seen', seen);
+      return Response.json({ seen: this.fact('ideas seen') ?? 0 });
     }
     if (pathname === '/made') {
       const { name, done } = await request.json();
