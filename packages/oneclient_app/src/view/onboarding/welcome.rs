@@ -1,7 +1,7 @@
 use freya::animation::*;
 use freya::prelude::*;
 
-use crate::hooks::use_onboarding_selection;
+use crate::hooks::{use_onboarding_selection, use_splash};
 use crate::i18n::t;
 use crate::routes::Route;
 use crate::theme::{STAGE_MARGIN_PX, colors, text_size, title_font};
@@ -22,9 +22,11 @@ impl Component for OnboardingWelcome {
             Route::OnboardingDetect {}
         };
 
-        let intro = use_animation(|conf| {
+        let revealed = use_splash().revealed();
+        let intro = use_animation_with_dependencies(&revealed, |conf, revealed| {
             conf.on_creation(OnCreation::Run);
-            AnimNum::new(0., 1.)
+            conf.on_change(OnChange::Rerun);
+            AnimNum::new(0., if *revealed { 1. } else { 0. })
                 .time(2400)
                 .ease(Ease::InOut)
                 .function(Function::Sine)

@@ -13,6 +13,8 @@ const OPEN_DOT_PX: f32 = 28.;
 #[derive(PartialEq)]
 pub struct OnboardingNavbar {
     pub over_art: bool,
+    /// Of everything but the logo, which the intro has already put there
+    pub opacity: f32,
     pub step: usize,
     pub steps: usize,
 }
@@ -41,13 +43,19 @@ impl Component for OnboardingNavbar {
                     .padding(Gaps::new(0., CAPSULE_MARGIN_PX, 0., LOGO_LEFT_PX))
                     .child(logo(true))
                     .child(rect().width(Size::flex(1.0)))
-                    .child(StatusChip {
-                        over_art: self.over_art,
-                    })
-                    .child(rect().width(Size::px(CAPSULE_GAP_PX)))
                     .child(
-                        capsule(if self.over_art { 1. } else { 0. })
-                            .child(window_controls_with(foreground, close_launcher)),
+                        rect()
+                            .horizontal()
+                            .cross_align(Alignment::Center)
+                            .spacing(CAPSULE_GAP_PX)
+                            .opacity(self.opacity)
+                            .child(StatusChip {
+                                over_art: self.over_art,
+                            })
+                            .child(
+                                capsule(if self.over_art { self.opacity } else { 0. })
+                                    .child(window_controls_with(foreground, close_launcher)),
+                            ),
                     ),
             )
             .maybe_child((!self.over_art).then(|| dots(self.step, self.steps)))

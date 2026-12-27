@@ -68,8 +68,9 @@ impl Component for CurtainFade {
         let alpha = fade.get().value().clamp(0., 1.);
 
         rect()
-            .width(Size::fill())
-            .height(Size::fill())
+            // `fill` is what the page leaves over here, which is nothing
+            .width(Size::window_percent(100.))
+            .height(Size::window_percent(100.))
             .position(Position::new_global().top(0.).left(0.))
             .layer(Layer::Overlay)
             .background(colors::page().with_a((255. * alpha).round() as u8))

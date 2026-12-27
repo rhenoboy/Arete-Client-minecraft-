@@ -3,10 +3,11 @@ use freya::router::*;
 
 use crate::components::{
     AccountSwitcher, BlockedDownloadsPopup, BundleChoicesPopup, ClusterUpdatePopup, ControlCenter,
-    FlaggedInstallPopup, GenericPromptOverlay, IncompatibleInstallPopup, InviteJoinPopup,
+    FlaggedInstallPopup, GenericPromptOverlay, IncompatibleInstallPopup, Intro, InviteJoinPopup,
     JavaPromptOverlay, MicrosoftJavaPromptOverlay, ModpackConfirmPopup, NotificationCenter,
     OptionalModsPopup, PackageUpdatePopup, ReleaseMigrationPopup, SplashCurtain, Toasts,
-    TooltipHost, UnpublishedImportPopup, UpdatePromptOverlay, use_provide_tooltips,
+    TooltipHost, UnpublishedImportPopup, UpdatePromptOverlay, first_intro_stage,
+    use_provide_tooltips,
 };
 use crate::hooks::{
     SplashState, use_provide_overlay_claims, use_provide_search_targets, use_provide_splash,
@@ -25,7 +26,12 @@ impl Component for RootLayout {
     fn render(&self) -> impl IntoElement {
         let active = use_state(|| false);
         let home_ready = use_state(|| false);
-        use_provide_splash(SplashState { active, home_ready });
+        let intro = use_state(first_intro_stage);
+        use_provide_splash(SplashState {
+            active,
+            home_ready,
+            intro,
+        });
         use_provide_overlay_claims();
         use_provide_search_targets();
         use_provide_tooltips();
@@ -67,6 +73,7 @@ impl Component for RootLayout {
             .child(InviteJoinPopup)
             .child(TooltipHost)
             .child(SplashCurtain)
+            .child(Intro)
             .child(AnimationClockDriver)
             .child(HomeArtPrefetch)
             .child(PendingLaunchDriver)

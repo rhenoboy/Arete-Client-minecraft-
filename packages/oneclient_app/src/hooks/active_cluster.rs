@@ -25,6 +25,27 @@ pub fn use_active_cluster_id() -> State<Option<ClusterId>> {
 pub struct SplashState {
     pub active: State<bool>,
     pub home_ready: State<bool>,
+    pub intro: State<IntroStage>,
+}
+
+/// How far the opening animation is, in order
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+pub enum IntroStage {
+    /// The logo and the name come in, so the start page keeps the next page back
+    Logo,
+    /// Both stand still in the middle and hide the first page while it is built
+    Named,
+    /// The first page appears while the logo moves to the menu
+    Reveal,
+    /// Also when there is no intro at all
+    Done,
+}
+
+impl SplashState {
+    /// Whether the first page may be seen. What plays once on that page waits for this
+    pub fn revealed(&self) -> bool {
+        *self.intro.read() >= IntroStage::Reveal
+    }
 }
 
 pub fn use_provide_splash(state: SplashState) {
@@ -33,6 +54,12 @@ pub fn use_provide_splash(state: SplashState) {
 
 pub fn use_splash() -> SplashState {
     consume_root_context::<SplashState>()
+}
+
+/// The intro draws the logo itself until it is in its place in the menu
+pub fn use_logo_landed() -> bool {
+    try_consume_root_context::<SplashState>()
+        .is_none_or(|splash| *splash.intro.read() == IntroStage::Done)
 }
 
 /// The settings value the window was built from, carried in from startup because
