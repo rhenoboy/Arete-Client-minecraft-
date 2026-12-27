@@ -18,8 +18,7 @@ use crate::hooks::{
 use crate::hooks::{query_error, query_is_loading, settled_or_loading, use_cluster, use_clusters};
 use crate::i18n::tf;
 use crate::install::IncompatibleMode;
-use crate::theme::{colors, rounded, text_size};
-use crate::ui::border_all_color;
+use crate::theme::{PAGE_PADDING_PX, colors, rounded, text_size};
 
 use super::index::override_summary;
 use super::{
@@ -145,7 +144,6 @@ fn pill(text: String) -> impl IntoElement {
         .padding(Gaps::new_symmetric(2., 8.))
         .corner_radius(rounded(999.))
         .background(colors::component_bg())
-        .border(border_all_color(1., colors::component_border()))
         .child(
             label()
                 .text(text)
@@ -451,7 +449,7 @@ impl Component for BrowserPackage {
             .width(Size::fill())
             .height(Size::fill())
             .overflow(Overflow::Clip)
-            .padding(Gaps::new(0., 40., 40., 40.))
+            .padding(Gaps::new(4., PAGE_PADDING_PX, 24., PAGE_PADDING_PX))
             .child(
                 ScrollArea::new()
                     .width(Size::fill())

@@ -112,6 +112,11 @@ impl DynamicArt {
     pub fn use_bytes(&self) -> (String, Bytes) {
         use_art_bytes(self)
     }
+
+    /// Nothing until the picture is there, instead of the default one
+    pub fn use_loaded_bytes(&self) -> Option<(String, Bytes)> {
+        use_resolved_art(self)
+    }
 }
 
 pub fn use_art_bytes(art: &DynamicArt) -> (String, Bytes) {
@@ -120,7 +125,7 @@ pub fn use_art_bytes(art: &DynamicArt) -> (String, Bytes) {
         .unwrap_or_else(|| (format!("{max_edge}|{HOME_BACKGROUND_ASSET}"), bundled_art()))
 }
 
-fn bundled_art() -> Bytes {
+pub fn bundled_art() -> Bytes {
     static ART: LazyLock<Bytes> =
         LazyLock::new(|| AppAssets::get_bytes(HOME_BACKGROUND_ASSET).unwrap_or_default());
     ART.clone()

@@ -12,16 +12,17 @@ use sysinfo::RefreshKind;
 use sysinfo::System;
 
 use crate::components::{
-    Icon, IconType, ScrollArea, ScrollAreaCtx, TextInput, TooltipPlacement, use_tooltip_anchor,
+    Icon, IconType, PAGE_HEADER_HEIGHT_PX, ScrollArea, ScrollAreaCtx, TooltipPlacement, page_title,
+    search_field, use_tooltip_anchor,
 };
 use crate::hooks::{latest_changelog_version, use_changelog, use_settings_snapshot};
 use crate::i18n::{t, tf};
 use crate::routes::Route;
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{PAGE_PADDING_PX, colors, pill, rounded, text_size};
 use crate::use_dispatch;
 
 const SIDEBAR_WIDTH_PX: f32 = 225.;
-const ITEM_HEIGHT_PX: f32 = 33.;
+const ITEM_HEIGHT_PX: f32 = 38.;
 const SEARCH_WIDTH_PX: f32 = 256.;
 const SEARCH_MIN_WIDTH_PX: f32 = 120.;
 const SEARCH_RESULTS_MAX: usize = 12;
@@ -79,7 +80,6 @@ pub enum SettingsTab {
     Storage,
     Appearance,
     Apis,
-    Language,
     DeveloperOptions,
     Changelog,
 }
@@ -94,7 +94,6 @@ impl SettingsTab {
             Self::Storage => t("oneclient.layout.settings.tab.storage"),
             Self::Appearance => t("oneclient.layout.settings.tab.appearance"),
             Self::Apis => t("oneclient.layout.settings.tab.apis"),
-            Self::Language => t("oneclient.layout.settings.tab.language"),
             Self::DeveloperOptions => t("oneclient.layout.settings.tab.developer"),
             Self::Changelog => t("oneclient.layout.settings.tab.changelog"),
         }
@@ -109,7 +108,6 @@ impl SettingsTab {
             Self::Storage => IconType::Database01,
             Self::Appearance => IconType::Brush01,
             Self::Apis => IconType::Key01,
-            Self::Language => IconType::Globe01,
             Self::DeveloperOptions => IconType::CodeSnippet02,
             Self::Changelog => IconType::RefreshCcw02,
         }
@@ -124,7 +122,6 @@ impl SettingsTab {
             Self::Storage => Some(Route::SettingsStorage {}),
             Self::Appearance => Some(Route::SettingsAppearance {}),
             Self::Apis => Some(Route::SettingsApis {}),
-            Self::Language => Some(Route::SettingsLanguage {}),
             Self::DeveloperOptions => Some(Route::SettingsDeveloper {}),
             Self::Changelog => Some(Route::SettingsChangelog {}),
         }
@@ -146,7 +143,6 @@ fn groups() -> [SettingsGroup; 3] {
                 SettingsTab::Storage,
                 SettingsTab::Appearance,
                 SettingsTab::Apis,
-                SettingsTab::Language,
             ],
         },
         SettingsGroup {
@@ -171,7 +167,6 @@ fn route_tab(route: &Route) -> SettingsTab {
         Route::SettingsJava {} => SettingsTab::Java,
         Route::SettingsStorage {} => SettingsTab::Storage,
         Route::SettingsApis {} => SettingsTab::Apis,
-        Route::SettingsLanguage {} => SettingsTab::Language,
         Route::SettingsDeveloper {} => SettingsTab::DeveloperOptions,
         Route::SettingsChangelog {} => SettingsTab::Changelog,
         _ => SettingsTab::Appearance,
@@ -224,8 +219,8 @@ impl Component for SettingsShell {
             .width(Size::fill())
             .height(Size::fill())
             .overflow(Overflow::Clip)
-            .padding(Gaps::new(0., 40., 40., 32.))
-            .spacing(40.)
+            .padding(Gaps::new(4., PAGE_PADDING_PX, 0., PAGE_PADDING_PX))
+            .spacing(36.)
             .child(sidebar(active, changelog_unread))
             .child(
                 rect()
@@ -233,7 +228,7 @@ impl Component for SettingsShell {
                     .width(Size::flex(1.0))
                     .height(Size::fill())
                     .overflow(Overflow::Clip)
-                    .spacing(24.)
+                    .spacing(20.)
                     .child(content_header(
                         active.label().to_string(),
                         search,
@@ -271,16 +266,13 @@ fn content_header(title: String, search: State<String>, mut width: State<f32>) -
                 width.set(next);
             }
         })
-        .child(
-            label()
-                .text(title)
-                .font_size(text_size(30.))
-                .font_weight(FontWeight::SEMI_BOLD)
-                .max_lines(1)
-                .width(Size::flex(1.0))
-                .color(colors::fg_primary()),
-        )
-        .child(search_box(search, search_width))
+        .child(page_title(title).width(Size::flex(1.0)))
+        .child(search_field(
+            search,
+            t("oneclient.layout.settings.search.placeholder"),
+            Size::px(search_width),
+            PAGE_HEADER_HEIGHT_PX,
+        ))
 }
 
 fn search_width_for(header_width: f32) -> f32 {
@@ -288,20 +280,6 @@ fn search_width_for(header_width: f32) -> f32 {
         return SEARCH_WIDTH_PX;
     }
     (header_width * 0.45).clamp(SEARCH_MIN_WIDTH_PX, SEARCH_WIDTH_PX)
-}
-
-fn search_box(search: State<String>, width: f32) -> impl IntoElement {
-    TextInput::new(search)
-        .search()
-        .placeholder(t("oneclient.layout.settings.search.placeholder"))
-        .width(Size::px(width))
-        .clearable()
-        .leading(
-            Icon::new(IconType::SearchMd)
-                .size(16.)
-                .color(colors::fg_secondary())
-                .into_element(),
-        )
 }
 
 /// A title hit outranks a keyword or description hit however well those scored
@@ -338,7 +316,7 @@ fn search_results(query: &SearchQuery, mut search: State<String>) -> Vec<Element
                 .width(Size::fill())
                 .padding(Gaps::new_symmetric(10., 14.))
                 .corner_radius(rounded(12.))
-                .background(colors::page_elevated())
+                .background(colors::panel())
                 .child(
                     label()
                         .text(t("oneclient.layout.settings.search.empty"))
@@ -377,7 +355,7 @@ fn search_results(query: &SearchQuery, mut search: State<String>) -> Vec<Element
                 .spacing(12.)
                 .padding(Gaps::new_symmetric(12., 16.))
                 .corner_radius(rounded(12.))
-                .background(colors::page_elevated())
+                .background(colors::panel())
                 .cursor(CursorIcon::Pointer)
                 .on_press(move |_| {
                     set_pending_setting_focus(id);
@@ -434,23 +412,23 @@ fn sidebar(active: SettingsTab, changelog_unread: bool) -> impl IntoElement {
         .min_width(Size::px(SIDEBAR_WIDTH_PX))
         .height(Size::fill())
         .overflow(Overflow::Clip)
-        .padding(Gaps::new(16., 0., 0., 0.))
+        .padding(Gaps::new(10., 0., 20., 0.))
         .content(Content::Flex)
         .child(
             ScrollArea::new()
                 .width(Size::fill())
                 .height(Size::flex(1.0))
-                .spacing(16.)
+                .spacing(18.)
                 .children(groups().into_iter().map(|group| {
                     rect()
                         .vertical()
                         .width(Size::fill())
-                        .spacing(6.)
+                        .spacing(2.)
                         .child(
-                            rect().padding(Gaps::new(0., 0., 2., 6.)).child(
+                            rect().padding(Gaps::new(0., 0., 4., 14.)).child(
                                 label()
                                     .text(group.label)
-                                    .font_size(text_size(11.))
+                                    .font_size(text_size(13.))
                                     .font_weight(FontWeight::MEDIUM)
                                     .color(colors::fg_secondary()),
                             ),
@@ -546,8 +524,8 @@ impl Component for SidebarInfo {
                 .vertical()
                 .width(Size::fill())
                 .spacing(4.)
-                .font_size(text_size(12.))
-                .padding(Gaps::new(15., 0., 0., 0.))
+                .font_size(text_size(11.))
+                .padding(Gaps::new(14., 14., 0., 14.))
                 .color(colors::fg_secondary())
                 .children(
                     items
@@ -579,7 +557,7 @@ impl Component for SidebarItem {
         let route = tab.route();
 
         let background = if active {
-            colors::page_elevated()
+            colors::ghost_overlay_hover()
         } else if *hovering.read() {
             colors::ghost_overlay()
         } else {
@@ -595,8 +573,8 @@ impl Component for SidebarItem {
             .height(Size::px(ITEM_HEIGHT_PX))
             .cross_align(Alignment::Center)
             .spacing(10.)
-            .padding(Gaps::new_symmetric(0., 12.))
-            .corner_radius(rounded(7.))
+            .padding(Gaps::new_symmetric(0., 14.))
+            .corner_radius(pill())
             .background(background)
             .a11y_id(a11y_id)
             .a11y_focusable(true)
@@ -619,7 +597,12 @@ impl Component for SidebarItem {
             );
         }
 
-        el.child(Icon::new(tab.icon()).size(18.).color(colors::fg_primary()))
+        let color = if active || *hovering.read() {
+            colors::fg_primary()
+        } else {
+            colors::fg_secondary()
+        };
+        el.child(Icon::new(tab.icon()).size(17.).color(color))
             .child(
                 rect()
                     .horizontal()
@@ -630,7 +613,9 @@ impl Component for SidebarItem {
                         label()
                             .text(tab.label())
                             .font_size(text_size(14.))
-                            .color(colors::fg_primary()),
+                            .font_weight(FontWeight::MEDIUM)
+                            .max_lines(1)
+                            .color(color),
                     )
                     .maybe_child(has_dot.then(notification_dot)),
             )
@@ -639,9 +624,9 @@ impl Component for SidebarItem {
 
 fn notification_dot() -> impl IntoElement {
     rect()
-        .width(Size::px(4.))
-        .height(Size::px(4.))
-        .corner_radius(rounded(2.))
+        .width(Size::px(6.))
+        .height(Size::px(6.))
+        .corner_radius(pill())
         .background(colors::brand())
 }
 

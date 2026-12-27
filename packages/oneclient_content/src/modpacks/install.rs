@@ -716,9 +716,16 @@ fn is_partial_download(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| {
-            ["crdownload", "part", "partial", "download", "opdownload", "tmp"]
-                .iter()
-                .any(|partial| extension.eq_ignore_ascii_case(partial))
+            [
+                "crdownload",
+                "part",
+                "partial",
+                "download",
+                "opdownload",
+                "tmp",
+            ]
+            .iter()
+            .any(|partial| extension.eq_ignore_ascii_case(partial))
         })
 }
 
@@ -852,14 +859,18 @@ mod tests {
             .await
             .unwrap();
         }
-        let cluster = store::tests::cluster(oneclient_common::domain::GameLoader::Fabric, "1.21.11");
+        let cluster =
+            store::tests::cluster(oneclient_common::domain::GameLoader::Fabric, "1.21.11");
         let dependent_on = async |hash| {
             modpack_download_meta(&cluster, hash, &ctx)
                 .await
                 .dependent_on
         };
 
-        assert_eq!(dependent_on(Some("aaaa")).await.as_deref(), Some("zSLSxmnP"));
+        assert_eq!(
+            dependent_on(Some("aaaa")).await.as_deref(),
+            Some("zSLSxmnP")
+        );
         assert_eq!(dependent_on(Some("bbbb")).await, None);
         assert_eq!(dependent_on(Some("cccc")).await, None);
         assert_eq!(dependent_on(None).await, None);
@@ -899,9 +910,11 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].0, renamed);
 
-        let picked =
-            find_blocked_downloads(std::slice::from_ref(&renamed), &[blocked(&sha1, wanted.len() as u64)])
-                .await;
+        let picked = find_blocked_downloads(
+            std::slice::from_ref(&renamed),
+            &[blocked(&sha1, wanted.len() as u64)],
+        )
+        .await;
         assert_eq!(picked.len(), 1);
     }
 

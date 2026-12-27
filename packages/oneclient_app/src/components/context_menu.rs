@@ -2,10 +2,11 @@ use freya::prelude::*;
 
 use crate::components::{Icon, IconType, OVERLAY_BASE_LEVEL, OverlayPopup};
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::clamp_to_window;
+use crate::ui::{border_all_color, clamp_to_window};
 
 /// Panel padding and border on both axes, which the measured list sits inside of
 const PANEL_INSET: f32 = 14.;
+const MIN_WIDTH: f32 = 168.;
 
 enum Entry {
     Action {
@@ -31,7 +32,6 @@ fn separator(item_width: Option<f32>) -> Rect {
 pub struct ContextMenu {
     x: f32,
     y: f32,
-    upwards: bool,
     title: Option<String>,
     entries: Vec<Entry>,
     on_close: EventHandler<()>,
@@ -43,7 +43,6 @@ impl ContextMenu {
         Self {
             x,
             y,
-            upwards: false,
             title: None,
             entries: Vec::new(),
             on_close: (|()| {}).into(),
@@ -53,11 +52,6 @@ impl ContextMenu {
 
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());
-        self
-    }
-
-    pub fn open_upwards(mut self) -> Self {
-        self.upwards = true;
         self
     }
 
@@ -123,13 +117,13 @@ impl Component for ContextMenu {
         let measured = *size.read();
         let item_width = (measured.width > 0.).then_some(measured.width);
 
-        let mut list = rect().vertical().spacing(4.);
+        let mut list = rect().vertical().min_width(Size::px(MIN_WIDTH)).spacing(2.);
 
         if let Some(title) = &self.title {
             list = list
                 .child(
                     // Asymmetric on purpose
-                    rect().padding(Gaps::new(6., 8., 4., 8.)).child(
+                    rect().padding(Gaps::new(7., 12., 5., 12.)).child(
                         label()
                             .text(title.clone())
                             .font_size(text_size(11.))
@@ -176,12 +170,7 @@ impl Component for ContextMenu {
         let menu_height = measured.height + PANEL_INSET;
 
         let (x, y) = if placed {
-            let top = if self.upwards && self.y - menu_height >= 0. {
-                self.y - menu_height
-            } else {
-                self.y
-            };
-            clamp_to_window(self.x, top, menu_width, menu_height)
+            clamp_to_window(self.x, self.y, menu_width, menu_height)
         } else {
             (self.x, self.y)
         };
@@ -191,17 +180,14 @@ impl Component for ContextMenu {
             .padding(Gaps::new_all(6.))
             .corner_radius(rounded(12.))
             .background(colors::card())
-            .border(
-                Border::new()
-                    .fill(colors::component_border_hover())
-                    .width(BorderWidth {
-                        top: 1.,
-                        right: 1.,
-                        bottom: 1.,
-                        left: 1.,
-                    }),
-            )
-            .shadow(Shadow::from((0., 8., 24., 0., Color::from_argb(110, 0, 0, 0))))
+            .border(border_all_color(1., colors::component_border()))
+            .shadow(Shadow::from((
+                0.,
+                8.,
+                24.,
+                0.,
+                Color::from_argb(110, 0, 0, 0),
+            )))
             .opacity(if placed { 1. } else { 0. })
             .child(list);
 
@@ -248,9 +234,9 @@ impl Component for ContextMenuRow {
 
         root.horizontal()
             .cross_align(Alignment::Center)
-            .spacing(8.)
-            .padding(Gaps::new_symmetric(5., 8.))
-            .corner_radius(rounded(6.))
+            .spacing(11.)
+            .padding(Gaps::new_symmetric(7., 12.))
+            .corner_radius(rounded(8.))
             .background(if *hovered.read() {
                 colors::component_bg_hover()
             } else {
@@ -267,7 +253,7 @@ impl Component for ContextMenuRow {
             .child(
                 label()
                     .text(self.label.clone())
-                    .font_size(text_size(12.))
+                    .font_size(text_size(13.))
                     .font_weight(FontWeight::MEDIUM)
                     .max_lines(1)
                     .color(color),

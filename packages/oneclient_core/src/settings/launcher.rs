@@ -150,7 +150,7 @@ impl Default for LauncherSettings {
             settings_version: CURRENT_SETTINGS_VERSION,
             log_debug: false,
             auto_update: true,
-            crash_reporting: true,
+            crash_reporting: false,
             discord_enabled: true,
             max_concurrent_requests: 25,
             global_game_settings: GameSettingsProfile::default_global_profile(),

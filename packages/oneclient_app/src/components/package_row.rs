@@ -686,8 +686,8 @@ fn list_card(
         .cross_align(Alignment::Center)
         .spacing(12.)
         .padding(Gaps::new_all(10.))
-        .corner_radius(rounded(8.))
-        .background(colors::card())
+        .corner_radius(rounded(10.))
+        .background(colors::component_bg())
         .content(Content::Flex)
         .maybe(item.copy_status == Some(CopyStatus::Skipped), |el| {
             el.opacity(0.5)
@@ -723,16 +723,12 @@ pub(crate) fn grid_card(
         115u8
     };
 
+    // The color says that it is on
     let bg = match (enabled, hovering) {
-        (_, true) => colors::component_bg_hover().with_a(alpha),
-        (true, false) => colors::brand().with_a(scale_a(alpha, 38. / 255.)),
-        (false, false) => colors::component_bg_disabled().with_a(alpha),
-    };
-
-    let border = match (enabled, hovering) {
-        (_, true) => colors::component_border_hover(),
-        (true, false) => colors::brand(),
-        (false, false) => colors::component_border(),
+        (true, true) => colors::brand().with_a(scale_a(alpha, 0.3)),
+        (true, false) => colors::brand().with_a(scale_a(alpha, 0.19)),
+        (false, true) => colors::component_bg(),
+        (false, false) => colors::component_bg_disabled(),
     };
 
     let header = rect()
@@ -813,9 +809,8 @@ pub(crate) fn grid_card(
         .height(Size::fill())
         .spacing(9.)
         .padding(Gaps::new_all(GRID_CARD_PADDING))
-        .corner_radius(rounded(6.))
+        .corner_radius(rounded(10.))
         .background(bg)
-        .border(border_all_color(1., border))
         .content(Content::Flex)
         .cursor(CursorIcon::Pointer)
         .on_pointer_enter(move |_| hovered.set(true))
@@ -1017,8 +1012,7 @@ fn reveal_in_cluster(cluster_id: i64, content_type: ContentType, file_name: Stri
             return;
         };
         use oneclient_content::packages::{PackageStore, store::materialized_root};
-        let cluster = match PackageStore::get_cluster(cluster_id, &state.services.content()).await
-        {
+        let cluster = match PackageStore::get_cluster(cluster_id, &state.services.content()).await {
             Ok(cluster) => cluster,
             Err(err) => {
                 tracing::warn!(%err, "failed to look up cluster for reveal");
@@ -1313,7 +1307,6 @@ pub(crate) fn pill(icon: Option<Element>, text: String, accent: Color) -> Elemen
         .spacing(4.)
         .padding(Gaps::new_symmetric(2., 8.))
         .corner_radius(rounded(999.))
-        .border(border_all_color(1., colors::component_border()))
         .background(colors::component_bg())
         .maybe_child(icon)
         .child(

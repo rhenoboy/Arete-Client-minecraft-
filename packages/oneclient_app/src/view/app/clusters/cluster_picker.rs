@@ -1,19 +1,16 @@
 use freya::prelude::*;
 use oneclient_core::clusters::Cluster;
 
-use super::page::{
-    Filter, Sort, cluster_matches, filter_menu, loader_options, recent_line_heads, search_input,
-    section_header, shown, toolbar,
-};
+use super::page::{Filter, Sort, cluster_matches, filter_menu, loader_options, shown};
 use crate::components::{
-    Button, Icon, IconType, LazySection, OVERLAY_BASE_LEVEL, OverlayPopup, ScrollArea, TabItem,
-    VersionCard, centered_spinner,
+    Button, Icon, IconType, OVERLAY_BASE_LEVEL, OverlayPopup, PAGE_HEADER_HEIGHT_PX, ScrollArea,
+    TabBar, TabItem, VersionCard, centered_spinner, search_field,
 };
 use crate::hooks::{settled_or_loading, use_clusters};
 use crate::i18n::t;
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, pill, rounded, text_size};
 use crate::ui::border_all_color;
-use crate::utils::{ReleaseLine, sort_clusters_for_home, split_clusters};
+use crate::utils::sort_clusters_for_home;
 
 const DIALOG_W: f32 = 820.;
 const DIALOG_PADDING_X: f32 = 22.;
@@ -22,7 +19,7 @@ const MAX_COLUMNS: usize = 3;
 const CARD_MIN_W: f32 = 200.;
 const CARD_H: f32 = 150.;
 const CARD_GAP: f32 = 10.;
-const HEADER_H: f32 = 30.;
+const SEARCH_W: f32 = 210.;
 
 #[derive(PartialEq)]
 pub struct ClusterPickerButton {
@@ -54,8 +51,8 @@ impl Component for ClusterPickerButton {
                     .cross_align(Alignment::Center)
                     .height(Size::px(self.height))
                     .spacing(8.)
-                    .padding(Gaps::new_symmetric(0., 10.))
-                    .corner_radius(rounded(6.))
+                    .padding(Gaps::new_symmetric(0., 14.))
+                    .corner_radius(pill())
                     .background(if *hovered.read() {
                         colors::ghost_overlay_hover()
                     } else {
@@ -142,57 +139,18 @@ impl Component for ClusterPickerModal {
             .filter(|f| *f == Filter::All || clusters.iter().any(|c| Filter::of(c) == *f))
             .map(|f| TabItem::new(f.label(), f == current).on_press(move |_| category.set(f)));
 
-        let (groups, instances) = split_clusters(&clusters);
-        let ordered: Vec<&Cluster> = recent_line_heads(&groups)
-            .iter()
-            .filter_map(ReleaseLine::for_cluster)
-            .flat_map(|line| groups[&line].iter())
-            .chain(&instances)
-            .collect();
-        let sort_by = *sort.read();
-
-        let mut shown_clusters: Vec<Cluster> = Vec::new();
-        let mut headers: Vec<(Filter, &'static str)> = Vec::new();
-        let mut sections: Vec<LazySection> = Vec::new();
-        for (section, caption) in [
-            (
-                Filter::OneClient,
-                t("oneclient.clusters.picker.caption.oneclient"),
-            ),
-            (
-                Filter::Custom,
-                t("oneclient.clusters.picker.caption.custom"),
-            ),
-            (
-                Filter::Modpacks,
-                t("oneclient.clusters.picker.caption.modpacks"),
-            ),
-        ] {
-            if !current.shows(section) {
-                continue;
-            }
-            let in_section: Vec<&Cluster> = ordered
-                .iter()
-                .copied()
-                .filter(|c| Filter::of(c) == section)
-                .collect();
-            let list = shown(&in_section, sort_by, matches);
-            if list.is_empty() {
-                continue;
-            }
-            headers.push((section, caption));
-            sections.push(LazySection {
-                header: true,
-                count: list.len(),
-            });
-            shown_clusters.extend(list.into_iter().cloned());
-        }
+        let found: Vec<Cluster> = shown(&clusters.iter().collect::<Vec<_>>(), *sort.read(), |c| {
+            current.shows(Filter::of(c)) && matches(c)
+        })
+        .into_iter()
+        .cloned()
+        .collect();
 
         let selected = self.selected;
         let on_pick = self.on_pick.clone();
         let body = if loading {
             centered_spinner(t("oneclient.clusters.picker.loading"))
-        } else if sections.is_empty() {
+        } else if found.is_empty() {
             label()
                 .text(t("oneclient.clusters.picker.empty"))
                 .font_size(text_size(13.))
@@ -202,32 +160,20 @@ impl Component for ClusterPickerModal {
             ScrollArea::new()
                 .width(Size::fill())
                 .height(Size::fill())
-                .lazy_sections(
-                    sections,
+                .lazy_grid(
+                    found.len(),
                     CARD_H,
                     CARD_GAP,
                     CARD_MIN_W,
                     MAX_COLUMNS,
-                    HEADER_H,
                     move |idx| {
-                        let cluster = &shown_clusters[idx];
+                        let cluster = &found[idx];
                         let on_pick = on_pick.clone();
                         let picked = cluster.clone();
-                        VersionCard::for_instance(
-                            cluster,
-                            Some(cluster.id) == selected,
-                            move |_| on_pick.call(picked.clone()),
-                        )
+                        VersionCard::new(cluster, Some(cluster.id) == selected, move |_| {
+                            on_pick.call(picked.clone())
+                        })
                         .into_element()
-                    },
-                    move |s| {
-                        let (section, caption) = headers[s];
-                        rect()
-                            .width(Size::fill())
-                            .height(Size::fill())
-                            .main_align(Alignment::End)
-                            .child(section_header(section.label(), caption))
-                            .into_element()
                     },
                 )
                 .into_element()
@@ -241,7 +187,7 @@ impl Component for ClusterPickerModal {
             .horizontal()
             .cross_align(Alignment::Center)
             .spacing(8.)
-            .child(filter_menu(&available_loaders, loaders, sort))
+            .child(filter_menu(&available_loaders, loaders, sort, None))
             .child(
                 Button::new()
                     .ghost()
@@ -274,7 +220,7 @@ impl Component for ClusterPickerModal {
                             .height(Size::Inner)
                             .max_width(Size::window_percent(95.))
                             .max_height(Size::window_percent(85.))
-                            .padding(Gaps::new(8., DIALOG_PADDING_X, 22., DIALOG_PADDING_X))
+                            .padding(Gaps::new_all(DIALOG_PADDING_X))
                             .spacing(14.)
                             .corner_radius(rounded(16.))
                             .background(colors::page())
@@ -286,18 +232,44 @@ impl Component for ClusterPickerModal {
                                     *content_w.write() = w;
                                 }
                             })
-                            .child(toolbar(
-                                tabs,
-                                query,
-                                inline_search.then_some(filters.clone()),
-                            ))
+                            .child(
+                                rect()
+                                    .horizontal()
+                                    .width(Size::fill())
+                                    .height(Size::px(PAGE_HEADER_HEIGHT_PX))
+                                    .cross_align(Alignment::Center)
+                                    .content(Content::Flex)
+                                    .spacing(8.)
+                                    .child(
+                                        TabBar::new()
+                                            .width(Size::auto())
+                                            .height(Size::fill())
+                                            .font_size(14.)
+                                            .tabs(tabs),
+                                    )
+                                    .child(rect().width(Size::flex(1.)))
+                                    .maybe_child(inline_search.then(|| {
+                                        search_field(
+                                            query,
+                                            t("oneclient.clusters.page.search"),
+                                            Size::px(SEARCH_W),
+                                            PAGE_HEADER_HEIGHT_PX,
+                                        )
+                                    }))
+                                    .maybe_child(inline_search.then(|| filters.clone())),
+                            )
                             .maybe_child((!inline_search).then(|| {
                                 rect()
                                     .horizontal()
                                     .width(Size::fill())
                                     .content(Content::Flex)
                                     .spacing(8.)
-                                    .child(search_input(query, Size::flex(1.)))
+                                    .child(search_field(
+                                        query,
+                                        t("oneclient.clusters.page.search"),
+                                        Size::flex(1.),
+                                        PAGE_HEADER_HEIGHT_PX,
+                                    ))
                                     .child(filters)
                                     .into_element()
                             }))

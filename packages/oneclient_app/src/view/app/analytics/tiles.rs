@@ -4,8 +4,8 @@ use oneclient_core::game::{Analytics, Persona};
 
 use crate::components::{Icon, IconType};
 use crate::i18n::{t, tf};
-use crate::theme::{colors, rounded, text_size};
-use crate::ui::{border_all_color, columns_for, flow_grid};
+use crate::theme::{colors, pill, text_size, title_font};
+use crate::ui::{columns_for, flow_grid};
 use crate::utils::format_duration;
 
 use super::card;
@@ -150,8 +150,7 @@ fn hero_tile(caption: &str, value: String, note: String) -> Element {
         .width(Size::fill())
         .height(Size::fill())
         .main_align(Alignment::SpaceBetween)
-        .background(colors::brand().with_a(18))
-        .border(border_all_color(1., colors::brand().with_a(90)))
+        .background(colors::choice_bg(true, false))
         .child(
             label()
                 .text(caption.to_string())
@@ -168,6 +167,7 @@ fn hero_tile(caption: &str, value: String, note: String) -> Element {
                     label()
                         .text(value)
                         .font_size(text_size(30.))
+                        .font_family(title_font())
                         .font_weight(FontWeight::BOLD)
                         .max_lines(1)
                         .color(colors::fg_primary()),
@@ -202,6 +202,7 @@ fn stat_tile(caption: &str, value: String) -> Element {
             label()
                 .text(value)
                 .font_size(text_size(24.))
+                .font_family(title_font())
                 .font_weight(FontWeight::BOLD)
                 .max_lines(1)
                 .color(colors::fg_primary()),
@@ -226,10 +227,9 @@ fn persona_badge(persona: Persona) -> Element {
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(7.)
-        .padding(Gaps::new_symmetric(6., 11.))
-        .corner_radius(rounded(8.))
+        .padding(Gaps::new_symmetric(7., 13.))
+        .corner_radius(pill())
         .background(colors::component_bg())
-        .border(border_all_color(1., colors::component_border()))
         .child(
             Icon::new(persona_icon(persona))
                 .size(13.)

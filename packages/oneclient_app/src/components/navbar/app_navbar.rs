@@ -4,10 +4,15 @@ use freya::{
     router::{RouterContext, use_route},
 };
 
-use crate::theme::{rounded, text_size};
+use super::{
+    CAPSULE_GAP_PX, CAPSULE_MARGIN_PX, LOGO_LEFT_PX, capsule, logo, menu_step,
+    status_chip::StatusChip,
+};
+use crate::theme::text_size;
+use crate::ui::border_all_color;
 use crate::{
     Route,
-    components::{Avatar, HomeStack, Icon, IconType, use_home_stack},
+    components::{Avatar, HomeStack, Icon, IconType, use_home_stack, use_stage},
     hooks::{
         settled_or_loading, try_default_account, use_active_cluster_id, use_browser_type,
         use_chat_allowed, use_chat_unread, use_clusters, use_current_account, use_dispatch,
@@ -19,10 +24,9 @@ use crate::{
 };
 
 const NAVBAR_INTRO_MS: u64 = 460;
-const LOGO_HIDE_NAVBAR_W: f32 = 1100.;
-const NAVBAR_SIDE_PADDING_PX: f32 = 40.;
-const NAV_LINK_SPACING_PX: f32 = 36.;
-const COMPACT_LOGO_PX: f32 = 32.;
+const WORDMARK_MIN_WIDTH_PX: f32 = 740.;
+const NAV_LINK_HEIGHT_PX: f32 = 40.;
+const AVATAR_PX: f32 = 32.;
 
 #[derive(PartialEq)]
 pub struct Navbar;
@@ -40,9 +44,9 @@ impl Component for Navbar {
         let eased = intro.get().value();
         let slide = (1.0 - eased) * -theme::NAVBAR_HEIGHT_PX;
 
-        let over_art = home_page_in_view(&use_route::<Route>(), use_home_stack());
+        let stage = use_stage();
         let measured = *navbar_width.read();
-        let show_logo = measured <= 0. || measured > LOGO_HIDE_NAVBAR_W;
+        let show_wordmark = measured <= 0. || measured > WORDMARK_MIN_WIDTH_PX;
 
         rect()
             .width(Size::fill())
@@ -56,7 +60,7 @@ impl Component for Navbar {
                     .horizontal()
                     .content(Content::Flex)
                     .cross_align(Alignment::Center)
-                    .padding(Gaps::new_symmetric(0.0, NAVBAR_SIDE_PADDING_PX))
+                    .padding(Gaps::new(0., CAPSULE_MARGIN_PX, 0., LOGO_LEFT_PX))
                     .offset_y(slide)
                     .opacity(eased)
                     .on_sized(move |event: Event<SizedEventData>| {
@@ -65,9 +69,23 @@ impl Component for Navbar {
                             navbar_width.set(next);
                         }
                     })
-                    .child(navbar_left(show_logo, over_art))
-                    .child(navbar_center(!show_logo))
-                    .child(NavbarRight { over_art }),
+                    .child(
+                        rect()
+                            .horizontal()
+                            .cross_align(Alignment::Center)
+                            .on_sized(move |event: Event<SizedEventData>| {
+                                // The picture on Home leaves this much out of its corner
+                                if let Some(stage) = stage {
+                                    let mut menu = stage.menu;
+                                    let width = event.data().area.width();
+                                    menu.set_if_modified(menu_step(LOGO_LEFT_PX + width));
+                                }
+                            })
+                            .spacing(22.)
+                            .child(logo(show_wordmark))
+                            .child(navbar_links()),
+                    )
+                    .child(NavbarRight),
             )
             .child(
                 rect()
@@ -79,94 +97,25 @@ impl Component for Navbar {
     }
 }
 
-/// Home's art is only behind the navbar while the home page (not the versions page
-/// it scrolls into) is in view
-fn home_page_in_view(route: &Route, stack: Option<HomeStack>) -> bool {
-    matches!(route, Route::Home {}) && !stack.is_some_and(|stack| *stack.on_versions.read())
-}
-
-fn navbar_left(show_logo: bool, over_art: bool) -> impl IntoElement {
-    rect()
-        .horizontal()
-        .width(if show_logo {
-            Size::flex(1.0)
-        } else {
-            Size::auto()
-        })
-        .cross_align(Alignment::Center)
-        .spacing(NAV_LINK_SPACING_PX / 2.)
-        .maybe(!show_logo, |el| {
-            el.padding(Gaps::new(0., NAV_LINK_SPACING_PX, 0., 0.))
-        })
-        .child(
-            Icon::new(IconType::IconLogo)
-                .size(COMPACT_LOGO_PX)
-                .color(primary_color(over_art))
-                .into_element(),
-        )
-        .maybe(show_logo, |rect| {
-            rect.child(NavbarLogo { over_art }.into_element())
-        })
-}
-
-fn primary_color(over_art: bool) -> Color {
-    if over_art {
-        theme::colors::on_art()
-    } else {
-        theme::colors::fg_primary()
-    }
-}
-
-fn secondary_color(over_art: bool) -> Color {
-    if over_art {
-        theme::colors::on_art_secondary()
-    } else if theme::colors::is_light() {
-        theme::colors::fg_secondary_pressed()
-    } else {
-        theme::colors::fg_secondary()
-    }
-}
-
-#[derive(PartialEq)]
-struct NavbarLogo {
-    over_art: bool,
-}
-
-impl Component for NavbarLogo {
-    fn render(&self) -> impl IntoElement {
-        theme::wordmark(214., 44., primary_color(self.over_art))
-    }
-}
-
-fn navbar_center(is_small: bool) -> impl IntoElement {
+fn navbar_links() -> impl IntoElement {
     let route = use_route::<Route>();
-    let stack = use_home_stack();
-    let over_art = home_page_in_view(&route, stack);
-    let on_versions = route == Route::Clusters {}
-        || (matches!(route, Route::Home {}) && stack.is_some_and(|s| *s.on_versions.read()));
+    let at_home = matches!(route, Route::Home {});
+    let versions_open = use_home_stack().is_some_and(|stack| *stack.on_versions.read());
     let browse_target = browse_target();
 
     rect()
         .horizontal()
-        .width(Size::flex(1.0))
-        .main_align(if is_small {
-            Alignment::Start
-        } else {
-            Alignment::Center
-        })
         .cross_align(Alignment::Center)
-        .spacing(if is_small { 12. } else { 4. })
+        .spacing(2.)
         .child(NavLink {
-            active: over_art,
+            active: at_home && !versions_open,
             target: NavTarget::Home,
             nav_label: t("oneclient.components.navbar.home"),
-            over_art,
         })
         .child(NavLink {
-            active: on_versions,
+            active: route == Route::Clusters {} || (at_home && versions_open),
             target: NavTarget::Versions,
             nav_label: t("oneclient.components.navbar.versions"),
-            over_art,
         })
         .child(NavLink {
             active: matches!(
@@ -178,13 +127,6 @@ fn navbar_center(is_small: bool) -> impl IntoElement {
             ),
             target: NavTarget::Route(browse_target),
             nav_label: t("oneclient.components.navbar.browse"),
-            over_art,
-        })
-        .child(NavLink {
-            active: route == Route::Wardrobe {},
-            target: NavTarget::Route(Route::Wardrobe {}),
-            nav_label: t("oneclient.components.navbar.wardrobe"),
-            over_art,
         })
 }
 
@@ -217,7 +159,6 @@ struct NavLink {
     active: bool,
     target: NavTarget,
     nav_label: &'static str,
-    over_art: bool,
 }
 
 impl Component for NavLink {
@@ -231,37 +172,24 @@ impl Component for NavLink {
         let stack = use_home_stack();
         let at_home = matches!(use_route::<Route>(), Route::Home {});
         let nav_label = self.nav_label;
-        let over_art = self.over_art;
 
-        let color = if active || hovering() || focused().is_focused() {
-            primary_color(over_art)
-        } else {
-            secondary_color(over_art)
-        };
-
-        let background = if active {
-            theme::colors::ghost_overlay()
-        } else if hovering() || focused().is_focused() {
-            theme::colors::ghost_overlay_hover()
-        } else {
-            Color::TRANSPARENT
-        };
+        let lit = active || hovering() || focused().is_focused();
 
         rect()
             .horizontal()
-            .main_align(Alignment::Center)
-            .cross_align(Alignment::Center)
-            .height(Size::px(36.))
-            .width(Size::px(nav_label.len() as f32 * 10. + 34.))
-            .corner_radius(rounded(10.))
-            .background(background)
-            .maybe(active, |el| {
-                el.border(
-                    Border::new()
-                        .fill(theme::colors::component_border())
-                        .width(1.)
-                        .alignment(BorderAlignment::Inner),
-                )
+            .height(Size::px(NAV_LINK_HEIGHT_PX))
+            .center()
+            .padding(Gaps::new_symmetric(0., 18.))
+            .corner_radius(theme::pill())
+            .background(if active {
+                theme::colors::ghost_overlay_hover()
+            } else if hovering() {
+                theme::colors::ghost_overlay()
+            } else {
+                Color::TRANSPARENT
+            })
+            .maybe(focused().is_focused(), |el| {
+                el.border(border_all_color(1.5, theme::colors::brand()))
             })
             .a11y_id(a11y_id)
             .a11y_focusable(true)
@@ -300,25 +228,33 @@ impl Component for NavLink {
             .child(
                 label()
                     .text(nav_label)
-                    .font_size(text_size(16.))
-                    .font_weight(if active {
-                        FontWeight::MEDIUM
+                    .font_size(text_size(15.))
+                    .font_weight(FontWeight::SEMI_BOLD)
+                    .color(if lit {
+                        theme::colors::fg_primary()
                     } else {
-                        FontWeight::NORMAL
-                    })
-                    .color(color),
+                        theme::colors::fg_secondary()
+                    }),
             )
     }
 }
 
-#[derive(PartialEq)]
-struct NavbarRight {
-    over_art: bool,
+/// How much of the picture on Home is behind the window buttons, from 0 to 1
+fn art_behind(route: &Route, stack: Option<HomeStack>) -> f32 {
+    if !matches!(route, Route::Home {}) {
+        return 0.;
+    }
+    let scrolled = stack.map_or(0., |stack| *stack.progress.read());
+    1. - (scrolled * 2.).min(1.)
 }
+
+#[derive(PartialEq)]
+struct NavbarRight;
 
 impl Component for NavbarRight {
     fn render(&self) -> impl IntoElement {
-        let foreground = self.over_art.then(theme::colors::on_art);
+        let over_art = art_behind(&use_route::<Route>(), use_home_stack());
+        let foreground = (over_art > 0.5).then(theme::colors::on_art);
         let current_account = use_current_account();
         let dispatch = use_dispatch();
         let unread = use_notifications_snapshot().unread_count();
@@ -350,12 +286,7 @@ impl Component for NavbarRight {
             dispatch.toggle_control_center();
         };
 
-        rect()
-            .horizontal()
-            .width(Size::flex(1.0))
-            .main_align(Alignment::End)
-            .cross_align(Alignment::Center)
-            .spacing(8.)
+        let buttons = capsule(over_art)
             .maybe_child(chat_allowed.then(|| {
                 super::navbar_button(foreground)
                     .tooltip(t("oneclient.components.navbar.social"))
@@ -369,48 +300,32 @@ impl Component for NavbarRight {
                     .child(notification_bell(unread))
                     .on_press(open_notifications),
             )
+            .child(rect().width(Size::px(4.)))
             .child(
                 super::navbar_button(foreground)
                     .overflow(Overflow::None)
                     .tooltip(t("oneclient.components.navbar.control_center"))
                     .padding(0.0)
                     .on_press(open_control_center)
-                    .child(avatar_with_gear(account_uuid)),
+                    .child(Avatar::new(account_uuid).size(AVATAR_PX)),
             )
+            .child(rect().width(Size::px(8.)))
             .child(super::window_controls_with(
                 foreground,
                 super::close_launcher,
-            ))
-    }
-}
+            ));
 
-fn avatar_with_gear(uuid: String) -> impl IntoElement {
-    rect()
-        .width(Size::px(28.))
-        .height(Size::px(28.))
-        .center()
-        .child(Avatar::new(uuid).width(Size::px(28.)).height(Size::px(28.)))
-        .child(
-            rect()
-                .position(Position::new_absolute().bottom(-7.).right(-7.))
-                .width(Size::px(16.))
-                .height(Size::px(16.))
-                .corner_radius(rounded(7.))
-                .background(theme::colors::page_elevated())
-                .border(
-                    Border::new()
-                        .fill(theme::colors::component_border())
-                        .width(1.)
-                        .alignment(BorderAlignment::Inner),
-                )
-                .layer(Layer::Relative(3))
-                .center()
-                .child(
-                    Icon::new(IconType::Settings02)
-                        .size(12.)
-                        .color(theme::colors::fg_secondary()),
-                ),
-        )
+        rect()
+            .horizontal()
+            .width(Size::flex(1.0))
+            .main_align(Alignment::End)
+            .cross_align(Alignment::Center)
+            .spacing(CAPSULE_GAP_PX)
+            .child(StatusChip {
+                over_art: over_art > 0.5,
+            })
+            .child(buttons)
+    }
 }
 
 fn social_icon(unread: bool) -> impl IntoElement {
@@ -423,7 +338,7 @@ fn social_icon(unread: bool) -> impl IntoElement {
                 .position(Position::new_absolute().top(-2.).right(-2.))
                 .width(Size::px(8.))
                 .height(Size::px(8.))
-                .corner_radius(theme::rounded(4.))
+                .corner_radius(theme::pill())
                 .background(theme::colors::brand())
                 .layer(Layer::Relative(3))
                 .into_element()
@@ -440,7 +355,7 @@ fn notification_bell(unread: usize) -> impl IntoElement {
                 .position(Position::new_absolute().top(-4.).right(-4.))
                 .width(Size::px(16.))
                 .height(Size::px(16.))
-                .corner_radius(rounded(8.))
+                .corner_radius(theme::pill())
                 .background(theme::colors::danger())
                 .layer(Layer::Relative(3))
                 .center()

@@ -155,7 +155,6 @@ pub(super) fn section_heading(text: impl Into<String>) -> impl IntoElement {
             .text(text.into().to_uppercase())
             .font_size(text_size(11.))
             .font_weight(FontWeight::MEDIUM)
-            .letter_spacing(0.44)
             .color(colors::fg_secondary()),
     )
 }
@@ -211,7 +210,11 @@ impl Component for HeaderButton {
             .height(Size::px(30.))
             .center()
             .corner_radius(rounded(ROW_RADIUS_PX))
-            .background(if hot { colors::ghost_overlay() } else { Color::TRANSPARENT })
+            .background(if hot {
+                colors::ghost_overlay()
+            } else {
+                Color::TRANSPARENT
+            })
             .cursor(CursorIcon::Pointer)
             .on_pointer_over(move |_| hovered.set(true))
             .on_pointer_out(move |_| hovered.set(false))

@@ -1,9 +1,24 @@
 pub const DUMMY_REPLACE_NEWLINE: &str = "\n";
 
-pub const MICROSOFT_CLIENT_ID: &str = "9419b7ee-1448-4d1b-b52a-550d8f36ab56";
+/// Arete Client's own Microsoft app id. It is public by design, but it has to be ours:
+/// sign-in stays off until a build sets `ARETE_MICROSOFT_CLIENT_ID`
+pub const MICROSOFT_CLIENT_ID: &str = match option_env!("ARETE_MICROSOFT_CLIENT_ID") {
+    Some(id) => id,
+    None => "",
+};
 pub const MINECRAFT_SCOPES: &str = "XboxLive.SignIn XboxLive.offline_access";
-pub const CURSEFORGE_API_KEY: &str = "$2a$10$6utA1UNSmFPrE/Lh7b7ndeeGmiOkjKNY8kpFB0fsmE/d42ZAfFgCe";
-pub const DISCORD_CLIENT_ID: &str = "1426999264633946334";
+/// Set at build time, or by the player under Settings > APIs
+pub const CURSEFORGE_API_KEY: &str = match option_env!("ARETE_CURSEFORGE_API_KEY") {
+    Some(key) => key,
+    None => "",
+};
+/// Empty turns Discord presence off
+pub const DISCORD_CLIENT_ID: &str = match option_env!("ARETE_DISCORD_CLIENT_ID") {
+    Some(id) => id,
+    None => "",
+};
+
+pub const HOMEPAGE_URL: &str = "https://github.com/rhenoboy/Arete-Client-minecraft-";
 
 pub const MODRINTH_API_URL: &str = "https://api.modrinth.com";
 pub const MODRINTH_CDN_PREFIX: &str = "https://cdn.modrinth.com/data/";
@@ -13,24 +28,27 @@ pub const METADATA_API_URL: &str = "https://meta.polyfrost.org";
 pub const MCLOGS_API_URL: &str = "https://api.mclo.gs/1";
 pub const SKYCLIENT_BASE_URL: &str =
     "https://raw.githubusercontent.com/SkyblockClient/SkyblockClient-REPO/refs/heads/main/v1";
-pub const META_URL_BASE: &str = "https://data-v2.polyfrost.org";
+/// Our own mod lists and version cards, the `data` folder of the repository. A test build can
+/// point this at a local server
+pub const META_URL_BASE: &str = match option_env!("ARETE_META_URL_BASE") {
+    Some(url) => url,
+    None => "https://raw.githubusercontent.com/rhenoboy/Arete-Client-minecraft-/main/data",
+};
 pub const TOS_URL: &str = "https://polyfrost.org/legal/terms";
 pub const PRIVACY_URL: &str = "https://polyfrost.org/legal/privacy";
 pub const PLUS_BACKEND_URL: &str = "https://plus.polyfrost.org";
 pub const CRASH_DATA_URL: &str =
     "https://raw.githubusercontent.com/Polyfrost/CrashData/refs/heads/main/crashes.json";
 
-pub const DISCORD_URL: &str = "https://discord.com/invite/polyfrost";
+pub const SUPPORT_URL: &str = "https://github.com/rhenoboy/Arete-Client-minecraft-/issues";
 
-pub const SENTRY_DSN: &str = match option_env!("ONECLIENT_SENTRY_DSN") {
+pub const SENTRY_DSN: &str = match option_env!("ARETE_SENTRY_DSN") {
     Some(dsn) => dsn,
-    None => {
-        "https://e7dff7e07427e1a28b9212cfcc8ddc1e@o4511714343124992.ingest.us.sentry.io/4511714354135040"
-    }
+    None => "",
 };
 
 pub const LAUNCHER_LABEL: &str = concat!(
-    "OneClient v",
+    "Arete Client v",
     env!("CARGO_PKG_VERSION"),
     cfg_select! {
         debug_assertions => " (debug)",

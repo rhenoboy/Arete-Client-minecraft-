@@ -6,12 +6,16 @@ use freya::{
 };
 
 use crate::hooks::use_overlay_claim;
-use crate::theme::{colors, rounded};
+use crate::theme::{colors, rounded, rounded_px};
 
 const SCRIM_ALPHA: f32 = 90.;
 const SCRIM_MIN_ALPHA: u8 = 1;
 const PANEL_RADIUS_PX: f32 = 14.;
 const PANEL_SLIDE_PX: f32 = 8.;
+
+/// Round corners of a big window that opens over the page
+pub const DIALOG_RADIUS: f32 = 16.;
+const PICTURE_INSET_PX: f32 = 10.;
 
 /// Overlay level of a top level popup. Its scrim sits two levels below it.
 pub const OVERLAY_BASE_LEVEL: u8 = 12;
@@ -63,6 +67,24 @@ pub fn popup_surface(progress: f32) -> Rect {
             0.,
             Color::from_argb(120, 0, 0, 0),
         )))
+}
+
+/// The place for a picture along the left side of a big window. It keeps a little room around the
+/// picture, and `dialog_picture_radius` lets its corners follow those of the window
+pub fn dialog_picture(picture: impl IntoElement) -> impl IntoElement {
+    rect()
+        .height(Size::fill())
+        .padding(Gaps::new(
+            PICTURE_INSET_PX,
+            0.,
+            PICTURE_INSET_PX,
+            PICTURE_INSET_PX,
+        ))
+        .child(picture)
+}
+
+pub fn dialog_picture_radius() -> CornerRadius {
+    CornerRadius::new_all((rounded_px(DIALOG_RADIUS) - PICTURE_INSET_PX).max(0.))
 }
 
 pub fn use_open_level(level: u8) {

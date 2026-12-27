@@ -327,15 +327,7 @@ fn toolbar_row(
         .width(Size::fill())
         .content(Content::Flex)
         .cross_align(Alignment::Center)
-        .child(
-            rect().width(Size::flex(1.0)).child(
-                label()
-                    .text(t("oneclient.cluster.screenshots.title"))
-                    .font_size(text_size(20.))
-                    .font_weight(FontWeight::SEMI_BOLD)
-                    .color(colors::fg_primary()),
-            ),
-        )
+        .main_align(Alignment::End)
         .child(right)
         .into_element()
 }
@@ -379,7 +371,7 @@ fn confirm_panel(
                         .max_width(Size::window_percent(90.))
                         .spacing(14.)
                         .padding(Gaps::new_all(20.))
-                        .corner_radius(rounded(14.))
+                        .corner_radius(rounded(16.))
                         .background(colors::card())
                         .border(border_all_color(1., colors::component_border()))
                         .child(
@@ -545,22 +537,13 @@ impl Component for ScreenshotTile {
         let on_activate = self.on_activate.clone();
         let on_context = self.on_context.clone();
 
-        let border_color = if selected {
-            colors::brand()
-        } else if *hovered.read() {
-            colors::component_border_hover()
-        } else {
-            colors::component_border()
-        };
-
         rect()
             .vertical()
             .width(Size::flex(1.0))
             .max_width(Size::px(MAX_COL_W))
-            .corner_radius(rounded(10.))
-            .background(colors::card())
+            .corner_radius(rounded(12.))
+            .background(colors::choice_bg(selected, *hovered.read()))
             .overflow(Overflow::Clip)
-            .border(border_all_color(1., border_color).alignment(BorderAlignment::Inner))
             .cursor(CursorIcon::Pointer)
             .on_pointer_enter(move |_| hovered.set(true))
             .on_pointer_leave(move |_| hovered.set(false))
@@ -669,19 +652,7 @@ impl Component for ScreenshotRow {
             .spacing(12.)
             .padding(Gaps::new_symmetric(8., 10.))
             .corner_radius(rounded(10.))
-            .background(if *hovered.read() {
-                colors::component_bg_hover()
-            } else {
-                colors::card()
-            })
-            .border(border_all_color(
-                if selected { 2. } else { 1. },
-                if selected {
-                    colors::brand()
-                } else {
-                    colors::component_border()
-                },
-            ))
+            .background(colors::choice_bg(selected, *hovered.read()))
             .cursor(CursorIcon::Pointer)
             .on_pointer_enter(move |_| hovered.set(true))
             .on_pointer_leave(move |_| hovered.set(false))

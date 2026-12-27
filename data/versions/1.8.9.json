@@ -1,0 +1,40 @@
+{
+  "minecraft": "1.8.9",
+  "loader": "ornithe",
+  "loader_version": "0.20.1",
+  "java": 25,
+  "pins": {
+    "argentum": {
+      "project": "QRMV06RW",
+      "version": "Cwu0SPxm"
+    },
+    "argentum-extras": {
+      "project": "Tc8Lbsu7",
+      "version": "KJeG66Gp"
+    },
+    "cera": {
+      "project": "z4ctq7MO",
+      "version": "z9XqHPX4"
+    },
+    "exploint": {
+      "project": "mL0gJygK",
+      "version": "tJQcfbYI"
+    },
+    "legacydynamicfps": {
+      "project": "rCItxJku",
+      "version": "DpiAzkoT"
+    },
+    "legacyskinlayers": {
+      "project": "Ni3Wk7yd",
+      "version": "RUUWWrjV"
+    },
+    "osl": {
+      "project": "EHGtwpJv",
+      "version": "hZiJswqZ"
+    },
+    "sarcio": {
+      "project": "VIiRf1ei",
+      "version": "hYWAFIpP"
+    }
+  }
+}

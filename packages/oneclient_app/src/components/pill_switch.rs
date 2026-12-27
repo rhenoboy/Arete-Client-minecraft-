@@ -1,8 +1,7 @@
 use freya::prelude::*;
 
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, pill, text_size};
 
-const RADIUS_PX: f32 = 8.;
 const INSET_PX: f32 = 3.;
 
 pub fn inset_border(color: Color) -> Border {
@@ -19,9 +18,8 @@ pub fn pill_switch(sides: [SwitchSide; 2]) -> Rect {
         .width(Size::fill())
         .content(Content::Flex)
         .padding(Gaps::new_all(INSET_PX))
-        .corner_radius(rounded(RADIUS_PX))
-        .background(colors::component_bg())
-        .border(inset_border(colors::component_border()))
+        .corner_radius(pill())
+        .background(colors::ghost_overlay())
         .child(left)
         .child(right)
 }
@@ -45,10 +43,10 @@ impl Component for SwitchSide {
             .width(Size::flex(1.0))
             .height(Size::fill())
             .center()
-            .corner_radius(rounded(RADIUS_PX - INSET_PX))
+            .corner_radius(pill())
             .background(match (self.active, hovered()) {
                 (true, _) if self.accent => colors::brand(),
-                (true, _) => colors::component_bg(),
+                (true, _) => colors::ghost_overlay_hover(),
                 (false, true) => colors::ghost_overlay(),
                 (false, false) => Color::TRANSPARENT,
             })

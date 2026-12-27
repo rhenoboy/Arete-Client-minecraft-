@@ -199,7 +199,7 @@ fn install(update: &Update, bytes: Vec<u8>) -> anyhow::Result<()> {
 }
 
 #[cfg(windows)]
-const INSTALLER_PREFIX: &str = "oneclient-update-";
+const INSTALLER_PREFIX: &str = "arete-update-";
 
 #[cfg(windows)]
 fn remove_leftover_installers(dir: &std::path::Path) {

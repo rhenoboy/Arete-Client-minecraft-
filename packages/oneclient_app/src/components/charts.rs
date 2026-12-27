@@ -24,16 +24,16 @@ const DEFAULT_HEIGHT: f32 = 150.;
 const Y_AXIS_WIDTH: f32 = 44.;
 
 pub const SLICE_COLORS: [Color; 10] = [
-    Color::from_rgb(43, 75, 255),
-    Color::from_rgb(27, 217, 106),
-    Color::from_rgb(241, 100, 54),
-    Color::from_rgb(198, 120, 221),
-    Color::from_rgb(97, 175, 239),
-    Color::from_rgb(229, 192, 123),
-    Color::from_rgb(35, 154, 96),
-    Color::from_rgb(224, 108, 117),
+    Color::from_rgb(240, 184, 72),
+    Color::from_rgb(58, 178, 168),
+    Color::from_rgb(234, 110, 86),
+    Color::from_rgb(158, 122, 228),
+    Color::from_rgb(92, 166, 236),
+    Color::from_rgb(142, 192, 88),
+    Color::from_rgb(230, 122, 170),
+    Color::from_rgb(196, 152, 112),
     Color::from_rgb(120, 129, 141),
-    Color::from_rgb(152, 195, 121),
+    Color::from_rgb(56, 152, 104),
 ];
 
 pub fn slice_color(i: usize) -> Color {
@@ -549,7 +549,6 @@ fn readout(name: String, value: String) -> Element {
                 .padding(Gaps::new_symmetric(3., 8.))
                 .corner_radius(rounded(6.))
                 .background(colors::component_bg())
-                .border(crate::ui::border_all_color(1., colors::component_border()))
                 .child(
                     rect()
                         .width(Size::px(8.))

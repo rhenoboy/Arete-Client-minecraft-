@@ -121,7 +121,7 @@ impl Component for GalleryTile {
             .max_width(Size::px(MAX_COL_W))
             .corner_radius(rounded(10.))
             .overflow(Overflow::Clip)
-            .background(colors::page_elevated())
+            .background(colors::panel())
             .border(
                 border_all_color(
                     1.,

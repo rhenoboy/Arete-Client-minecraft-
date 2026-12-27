@@ -45,8 +45,8 @@ impl Component for OverrideButton {
 
         let button = Button::new()
             .small()
-            .height(Size::px(28.))
-            .padding(Gaps::new_symmetric(0., 10.))
+            .height(Size::px(super::TOOLBAR_H))
+            .padding(Gaps::new_symmetric(0., 14.))
             .on_press(move |_| open.set(true))
             .child(
                 Icon::new(IconType::Sliders04)
@@ -192,7 +192,6 @@ fn column(title: &'static str, rows: Vec<Element>) -> Element {
                 .text(title)
                 .font_size(text_size(11.))
                 .font_weight(FontWeight::MEDIUM)
-                .letter_spacing(1.4)
                 .color(colors::fg_secondary()),
         )
         .child(

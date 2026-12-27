@@ -8,8 +8,7 @@ use crate::components::{
     TextInput, VersionArtGallery,
 };
 use crate::i18n::t;
-use crate::theme::{colors, rounded, text_size};
-use crate::ui::border_all_color;
+use crate::theme::{colors, pill, rounded, text_size};
 
 const CARD_RADIUS: f32 = 12.;
 const TAG_ROW_H: f32 = 28.;
@@ -279,20 +278,8 @@ impl Component for PresetChip {
             .spacing(6.)
             .height(Size::px(26.))
             .padding(Gaps::new_symmetric(0., 10.))
-            .corner_radius(rounded(8.))
-            .background(if hovered {
-                colors::component_bg_hover()
-            } else {
-                colors::component_bg()
-            })
-            .border(border_all_color(
-                1.,
-                if hovered {
-                    colors::component_border_hover()
-                } else {
-                    colors::component_border()
-                },
-            ))
+            .corner_radius(pill())
+            .background(colors::choice_bg(false, hovered))
             .cursor(CursorIcon::Pointer)
             .on_press(move |_| {
                 if !already_taken(&tags.read(), preset) {
@@ -514,15 +501,13 @@ fn cover_field(
         .spacing(14.)
         .padding(Gaps::new_all(12.))
         .corner_radius(rounded(CARD_RADIUS))
-        .background(colors::component_bg())
-        .border(border_all_color(1., colors::component_border()))
+        .background(colors::ghost_overlay())
         .child(
             rect()
                 .width(Size::px(PREVIEW_W))
                 .height(Size::px(PREVIEW_H))
                 .corner_radius(rounded(8.))
                 .overflow(Overflow::Clip)
-                .border(border_all_color(1., colors::component_border()))
                 .center()
                 .child(match preview {
                     Some((path, picked)) => LocalImage::new(path, ART_PREVIEW_EDGE, true)

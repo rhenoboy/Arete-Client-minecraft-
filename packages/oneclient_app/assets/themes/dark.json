@@ -1,14 +1,15 @@
 {
-  "name": "PolyGlass Dark",
+  "name": "Arete Dark",
+  "radius_scale": 1,
   "colors": {
     "light": false,
-    "page": "#11171C",
-    "page_elevated": "#151C22",
-    "card": "#1A2229",
-    "component": "#1A2229",
-    "border": "#FFFFFF1A",
-    "text": "#D5DBFF",
-    "text_secondary": "#757883",
-    "accent": "#2B4BFF"
+    "page": "#16161A",
+    "page_elevated": "#1C1C21",
+    "card": "#222228",
+    "component": "#FFFFFF14",
+    "border": "#FFFFFF12",
+    "text": "#F2F0EA",
+    "text_secondary": "#9D9AA3",
+    "accent": "#F2BB4B"
   }
 }

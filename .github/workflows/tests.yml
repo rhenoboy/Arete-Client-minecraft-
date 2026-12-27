@@ -2,6 +2,7 @@ name: Tests
 
 on:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,22 +12,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  bundles:
+  tests:
     runs-on: ubuntu-latest
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
+      # One test needs more than the default 2 MB in an unoptimized build
+      RUST_MIN_STACK: '16777216'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Setup Rust
-        uses: ./.github/actions/setup-rust
+      - uses: ./.github/actions/setup-rust
         with:
-          # Pull request caches would push the nightly and release caches out of the repo's quota
           restore-cache: false
-
-      - name: Content and database tests
-        run: cargo test --locked --no-fail-fast -p oneclient_content -p oneclient_db
-
-      - name: Bundle update tests
-        if: ${{ !cancelled() }}
-        run: cargo test --locked --no-fail-fast -p oneclient_core --test bundle_updates
+      - run: >
+          cargo test --locked --no-fail-fast
+          -p oneclient_common -p oneclient_auth -p oneclient_net
+          -p oneclient_content -p oneclient_db -p oneclient_core

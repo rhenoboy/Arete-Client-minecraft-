@@ -3,13 +3,13 @@ use freya::prelude::*;
 use crate::components::{IconType, toggle};
 use crate::hooks::{use_dispatch, use_onboarding_selection, use_settings_snapshot};
 use crate::i18n::t;
+use crate::layout::HOME_BACKGROUND_ASSET;
 use crate::routes::Route;
-use crate::theme::{colors, text_size};
+use crate::theme::{colors, text_size, title_font};
 use crate::view::app::settings::appearance_picker::{section, style_picker, theme_mode_picker};
 use crate::view::app::settings::settings_row;
-use crate::view::onboarding::parallax_grid::ParallaxGrid;
 use crate::view::onboarding::{
-    onboarding_compact, onboarding_dense, onboarding_illustration, onboarding_nav, onboarding_page,
+    StepPicture, onboarding_compact, onboarding_dense, onboarding_nav, onboarding_page,
     step_heading,
 };
 
@@ -61,6 +61,7 @@ impl Component for OnboardingPreferences {
                 label()
                     .text(t("oneclient.onboarding.preferences.title"))
                     .font_size(text_size(28.))
+                    .font_family(title_font())
                     .font_weight(FontWeight::BOLD)
                     .color(colors::fg_primary())
                     .into_element()
@@ -99,8 +100,8 @@ impl Component for OnboardingPreferences {
                     )),
             ));
 
-        // Capped beside the illustration so the previews keep their proportions when maximized;
-        // the narrow layout has no illustration, so there it spans the page like the nav does
+        // Capped beside the picture so the previews keep their proportions when maximized;
+        // the narrow layout has no picture, so there it spans the page like the nav does
         let content = if onboarding_compact() {
             content
         } else {
@@ -108,29 +109,11 @@ impl Component for OnboardingPreferences {
         }
         .into_element();
 
-        // The dot field sits behind the illustration so the parallax toggle can be felt here
-        let illustration = rect()
-            .width(Size::fill())
-            .height(Size::fill())
-            .center()
-            .child(
-                rect()
-                    .position(Position::new_absolute())
-                    .width(Size::fill())
-                    .height(Size::fill())
-                    .child(ParallaxGrid {
-                        enabled: *parallax_on.read(),
-                    }),
-            )
-            // Its own layer keeps the swatches above the dots, which otherwise paint on top
-            .child(
-                rect()
-                    .layer(Layer::Relative(1))
-                    .child(onboarding_illustration(IconType::OnboardingPreferences)),
-            );
+        // Moves with the cursor, so the parallax toggle can be felt here
+        let picture = StepPicture::new(HOME_BACKGROUND_ASSET).parallax(*parallax_on.read());
 
         onboarding_page(
-            illustration,
+            picture,
             content,
             onboarding_nav(
                 Some(Route::OnboardingBundles {}),

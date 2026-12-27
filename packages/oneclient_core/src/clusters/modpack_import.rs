@@ -26,7 +26,7 @@ use super::{can_migrate_manually, loader_version_offered};
 use crate::LauncherResult;
 use crate::state::LauncherState;
 
-const IMPORTED_MODPACKS_FILE: &str = ".oneclient/modpacks.json";
+const IMPORTED_MODPACKS_FILE: &str = ".arete/modpacks.json";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImportedModpack {

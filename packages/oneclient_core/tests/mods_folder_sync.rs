@@ -323,7 +323,7 @@ async fn a_failed_copy_leaves_an_unreadable_manual_mod_alone() {
     let manual = mods.join("manual.jar");
     std::fs::write(&manual, jar("manual")).unwrap();
     std::fs::set_permissions(&manual, std::fs::Permissions::from_mode(0o000)).unwrap();
-    std::fs::create_dir_all(mods.join(".a.jar.oneclient-tmp/held")).unwrap();
+    std::fs::create_dir_all(mods.join(".a.jar.arete-tmp/held")).unwrap();
 
     let launched = materialize_content(
         &state.services,
@@ -381,7 +381,7 @@ async fn a_failed_placement_keeps_the_requested_mod_on() {
         }],
     );
     manifest::save(&cluster_dir, manifest::MODS_MANIFEST_NAME, &previous).await;
-    std::fs::create_dir_all(mods.join(".a.jar.oneclient-tmp/held")).unwrap();
+    std::fs::create_dir_all(mods.join(".a.jar.arete-tmp/held")).unwrap();
 
     assert!(
         materialize_content(
@@ -451,7 +451,7 @@ async fn failed_placement_over_an_existing_mod(unreadable: bool) {
     std::fs::remove_file(&source).unwrap();
     let existing = mods.join("a.jar");
     std::fs::write(&existing, jar("old")).unwrap();
-    std::fs::create_dir_all(mods.join(".a.jar.oneclient-tmp/held")).unwrap();
+    std::fs::create_dir_all(mods.join(".a.jar.arete-tmp/held")).unwrap();
     #[cfg(unix)]
     if unreadable {
         use std::os::unix::fs::PermissionsExt;
@@ -1041,7 +1041,9 @@ async fn downloading_an_external_file_replaces_a_damaged_cached_copy() {
         size: jar("extra").len() as u64,
         content_type: ContentType::Mod,
     };
-    let downloaded = download_external(&file, false, None, None, &ctx).await.unwrap();
+    let downloaded = download_external(&file, false, None, None, &ctx)
+        .await
+        .unwrap();
 
     let replacement = artifact_absolute_path(&downloaded.path).unwrap();
     assert_eq!(downloaded.hash, row.hash);

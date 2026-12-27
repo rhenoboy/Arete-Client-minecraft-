@@ -38,6 +38,9 @@ const EXPANDED_MAX_HEIGHT: f32 = 900.;
 const MAX_HEIGHT_PERCENT: f32 = 90.;
 const MEASURE_DELAY: Duration = Duration::from_millis(400);
 
+/// Share codes live on Polyfrost's servers. Without them this window only saves a file
+const SHARE_CODES: bool = !oneclient_common::consent::declined();
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Copied {
     Code,
@@ -362,7 +365,7 @@ impl Component for ExportInstanceModal {
             team,
         };
         let copied = use_state(|| None::<Copied>);
-        let saving = use_state(|| None::<SaveStep>);
+        let saving = use_state(|| (!SHARE_CODES).then_some(SaveStep::Content));
         let file_mode = use_state(|| ExportMode::OneClient);
         let types = [use_state(|| true), use_state(|| true), use_state(|| true)];
         let playtime = use_state(|| false);
@@ -397,6 +400,9 @@ impl Component for ExportInstanceModal {
                 stale.cancel();
             }
             size.set(Measure::Running);
+            if !SHARE_CODES {
+                return;
+            }
             let options = options.clone();
             measuring.set(Some(spawn(async move {
                 let result = measure_share(cluster_id, options).await;
@@ -410,7 +416,9 @@ impl Component for ExportInstanceModal {
             chosen.set(Some(BTreeSet::new()));
             let mut files = picks.files.files;
             spawn(async move { files.set(Some(load_setting_files(cluster_id).await)) });
-            check_owner(cluster_id, picks, owner);
+            if SHARE_CODES {
+                check_owner(cluster_id, picks, owner);
+            }
         });
         let embeds_mode = if saving.read().is_some() {
             *file_mode.read()
@@ -576,6 +584,7 @@ fn dialog_header(
         .horizontal()
         .width(Size::fill())
         .content(Content::Flex)
+        .cross_align(Alignment::Center)
         .spacing(14.)
         .child(icon)
         .child(
@@ -1159,7 +1168,7 @@ fn content_view(
             .into_element(),
     ];
     let footer = footer(
-        Some(back_button(move || saving.set(None))),
+        SHARE_CODES.then(|| back_button(move || saving.set(None))),
         vec![
             Button::new()
                 .primary()
@@ -1193,7 +1202,7 @@ fn save_view(
         (
             ExportMode::OneClient,
             IconType::IconLogo,
-            "OneClient",
+            "Arete Client",
             Some(t("oneclient.clusters.export.oneclient.badge")),
             t("oneclient.clusters.export.oneclient.blurb"),
         ),

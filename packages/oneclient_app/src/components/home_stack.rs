@@ -9,6 +9,8 @@ pub struct HomeStack {
     pub open: State<bool>,
     /// 0 = home page in view, 1 = versions page in view; updated every frame of a slide
     pub progress: State<f32>,
+    /// How far the home page is scrolled up, in pixels
+    pub scroll: State<f32>,
     /// `progress` past the halfway mark; changes rarely, so cheap for the navbar to watch
     pub on_versions: State<bool>,
 }
@@ -21,11 +23,11 @@ impl HomeStack {
         }
     }
 
-    pub fn publish_progress(self, value: f32) {
-        let mut progress = self.progress;
-        if (*progress.peek() - value).abs() > f32::EPSILON {
-            progress.set(value);
-        }
+    pub fn publish(self, scrolled: f32, page_height: f32) {
+        let (mut scroll, mut progress) = (self.scroll, self.progress);
+        scroll.set_if_modified(scrolled);
+        let value = (scrolled / page_height).clamp(0., 1.);
+        progress.set_if_modified(value);
         let mut on_versions = self.on_versions;
         let past_half = value > 0.5;
         if *on_versions.peek() != past_half {
@@ -37,11 +39,13 @@ impl HomeStack {
 pub fn use_provide_home_stack() {
     let open = use_state(|| false);
     let progress = use_state(|| 0f32);
+    let scroll = use_state(|| 0f32);
     let on_versions = use_state(|| false);
     use_hook(|| {
         provide_context(HomeStack {
             open,
             progress,
+            scroll,
             on_versions,
         })
     });
@@ -69,7 +73,9 @@ impl WheelEdgeChain {
     /// A touchpad fling that already settled the stack is still coasting, so neither the
     /// stack nor a list inside it should act on it
     pub fn coasting(&self) -> bool {
-        self.coast_at.peek().is_some_and(|at| at.elapsed() < COAST_GAP)
+        self.coast_at
+            .peek()
+            .is_some_and(|at| at.elapsed() < COAST_GAP)
     }
 }
 

@@ -106,7 +106,7 @@ pub enum ClusterCommand {
         #[arg(value_enum, default_value_t = Folder::Game)]
         folder: Folder,
     },
-    /// Show or change the cluster's game settings, the ones it does not set follow `oneclient config`
+    /// Show or change the cluster's game settings, the ones it does not set follow `arete config`
     #[command(name = "config")]
     Settings {
         #[arg(skip)]
@@ -269,7 +269,7 @@ impl ExportArgs {
             .collect();
         if let Some(unknown) = self.setting_files.iter().find(|path| !known.contains(path)) {
             bail!(
-                "{} has no settings file {unknown}, see `oneclient cluster {} setting-files`",
+                "{} has no settings file {unknown}, see `arete cluster {} setting-files`",
                 cluster.name,
                 cluster.id
             );
@@ -289,8 +289,8 @@ pub enum ListFilter {
 
 #[derive(Debug, Clone, Copy, ValueEnum, Serialize, Deserialize)]
 pub enum Kind {
-    /// OneClient's curated setup with bundles
-    Oneclient,
+    /// Arete Client's own setup with bundles
+    Arete,
     Vanilla,
     Modded,
 }
@@ -537,7 +537,7 @@ pub(super) async fn run(
                 && let oneclient_core::clusters::DirTarget::Shared(group) = &cluster.dir_target
             {
                 out.line(dim(format!(
-                    "It starts empty, bring the shared settings and worlds along with `oneclient cluster {} sync{} --worlds`",
+                    "It starts empty, bring the shared settings and worlds along with `arete cluster {} sync{} --worlds`",
                     cluster.id,
                     group
                         .as_deref()
@@ -579,7 +579,7 @@ pub(super) async fn run(
         ClusterCommand::Groups => {
             let groups = state.clusters.list_shared_groups().await?;
             if groups.is_empty() {
-                out.line("No shared folder groups, create one with `oneclient cluster <cluster> folder shared --group <name> --create`");
+                out.line("No shared folder groups, create one with `arete cluster <cluster> folder shared --group <name> --create`");
             }
             for group in groups {
                 out.line(group);
@@ -644,7 +644,7 @@ pub(super) async fn run(
             };
             if !available.contains(&version) {
                 bail!(
-                    "{} {version} is not available for Minecraft {}, see `oneclient versions {}`",
+                    "{} {version} is not available for Minecraft {}, see `arete versions {}`",
                     cluster.mc_loader,
                     cluster.mc_version,
                     cluster.mc_version
@@ -907,15 +907,15 @@ fn app_exe() -> anyhow::Result<PathBuf> {
         return Ok(exe);
     }
     let name = if cfg!(windows) {
-        "oneclient_app.exe"
+        "arete-client.exe"
     } else {
-        "oneclient_app"
+        "arete-client"
     };
     let exe = std::env::current_exe()?
         .parent()
         .map(|dir| dir.join(name))
         .filter(|exe| exe.is_file())
-        .with_context(|| format!("could not find {name} next to oneclient"))?;
+        .with_context(|| format!("could not find {name} next to arete"))?;
     Ok(dunce::canonicalize(&exe).unwrap_or(exe))
 }
 
@@ -979,7 +979,7 @@ async fn list(
         return Ok(());
     }
     if clusters.is_empty() {
-        out.line("No clusters match, make one with `oneclient clusters create`");
+        out.line("No clusters match, make one with `arete clusters create`");
         return Ok(());
     }
 
@@ -1032,7 +1032,7 @@ async fn info(
         None => format!("{:?}", cluster.stage),
     };
     let kind = match cluster.kind {
-        ClusterKind::OneClient => "OneClient",
+        ClusterKind::OneClient => "Arete Client",
         ClusterKind::Vanilla => "Vanilla",
         ClusterKind::Modded => "Modded",
     };
@@ -1094,7 +1094,7 @@ async fn create(state: &Arc<LauncherState>, args: CreateArgs, out: &Output) -> a
         let known = oneclient_core::get_version_ids(&mut metadata, &ctx).await?;
         if !known.iter().any(|version| version.id == args.mc_version) {
             bail!(
-                "Minecraft {} does not exist, see `oneclient versions`",
+                "Minecraft {} does not exist, see `arete versions`",
                 args.mc_version
             );
         }
@@ -1112,14 +1112,14 @@ async fn create(state: &Arc<LauncherState>, args: CreateArgs, out: &Output) -> a
     }
 
     let kind = match args.kind {
-        Some(Kind::Oneclient) => ClusterKind::OneClient,
+        Some(Kind::Arete) => ClusterKind::OneClient,
         Some(Kind::Vanilla) => ClusterKind::Vanilla,
         Some(Kind::Modded) => ClusterKind::Modded,
         None if loader.is_modded() => ClusterKind::Modded,
         None => ClusterKind::Vanilla,
     };
     if !args.bundles.is_empty() && kind != ClusterKind::OneClient {
-        bail!("bundles only apply to OneClient clusters, add --kind oneclient");
+        bail!("bundles only apply to Arete Client clusters, add --kind arete");
     }
     let mut selected = HashSet::new();
     if kind == ClusterKind::OneClient {
@@ -1141,7 +1141,7 @@ async fn create(state: &Arc<LauncherState>, args: CreateArgs, out: &Output) -> a
             .find(|name| !archives.iter().any(|archive| named(archive, name)))
         {
             bail!(
-                "no bundle named \"{unknown}\" for {loader} {}, see `oneclient bundle available`",
+                "no bundle named \"{unknown}\" for {loader} {}, see `arete bundle available`",
                 args.mc_version
             );
         }

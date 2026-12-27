@@ -556,7 +556,7 @@ pub async fn clean_cluster_leftovers(state: &LauncherState) -> LauncherResult<us
     Ok(content + natives)
 }
 
-/// Set `ONECLIENT_FAKE_STORAGE` to `empty` `clean` or `full` to return a fixture
+/// Set `ARETE_FAKE_STORAGE` to `empty` `clean` or `full` to return a fixture
 /// instead of scanning disk
 /// Read on every refresh so no rebuild is needed
 #[cfg(debug_assertions)]

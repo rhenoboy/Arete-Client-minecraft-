@@ -12,7 +12,7 @@ use crate::run::share::{CloudCommand, ShareCommand};
 use crate::{
     AccountCommand, BisectCommand, Command, GameSettingsCommand, ImportCommand, JavaCommand,
     LaunchArgs, Loader, LogsCommand, Provider, RecoveryCommand, ScreenshotCommand, SettingsCommand,
-    SetupArgs, StopArgs, StorageCommand, TermsCommand, VersionsArgs, WorldCommand,
+    SetupArgs, StopArgs, StorageCommand, VersionsArgs, WorldCommand,
 };
 
 #[derive(Debug, Clone, Subcommand)]
@@ -27,7 +27,7 @@ pub enum CliCommand {
     /// Commands for every cluster: list, create, shared folder groups
     #[command(subcommand)]
     Clusters(ClustersCommand),
-    /// Everything about one cluster: `oneclient cluster <cluster> <command>`
+    /// Everything about one cluster: `arete cluster <cluster> <command>`
     #[command(visible_alias = "c")]
     Cluster(ClusterScope),
     /// Find mods, resource packs, shaders and data packs, add them with `cluster <c> package add`
@@ -58,12 +58,7 @@ pub enum CliCommand {
     /// Restore or reset a damaged database
     #[command(subcommand)]
     Recovery(RecoveryCommand),
-    /// Read, accept or decline the terms of service
-    Terms {
-        #[command(subcommand)]
-        action: Option<TermsCommand>,
-    },
-    /// Show what changed in the latest OneClient release
+    /// Show what changed in the latest Arete Client release
     Changelog {
         /// Every release instead of only the latest
         #[arg(long)]
@@ -336,7 +331,6 @@ impl CliCommand {
             Self::Stats => Command::Stats { cluster: None },
             Self::Storage(c) => Command::Storage(c),
             Self::Recovery(c) => Command::Recovery(c),
-            Self::Terms { action } => Command::Terms { action },
             Self::Changelog { all } => Command::Changelog { all },
             Self::Info => Command::Info,
             Self::SelfUpdate => Command::Update,
@@ -378,7 +372,7 @@ mod tests {
     use crate::Cli;
 
     fn lower(args: &[&str]) -> Command {
-        let cli = Cli::try_parse_from(std::iter::once("oneclient").chain(args.iter().copied()))
+        let cli = Cli::try_parse_from(std::iter::once("arete").chain(args.iter().copied()))
             .unwrap_or_else(|err| panic!("{args:?}: {err}"));
         cli.command.expect("a command").lower()
     }
@@ -419,7 +413,7 @@ mod tests {
     #[test]
     fn a_cluster_named_like_a_command_is_picked_by_its_id() {
         // clap reads a command word before a positional, so `cluster info info` cannot work
-        assert!(Cli::try_parse_from(["oneclient", "cluster", "info", "info"]).is_err());
+        assert!(Cli::try_parse_from(["arete", "cluster", "info", "info"]).is_err());
         assert!(lowered_json(&["cluster", "4", "info"]).contains(r#""cluster":"4""#));
     }
 
@@ -449,9 +443,7 @@ mod tests {
 
     #[test]
     fn browsing_is_not_offered_inside_a_cluster() {
-        assert!(
-            Cli::try_parse_from(["oneclient", "cluster", "PvP", "package", "search", "x"]).is_err()
-        );
-        assert!(Cli::try_parse_from(["oneclient", "cluster", "PvP", "create", "x"]).is_err());
+        assert!(Cli::try_parse_from(["arete", "cluster", "PvP", "package", "search", "x"]).is_err());
+        assert!(Cli::try_parse_from(["arete", "cluster", "PvP", "create", "x"]).is_err());
     }
 }

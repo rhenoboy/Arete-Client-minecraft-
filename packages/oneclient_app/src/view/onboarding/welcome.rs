@@ -4,8 +4,8 @@ use freya::prelude::*;
 use crate::hooks::use_onboarding_selection;
 use crate::i18n::t;
 use crate::routes::Route;
-use crate::theme::{colors, text_size};
-use crate::view::onboarding::onboarding_nav;
+use crate::theme::{STAGE_MARGIN_PX, colors, text_size, title_font};
+use crate::view::onboarding::start_button;
 
 const SOFT_EDGE: f32 = 12.;
 const TITLE_SHARE: f32 = 0.7;
@@ -19,7 +19,7 @@ impl Component for OnboardingWelcome {
         let next = if *selection.picks_location.read() {
             Route::OnboardingLocation {}
         } else {
-            Route::OnboardingTerms {}
+            Route::OnboardingDetect {}
         };
 
         let intro = use_animation(|conf| {
@@ -38,37 +38,39 @@ impl Component for OnboardingWelcome {
         use_drop(move || chrome.set_if_modified(1.));
 
         rect()
-            .vertical()
-            .width(Size::fill())
-            .height(Size::fill())
-            .content(Content::Flex)
+            .expanded()
             .child(
                 rect()
                     .vertical()
-                    .width(Size::fill())
-                    .height(Size::flex(1.0))
-                    .center()
-                    .spacing(16.)
+                    .position(Position::new_absolute().left(44.).bottom(62.))
+                    .spacing(6.)
                     .child(
                         label()
                             .text(t("oneclient.onboarding.welcome.title"))
-                            .font_size(text_size(56.))
+                            .font_size(text_size(58.))
+                            .font_family(title_font())
                             .font_weight(FontWeight::BOLD)
-                            .color(write_on(colors::fg_primary(), written)),
+                            .line_height(1.05)
+                            .color(write_on(colors::on_art(), written)),
                     )
                     .child(
                         label()
                             .text(t("oneclient.onboarding.welcome.subtitle"))
                             .font_size(text_size(18.))
-                            .color(colors::fg_secondary())
+                            .font_weight(FontWeight::MEDIUM)
+                            .color(colors::on_art())
                             .opacity(rest),
                     ),
             )
             .child(
                 rect()
-                    .width(Size::fill())
+                    .position(
+                        Position::new_absolute()
+                            .right(STAGE_MARGIN_PX)
+                            .bottom(STAGE_MARGIN_PX),
+                    )
                     .opacity(rest)
-                    .child(onboarding_nav(None, next, true)),
+                    .child(start_button(next)),
             )
     }
 }

@@ -12,7 +12,7 @@ use crate::hooks::{
 use crate::i18n::t;
 use crate::layout::cluster_content;
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::{border_all_color, fmt_date};
+use crate::ui::fmt_date;
 use crate::utils::format_size;
 
 use super::cluster_not_found;
@@ -237,12 +237,7 @@ impl Component for SchematicRow {
             .spacing(12.)
             .padding(Gaps::new_symmetric(10., 12.))
             .corner_radius(rounded(10.))
-            .background(if *hovered.read() {
-                colors::component_bg_hover()
-            } else {
-                colors::card()
-            })
-            .border(border_all_color(1., colors::component_border()))
+            .background(colors::choice_bg(false, *hovered.read()))
             .on_pointer_enter(move |_| hovered.set(true))
             .on_pointer_leave(move |_| hovered.set(false))
             .on_secondary_down(move |e: Event<PressEventData>| {

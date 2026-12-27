@@ -2064,8 +2064,14 @@ mod tests {
         )]));
         let versions: SharedVersions = futures_util::future::ready(batch).boxed().shared();
 
-        let fetched =
-            shared_prefetch(&managed_file("aaa", &sha1), Some(&versions), None, None, &ctx).await;
+        let fetched = shared_prefetch(
+            &managed_file("aaa", &sha1),
+            Some(&versions),
+            None,
+            None,
+            &ctx,
+        )
+        .await;
 
         assert_eq!(fetched, Ok(()));
     }

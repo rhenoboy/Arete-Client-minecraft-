@@ -13,7 +13,7 @@ use crate::hooks::{
 use crate::i18n::{t, tf};
 use crate::routes::Route;
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::{border_all_color, centered_note, fixed_grid};
+use crate::ui::{centered_note, fixed_grid};
 use crate::view::app::cluster::package_manager::make_row;
 use crate::view::app::{
     BUNDLE_CARD_H, BUNDLE_COLUMNS, CellCard, bundle_blurb, cell_card, file_keys, package_names,
@@ -87,9 +87,9 @@ fn fps_warning_banner() -> Element {
 
     rect()
         .width(Size::fill())
-        .corner_radius(rounded(8.))
-        .border(border_all_color(1., colors::code_warn()))
-        .padding(Gaps::new_all(8.))
+        .corner_radius(rounded(10.))
+        .background(colors::code_warn().with_a(30))
+        .padding(Gaps::new_symmetric(12., 16.))
         .child(text)
         .into_element()
 }
@@ -459,7 +459,6 @@ fn group_card(
         }),
         corner: Some(edit),
         selected: group.taken(selected_set),
-        checkbox: true,
         on_press: (move |()| toggle_group(selected, user_touched, &toggle)).into(),
     })
 }
@@ -564,8 +563,8 @@ impl Component for OnboardingBundlePicker {
                     .width(Size::fill())
                     .height(Size::fill())
                     .content(Content::Flex)
-                    .padding(Gaps::new(40., 80., 12., 80.))
-                    .spacing(16.)
+                    .padding(Gaps::new(28., 40., 8., 40.))
+                    .spacing(22.)
                     .child(step_heading(
                         t("oneclient.onboarding.bundle_picker.title"),
                         t("oneclient.onboarding.bundle_picker.subtitle"),
@@ -576,10 +575,6 @@ impl Component for OnboardingBundlePicker {
                             .width(Size::fill())
                             .height(Size::flex(1.0))
                             .content(Content::Flex)
-                            .corner_radius(rounded(12.))
-                            .background(colors::page_elevated())
-                            .border(border_all_color(1., colors::component_border()))
-                            .padding(Gaps::new_all(12.))
                             .child(body),
                     ),
             ))
@@ -621,7 +616,7 @@ mod tests {
     fn picking_a_bundle_enables_its_defaults_in_every_cluster_and_unpicking_clears_it() {
         let groups = bundle_groups(&catalog());
         assert_eq!(groups.len(), 1);
-        let name = "OneClient 1.21.11 Fabric [SkyBlock]";
+        let name = "Arete Client 1.21.11 Fabric [SkyBlock]";
 
         let mut on = groups[0].toggled(&HashSet::new());
         assert_eq!(
@@ -637,7 +632,7 @@ mod tests {
     fn editing_a_mod_only_touches_picked_versions() {
         let clusters = catalog();
         let groups = bundle_groups(&clusters);
-        let name = "OneClient 1.21.11 Fabric [SkyBlock]";
+        let name = "Arete Client 1.21.11 Fabric [SkyBlock]";
 
         let keys = |selected: &HashSet<String>, remembered: &[i64]| {
             let scope = edit_scope(&groups[0], selected, remembered);
@@ -698,8 +693,8 @@ mod tests {
         assert_eq!(
             polyplus,
             vec![
-                ("OneClient 1.21.11 Fabric [QoL]", OverrideType::Disabled),
-                ("OneClient 1.21.11 Fabric [HUD]", OverrideType::Disabled),
+                ("Arete Client 1.21.11 Fabric [QoL]", OverrideType::Disabled),
+                ("Arete Client 1.21.11 Fabric [HUD]", OverrideType::Disabled),
             ]
         );
     }
@@ -707,7 +702,7 @@ mod tests {
     #[test]
     fn a_version_can_be_dropped_without_touching_the_others() {
         let groups = bundle_groups(&catalog());
-        let name = "OneClient 1.21.11 Fabric [SkyBlock]";
+        let name = "Arete Client 1.21.11 Fabric [SkyBlock]";
         let mut on = groups[0].toggled(&HashSet::new());
         on.insert(pkg_key(2, name, "sb-opt"));
 

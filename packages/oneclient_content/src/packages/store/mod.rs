@@ -2,8 +2,8 @@ mod download;
 mod gc;
 mod link;
 pub mod manifest;
-pub mod undo;
 mod paths;
+pub mod undo;
 
 pub(crate) use download::{CachedCopy, cached_copy, store_release_dependencies};
 pub use download::{
@@ -118,18 +118,20 @@ impl PackageStore {
             {
                 return Ok(row);
             }
-            return Err(PackageError::ManualDownload(Box::new(crate::modpacks::BlockedFile {
-                project_id: project.id.clone(),
-                version_id: version.version_id.clone(),
-                project_name: project.name.clone(),
-                file_name: file.file_name.clone(),
-                path: file.file_name.clone(),
-                sha1,
-                size: file.size,
-                content_type: project.content_type,
-                page_url: crate::modpacks::download_page(project, &version.version_id),
-            }))
-            .into());
+            return Err(
+                PackageError::ManualDownload(Box::new(crate::modpacks::BlockedFile {
+                    project_id: project.id.clone(),
+                    version_id: version.version_id.clone(),
+                    project_name: project.name.clone(),
+                    file_name: file.file_name.clone(),
+                    path: file.file_name.clone(),
+                    sha1,
+                    size: file.size,
+                    content_type: project.content_type,
+                    page_url: crate::modpacks::download_page(project, &version.version_id),
+                }))
+                .into(),
+            );
         }
 
         download::download_version_file(
@@ -353,8 +355,13 @@ impl PackageStore {
 
         let name = cluster_file_name.unwrap_or(&artifact.file_name);
 
-        let (link, added_at) =
-            artifact_dao::link_cluster_artifact_recording_addition(&ctx.db, cluster.id, &artifact.hash, name).await?;
+        let (link, added_at) = artifact_dao::link_cluster_artifact_recording_addition(
+            &ctx.db,
+            cluster.id,
+            &artifact.hash,
+            name,
+        )
+        .await?;
 
         Ok((link.enabled != 0, added_at))
     }
@@ -1179,7 +1186,9 @@ pub(crate) mod tests {
         oneclient_common::paths::set_data_dir(std::env::temp_dir().join("oneclient-content-test"));
         let dir = polyio::testing::ScratchDir::new("manual-download");
         let ctx = ContentCtx::new(
-            oneclient_db::connect(dir.path().join("test.db")).await.unwrap(),
+            oneclient_db::connect(dir.path().join("test.db"))
+                .await
+                .unwrap(),
             oneclient_net::RequestClient::new(oneclient_net::NetConfig::default()).unwrap(),
             oneclient_events::EventBus::new(tokio::sync::mpsc::unbounded_channel().0),
             super::super::provider::PackageProviderRegistry::new(),
@@ -1228,9 +1237,13 @@ pub(crate) mod tests {
         assert_eq!(file.file_name, "pack.zip");
 
         let downloaded = dir.path().join("downloads").join("pack.zip");
-        tokio::fs::create_dir_all(downloaded.parent().unwrap()).await.unwrap();
+        tokio::fs::create_dir_all(downloaded.parent().unwrap())
+            .await
+            .unwrap();
         tokio::fs::write(&downloaded, wanted).await.unwrap();
-        cache_local_file(&downloaded, ContentType::Modpack, &ctx).await.unwrap();
+        cache_local_file(&downloaded, ContentType::Modpack, &ctx)
+            .await
+            .unwrap();
 
         let row = PackageStore::download_and_cache(
             ProviderId::CurseForge,

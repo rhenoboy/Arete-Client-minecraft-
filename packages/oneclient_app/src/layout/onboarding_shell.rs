@@ -4,14 +4,16 @@ use freya::prelude::*;
 use freya::router::{Outlet, use_route};
 
 use crate::Route;
-use crate::components::OnboardingNavbar;
+use crate::components::{OnboardingNavbar, PageGlow, ParallaxArt, Steps, bundled_art, use_picture};
 use crate::hooks::{
     OnboardingSelectionState, has_migration_data, onboarding_bundles_items, use_launcher,
-    use_migration, use_onboarding_bundles, use_provide_onboarding_selection, use_settings_snapshot,
+    use_migration, use_onboarding_bundles, use_provide_onboarding_selection,
 };
 use crate::i18n::t;
-use crate::theme::{colors, text_size};
-use crate::view::onboarding::{default_selection, onboarding_step_index, onboarding_total};
+use crate::theme::{STAGE_MARGIN_PX, STAGE_ROUNDING_PX, colors, soft_px, text_size};
+use crate::view::onboarding::{
+    WELCOME_STEP, default_selection, onboarding_step_index, onboarding_total,
+};
 
 #[derive(PartialEq)]
 pub struct OnboardingShell;
@@ -52,9 +54,6 @@ impl Component for OnboardingShell {
         let choosing_location = *picks_location.read();
         let step_index = onboarding_step_index(&route, detected_migration, choosing_location);
 
-        let onboarded = use_settings_snapshot().settings.seen_onboarding;
-        let reconsent = onboarded && matches!(&route, Route::OnboardingTerms {});
-
         let bundles = use_onboarding_bundles();
 
         use_side_effect(move || {
@@ -72,6 +71,7 @@ impl Component for OnboardingShell {
         });
 
         let chrome = *chrome_opacity.read();
+        let welcome = matches!(route, Route::OnboardingWelcome {});
 
         rect()
             .vertical()
@@ -80,6 +80,7 @@ impl Component for OnboardingShell {
             .background(colors::page())
             .color(colors::fg_primary())
             .overflow(Overflow::Clip)
+            .maybe_child(welcome.then(|| WelcomeArt.into_element()))
             .child(
                 rect()
                     .vertical()
@@ -87,21 +88,15 @@ impl Component for OnboardingShell {
                     .height(Size::fill())
                     .content(Content::Flex)
                     .layer(Layer::Relative(30))
-                    .maybe_child((!reconsent).then(|| {
-                        rect()
-                            .width(Size::fill())
-                            .opacity(chrome)
-                            .child(progress_bar(
-                                step_index,
-                                onboarding_total(detected_migration, choosing_location),
-                            ))
-                            .into_element()
-                    }))
                     .child(
                         rect()
                             .width(Size::fill())
                             .opacity(chrome)
-                            .child(OnboardingNavbar),
+                            .child(OnboardingNavbar {
+                                over_art: welcome,
+                                step: step_index,
+                                steps: onboarding_total(detected_migration, choosing_location),
+                            }),
                     )
                     .child(
                         rect()
@@ -109,36 +104,53 @@ impl Component for OnboardingShell {
                             .height(Size::flex(1.0))
                             .overflow(Overflow::Clip)
                             .child(Outlet::<Route>::new())
-                            .child(copyright(chrome)),
+                            .maybe_child(welcome.then(|| copyright(chrome))),
                     ),
             )
     }
 }
 
-fn progress_bar(step_index: usize, total: usize) -> impl IntoElement {
-    let filled = ((step_index + 1) as f32 / total as f32) * 100.;
+#[derive(PartialEq)]
+struct WelcomeArt;
 
-    rect()
-        .width(Size::fill())
-        .height(Size::px(3.))
-        .background(colors::ghost_overlay_hover())
-        .child(
-            rect()
-                .width(Size::percent(filled))
-                .height(Size::fill())
-                .background(colors::brand()),
-        )
+impl Component for WelcomeArt {
+    fn render(&self) -> impl IntoElement {
+        let picture = use_picture(Some(&bundled_art()));
+
+        rect()
+            .expanded()
+            .position(Position::new_absolute())
+            .interactive(false)
+            .child(PageGlow::new(picture.clone()))
+            .child(
+                rect()
+                    .expanded()
+                    .position(Position::new_absolute())
+                    .padding(STAGE_MARGIN_PX)
+                    .child(ParallaxArt {
+                        parallax_enabled: true,
+                        shade: true,
+                        steps: Steps {
+                            top_left: Some(OnboardingNavbar::picture_step()),
+                            bottom_right: Some(WELCOME_STEP),
+                            outer: soft_px(STAGE_ROUNDING_PX),
+                            inner: soft_px(STAGE_ROUNDING_PX - 4.),
+                        },
+                        ..ParallaxArt::new(picture)
+                    }),
+            )
+    }
 }
 
 fn copyright(opacity: f32) -> impl IntoElement {
     rect()
-        .position(Position::new_absolute().bottom(16.).left(24.))
+        .position(Position::new_absolute().bottom(26.).left(44.))
         .interactive(false)
         .opacity(opacity)
         .child(
             label()
                 .text(t("oneclient.layout.onboarding.copyright"))
                 .font_size(text_size(11.))
-                .color(colors::fg_secondary()),
+                .color(colors::on_art_secondary()),
         )
 }

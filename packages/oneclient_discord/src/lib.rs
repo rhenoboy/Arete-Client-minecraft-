@@ -10,7 +10,7 @@ const RECONNECT_BACKOFF: Duration = Duration::from_secs(60);
 
 const IDLE_POLL: Duration = Duration::from_secs(3600);
 
-const LARGE_IMAGE: &str = "oneclient";
+const LARGE_IMAGE: &str = "arete";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RpcStrings {
@@ -198,11 +198,11 @@ impl Worker {
             .assets(
                 Assets::new()
                     .large_image(LARGE_IMAGE)
-                    .large_text("OneClient"),
+                    .large_text("Arete Client"),
             )
             .buttons(vec![Button::new(
                 self.strings.website_button.as_str(),
-                "https://polyfrost.org/",
+                oneclient_common::constants::HOMEPAGE_URL,
             )]);
 
         if let Err(err) = self.client.set_activity(activity) {

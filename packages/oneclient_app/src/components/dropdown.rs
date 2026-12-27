@@ -2,7 +2,7 @@ use freya::prelude::*;
 
 use crate::components::{Icon, IconType, ScrollArea, TooltipPlacement, use_tooltip_anchor};
 use crate::hooks::use_overlay_claim_when;
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, pill, rounded, text_size};
 use crate::ui::{border_all_color, window_logical_size};
 
 const OPTION_HEIGHT: f32 = 28.;
@@ -164,13 +164,10 @@ impl Component for Dropdown {
                     .horizontal()
                     .center()
                     .spacing(4.)
-                    .padding(Gaps::new_symmetric(0., if outlined { 12. } else { 8. }))
-                    .corner_radius(rounded(if outlined { 8. } else { 6. }))
+                    .padding(Gaps::new_symmetric(0., if outlined { 16. } else { 10. }))
+                    .corner_radius(pill())
                     .background(trigger_bg)
-                    .maybe(outlined, |el| {
-                        el.main_align(Alignment::SpaceBetween)
-                            .border(border_all_color(1., colors::component_border()))
-                    })
+                    .maybe(outlined, |el| el.main_align(Alignment::SpaceBetween))
                     .a11y_id(a11y_id)
                     .a11y_focusable(true)
                     .a11y_role(AccessibilityRole::Button)

@@ -20,6 +20,9 @@ const HIDDEN: &[&str] = &[
     "global_game_settings",
     "view_states",
     "seen_versions",
+    "accepted_tos_version",
+    "accepted_privacy_version",
+    "declined_tos",
     "pending_release_migrations",
     "microsoft_java_migrated",
     "seen_changelog_version",
@@ -30,9 +33,6 @@ const OWNED: &[(&str, &str)] = &[
     ("global_game_settings", "game-settings set"),
     ("data_dir", "storage move"),
     ("previous_data_dir", "storage move"),
-    ("accepted_tos_version", "terms accept"),
-    ("accepted_privacy_version", "terms accept"),
-    ("declined_tos", "terms decline"),
     ("seen_onboarding", "setup"),
 ];
 
@@ -399,7 +399,7 @@ pub(super) async fn run(
             let key = normalize(&key);
             let value = fields
                 .get(&key)
-                .with_context(|| format!("no setting \"{key}\", see `oneclient config list`"))?;
+                .with_context(|| format!("no setting \"{key}\", see `arete config list`"))?;
             out.line(render(&masked(&key, value)));
             Ok(())
         }
@@ -458,10 +458,10 @@ async fn change(
 
 fn ensure_changeable(fields: &serde_json::Map<String, Value>, key: &str) -> anyhow::Result<()> {
     if let Some((_, command)) = OWNED.iter().find(|(owned, _)| *owned == key) {
-        bail!("{key} is changed with `oneclient {command}`");
+        bail!("{key} is changed with `arete {command}`");
     }
     if !fields.contains_key(key) || HIDDEN.contains(&key) {
-        bail!("no setting \"{key}\", see `oneclient config list`");
+        bail!("no setting \"{key}\", see `arete config list`");
     }
     Ok(())
 }
@@ -546,9 +546,7 @@ pub(super) async fn cluster(
     | GameSettingsCommand::Unset { key } = &command
         && *key == GameKey::Gpu
     {
-        bail!(
-            "the GPU is the same for every cluster, change it with `oneclient config game set gpu`"
-        );
+        bail!("the GPU is the same for every cluster, change it with `arete config game set gpu`");
     }
     match command {
         GameSettingsCommand::Show => {

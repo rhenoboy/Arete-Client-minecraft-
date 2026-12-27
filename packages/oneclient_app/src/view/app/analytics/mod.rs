@@ -5,7 +5,7 @@ use oneclient_core::game::{Analytics, DayPlaytime, PlaytimeStats};
 
 use crate::components::{Icon, IconType};
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::{border_all_color, columns_for};
+use crate::ui::columns_for;
 
 mod charts;
 mod servers;
@@ -56,8 +56,7 @@ pub fn analytics_placeholder(note: &str) -> Element {
                 .width(Size::fill())
                 .padding(Gaps::new_symmetric(16., 24.))
                 .corner_radius(rounded(12.))
-                .background(colors::page_elevated())
-                .border(border_all_color(1., colors::component_border()))
+                .background(colors::panel())
                 .center()
                 .child(
                     label()
@@ -222,7 +221,6 @@ pub(super) fn nav_button(
         .center()
         .corner_radius(rounded(8.))
         .background(colors::component_bg())
-        .border(border_all_color(1., colors::component_border()))
         .maybe(enabled, |el| {
             el.on_press(on_press).cursor(CursorIcon::Pointer)
         })
@@ -234,7 +232,6 @@ pub(super) fn card() -> Rect {
     rect()
         .vertical()
         .padding(20.)
-        .corner_radius(rounded(14.))
-        .background(colors::page_elevated())
-        .border(border_all_color(1., colors::component_border()))
+        .corner_radius(rounded(20.))
+        .background(colors::panel())
 }

@@ -9,7 +9,11 @@ use super::{Theme, counterpart, resolve_theme};
 pub const MODRINTH_COLOR: Color = Color::from_rgb(27, 217, 106);
 pub const CURSEFORGE_COLOR: Color = Color::from_rgb(241, 100, 54);
 
-const GHOST_ALPHA: [u8; 3] = [12, 26, 38];
+/// See-through layers: resting, hovered and pressed. Black on a light page shows much more than
+/// white on a dark one
+const GHOST_ALPHA: [u8; 4] = [14, 26, 38, 50];
+const GHOST_ALPHA_LIGHT: [u8; 4] = [11, 19, 29, 40];
+const PANEL_OPACITY: f32 = 0.66;
 
 thread_local! {
     static REVISION: Cell<Option<State<u32>>> = const { Cell::new(None) };
@@ -162,6 +166,13 @@ pub fn page_elevated() -> Color {
     palette().page_elevated.0
 }
 
+/// A surface straight on a page, which lets the glow of the picture behind it through. Popups lie
+/// over other things, so they use `page_elevated` itself
+pub fn panel() -> Color {
+    let surface = page_elevated();
+    surface.with_a((f32::from(surface.a()) * PANEL_OPACITY) as u8)
+}
+
 pub fn card() -> Color {
     palette().card.0
 }
@@ -250,8 +261,8 @@ pub fn shade() -> Color {
     if is_light() { page() } else { Color::BLACK }
 }
 
-const ON_LIGHT_BG: Rgb = (22, 30, 54);
-const ON_DARK_BG: Rgb = (213, 219, 255);
+const ON_LIGHT_BG: Rgb = (22, 22, 26);
+const ON_DARK_BG: Rgb = (242, 240, 234);
 
 const MIN_LIGHT_TEXT_CONTRAST: f32 = 3.;
 
@@ -337,38 +348,73 @@ pub fn disabled_opacity() -> f32 {
     if is_light() { 0.75 } else { 0.5 }
 }
 
-fn tinted(alpha: u8) -> Color {
+fn ghost(step: usize) -> Color {
+    let alpha = if is_light() {
+        GHOST_ALPHA_LIGHT[step]
+    } else {
+        GHOST_ALPHA[step]
+    };
     let (r, g, b) = strong_rgb();
     Color::from_argb(alpha, r, g, b)
 }
 
 pub fn ghost_overlay() -> Color {
-    tinted(GHOST_ALPHA[0])
+    ghost(0)
 }
 
 pub fn ghost_overlay_hover() -> Color {
-    tinted(GHOST_ALPHA[1])
+    ghost(1)
 }
 
 pub fn ghost_overlay_pressed() -> Color {
-    tinted(GHOST_ALPHA[2])
+    ghost(2)
+}
+
+/// For something that is already as visible as `ghost_overlay_pressed` when you press it
+pub fn ghost_overlay_strong() -> Color {
+    ghost(3)
+}
+
+/// Something you can switch on or pick. Gold says that it is
+pub fn choice_bg(selected: bool, hovered: bool) -> Color {
+    match (selected, hovered) {
+        (true, true) => brand().with_a(72),
+        (true, false) => brand().with_a(48),
+        (false, true) => ghost_overlay_hover(),
+        (false, false) => ghost_overlay(),
+    }
 }
 
 pub fn component_bg() -> Color {
     palette().component.0
 }
 
+/// The color of a component moved closer to black or white. One that lets the page through gets
+/// denser instead
+fn component_stronger(amount: f32) -> Color {
+    let component = palette().component;
+    match component.0.a() {
+        255 => color(mix(component.rgb(), strong_rgb(), amount)),
+        alpha => component
+            .0
+            .with_a(alpha.saturating_add((255. * amount) as u8)),
+    }
+}
+
 pub fn component_bg_hover() -> Color {
-    color(mix(palette().component.rgb(), strong_rgb(), 0.04))
+    component_stronger(0.04)
 }
 
 pub fn component_bg_pressed() -> Color {
-    color(mix(palette().component.rgb(), strong_rgb(), 0.09))
+    component_stronger(0.09)
 }
 
 pub fn component_bg_disabled() -> Color {
     let palette = palette();
-    color(mix(palette.component.rgb(), palette.page.rgb(), 0.5))
+    match palette.component.0.a() {
+        255 => color(mix(palette.component.rgb(), palette.page.rgb(), 0.5)),
+        alpha => palette.component.0.with_a(alpha / 2),
+    }
 }
 
 pub fn with_alpha(color: Color, alpha: u8) -> Color {
@@ -392,12 +438,10 @@ pub fn component_border_pressed() -> Color {
     border_scaled(2.2)
 }
 
+/// The track of a switch that is off, clear enough for its white knob to stand out
 pub fn control_off() -> Color {
-    if is_light() {
-        component_bg_pressed()
-    } else {
-        component_bg()
-    }
+    let (r, g, b) = strong_rgb();
+    Color::from_argb(if is_light() { 62 } else { 44 }, r, g, b)
 }
 
 pub fn control_border() -> Color {
@@ -409,19 +453,19 @@ pub fn control_border() -> Color {
 }
 
 pub fn danger() -> Color {
-    Color::from_rgb(255, 68, 68)
+    Color::from_rgb(232, 72, 78)
 }
 
 pub fn danger_hover() -> Color {
-    Color::from_rgb(214, 52, 52)
+    Color::from_rgb(210, 58, 64)
 }
 
 pub fn danger_pressed() -> Color {
-    Color::from_rgb(255, 86, 86)
+    Color::from_rgb(190, 48, 54)
 }
 
 pub fn danger_disabled() -> Color {
-    Color::from_rgb(235, 48, 48)
+    Color::from_rgb(214, 66, 72)
 }
 
 pub fn success() -> Color {

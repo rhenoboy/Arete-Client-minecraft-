@@ -19,7 +19,7 @@ use crate::hooks::{
 use crate::i18n::{t, tf};
 use crate::launcher::off_ui;
 use crate::layout::cluster_content;
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, pill, rounded, text_size};
 use crate::ui;
 use crate::utils::format_size;
 
@@ -260,19 +260,21 @@ impl Component for ClusterLogs {
                 category,
                 dump_button,
             ))
-            .child(rect().width(Size::fill()).height(Size::flex(1.0)).child(
-                LogViewer::new("", viewer_lines)
-                    .numbers(viewer_numbers)
-                    .on_jump(on_jump)
-                    .header(viewer_header(
-                        search,
-                        level,
-                        confirm,
-                        has_log,
-                        upload_path,
-                        search_id,
-                    )),
-            ));
+            .child(
+                rect().width(Size::fill()).height(Size::flex(1.0)).child(
+                    LogViewer::new("", viewer_lines)
+                        .numbers(viewer_numbers)
+                        .on_jump(on_jump)
+                        .header(viewer_header(
+                            search,
+                            level,
+                            confirm,
+                            has_log,
+                            upload_path,
+                            search_id,
+                        )),
+                ),
+            );
 
         cluster_content()
             .child(body.into_element())
@@ -291,7 +293,11 @@ pub struct ThreadDumpButton {
 
 impl ThreadDumpButton {
     pub fn button(cluster_id: i64, on_dump: EventHandler<(PathBuf, bool)>) -> Element {
-        ThreadDumpButton { cluster_id, on_dump }.into_element()
+        ThreadDumpButton {
+            cluster_id,
+            on_dump,
+        }
+        .into_element()
     }
 }
 
@@ -577,25 +583,20 @@ impl Component for LogPicker {
             .child(
                 rect()
                     .width(Size::fill())
-                    .height(Size::px(36.))
+                    .height(Size::px(34.))
                     .horizontal()
                     .cross_align(Alignment::Center)
                     .content(Content::Flex)
                     .spacing(8.)
-                    .padding(Gaps::new_symmetric(0., 12.))
-                    .corner_radius(rounded(9.))
-                    .background(colors::component_bg())
+                    .padding(Gaps::new_symmetric(0., 14.))
+                    .corner_radius(pill())
+                    .background(colors::ghost_overlay())
                     .a11y_id(a11y_id)
                     .a11y_focusable(true)
                     .a11y_role(AccessibilityRole::Button)
-                    .border(ui::border_all_color(
-                        1.,
-                        if focus().is_focused() {
-                            colors::brand()
-                        } else {
-                            colors::component_border()
-                        },
-                    ))
+                    .maybe(focus().is_focused(), |el| {
+                        el.border(ui::border_all_color(1., colors::brand()))
+                    })
                     .cursor(CursorIcon::Pointer)
                     .on_press(move |e: Event<PressEventData>| {
                         e.stop_propagation();
@@ -856,7 +857,7 @@ pub fn confirm_overlay(
                         .max_width(Size::window_percent(90.))
                         .spacing(14.)
                         .padding(Gaps::new_all(20.))
-                        .corner_radius(rounded(14.))
+                        .corner_radius(rounded(16.))
                         .background(colors::card())
                         .border(ui::border_all_color(1., colors::component_border()))
                         .child(

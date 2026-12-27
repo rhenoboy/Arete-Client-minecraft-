@@ -30,7 +30,7 @@ use crate::hooks::{
 };
 use crate::i18n::{t, tf};
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::{border_all_color, centered_note, divider, fixed_grid, note};
+use crate::ui::{centered_note, divider, fixed_grid, note};
 use crate::view::app::cluster::package_manager::make_row;
 use crate::view::onboarding::{UNCREATED_CLUSTER, is_default_file, pkg_key};
 use oneclient_common::GameLoader;
@@ -96,7 +96,7 @@ fn type_step(mut wizard: Wizard, picks: &Picks) -> Element {
         (
             TypeChoice::OneClient,
             IconType::IconLogo,
-            "OneClient",
+            "Arete Client",
             Some(t("oneclient.clusters.instance.steps.recommended")),
             t("oneclient.clusters.instance.steps.type.oneclient.blurb"),
             t("oneclient.clusters.instance.steps.type.oneclient.meta"),
@@ -225,23 +225,31 @@ fn import_source_step(wizard: Wizard, picks: &Picks) -> Element {
     ];
 
     let by_code = picks.import_source == ImportSource::Code;
+    let offered = |card: &(ImportSource, IconType, &str, &str, &str)| {
+        card.0 != ImportSource::Code || !oneclient_common::consent::declined()
+    };
     rect()
         .vertical()
         .width(Size::fill())
         .spacing(10.)
-        .children(cards.into_iter().map(|(source, icon, title, blurb, meta)| {
-            let mut chosen = wizard.import_source;
-            wide_card(WideCard {
-                icon,
-                title: title.to_string(),
-                badge: None,
-                blurb: blurb.to_string(),
-                meta: meta.to_string(),
-                selected: picks.import_source == source,
-                on_press: (move |()| chosen.set(source)).into(),
-                trailing: None,
-            })
-        }))
+        .children(
+            cards
+                .into_iter()
+                .filter(offered)
+                .map(|(source, icon, title, blurb, meta)| {
+                    let mut chosen = wizard.import_source;
+                    wide_card(WideCard {
+                        icon,
+                        title: title.to_string(),
+                        badge: None,
+                        blurb: blurb.to_string(),
+                        meta: meta.to_string(),
+                        selected: picks.import_source == source,
+                        on_press: (move |()| chosen.set(source)).into(),
+                        trailing: None,
+                    })
+                }),
+        )
         .maybe_child(by_code.then(|| {
             TextInput::new(wizard.share_code)
                 .width(Size::fill())
@@ -535,7 +543,6 @@ fn loader_step(wizard: Wizard, picks: &Picks) -> Element {
                 }),
                 corner: loader_mark(choice, chosen == choice, LOADER_MARK_SIZE),
                 selected: offered && chosen == choice,
-                checkbox: false,
                 on_press: (move |()| {
                     if offered {
                         select_loader(wizard, choice);
@@ -581,8 +588,7 @@ fn loader_version_card(mut wizard: Wizard, picks: &Picks, chosen: LoaderChoice) 
         .spacing(16.)
         .padding(Gaps::new_all(16.))
         .corner_radius(rounded(CARD_RADIUS))
-        .background(colors::component_bg())
-        .border(border_all_color(1., colors::component_border()))
+        .background(colors::ghost_overlay())
         .child(
             rect()
                 .vertical()
@@ -1016,7 +1022,6 @@ fn bundles_step(mut wizard: Wizard, picks: &Picks) -> Element {
                 }),
                 corner: Some(edit),
                 selected: taken,
-                checkbox: true,
                 on_press: {
                     let defaults = picks.bundles.picked.clone();
                     let target = target.clone();

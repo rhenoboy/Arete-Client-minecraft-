@@ -1,33 +1,30 @@
 mod account;
 mod bundle_picker;
 mod bundles;
-mod language;
+mod detect;
 mod location;
 mod migration;
-mod parallax_grid;
 mod preferences;
 mod selection;
 mod summary;
-mod terms;
 #[cfg(test)]
 pub(crate) mod test_support;
 mod welcome;
 
 pub(crate) use selection::{
-    UNCREATED_CLUSTER, bundle_plan, bundle_taken, default_selection,
-    is_default_bundle, is_default_file, pkg_key, set_archive_selected,
+    UNCREATED_CLUSTER, bundle_plan, bundle_taken, default_selection, is_default_bundle,
+    is_default_file, pkg_key, set_archive_selected,
 };
 
 pub use account::OnboardingAccount;
 pub use bundle_picker::OnboardingBundlePicker;
 pub use bundles::OnboardingBundles;
-pub use language::OnboardingLanguage;
+pub use detect::OnboardingDetect;
 pub use location::OnboardingLocation;
 pub use migration::OnboardingMigration;
 pub(crate) use migration::matching_new_cluster_id;
 pub use preferences::OnboardingPreferences;
 pub use summary::OnboardingSummary;
-pub use terms::OnboardingTerms;
 pub use welcome::OnboardingWelcome;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -36,15 +33,17 @@ use freya::animation::*;
 use freya::prelude::*;
 use freya::router::{RouterContext, use_route};
 
-use crate::Route;
-use crate::components::{Button, Icon, IconType};
+use crate::components::{Button, Icon, IconType, ParallaxArt, Steps, use_picture};
 use crate::hooks::{has_migration_data, use_migration, use_onboarding_selection};
 use crate::i18n::t;
-use crate::theme::{colors, rounded, text_size};
-use crate::ui::{border_all_color, entrance_motion_layer};
+use crate::theme::{
+    STAGE_MARGIN_PX, STAGE_ROUNDING_PX, colors, pill, soft_px, text_size, title_font,
+};
+use crate::ui::entrance_motion_layer;
+use crate::{AppAssets, Route};
 
 pub fn onboarding_total(has_migration: bool, picks_location: bool) -> usize {
-    8 + usize::from(has_migration) + usize::from(picks_location)
+    6 + usize::from(has_migration) + usize::from(picks_location)
 }
 
 pub fn onboarding_step_index(route: &Route, has_migration: bool, picks_location: bool) -> usize {
@@ -54,15 +53,22 @@ pub fn onboarding_step_index(route: &Route, has_migration: bool, picks_location:
     match route {
         Route::OnboardingWelcome {} => 0,
         Route::OnboardingLocation {} => 1,
-        Route::OnboardingTerms {} => 1 + location,
-        Route::OnboardingMigration {} => 2 + location,
-        Route::OnboardingLanguage {} => 2 + shift,
-        Route::OnboardingAccount {} => 3 + shift,
-        Route::OnboardingBundlePicker {} => 4 + shift,
-        Route::OnboardingBundles {} => 5 + shift,
-        Route::OnboardingPreferences {} => 6 + shift,
-        Route::OnboardingSummary {} => 7 + shift,
+        Route::OnboardingMigration {} => 1 + location,
+        Route::OnboardingAccount {} => 1 + shift,
+        Route::OnboardingBundlePicker {} => 2 + shift,
+        Route::OnboardingBundles {} => 3 + shift,
+        Route::OnboardingPreferences {} => 4 + shift,
+        Route::OnboardingSummary {} => 5 + shift,
         _ => 0,
+    }
+}
+
+/// Where Back leads from the first step after the welcome and folder pages
+pub(crate) fn first_step_back(picks_location: bool) -> Route {
+    if picks_location {
+        Route::OnboardingLocation {}
+    } else {
+        Route::OnboardingWelcome {}
     }
 }
 
@@ -125,7 +131,7 @@ pub(crate) fn onboarding_slide(content: impl IntoElement) -> impl IntoElement {
 const COMPACT_PAGE_WIDTH: f32 = 1100.;
 const SHORT_PAGE_HEIGHT: f32 = 720.;
 
-/// Narrow windows drop the illustration column (see `onboarding_page`)
+/// Narrow windows drop the picture column (see `onboarding_page`)
 pub(crate) fn onboarding_compact() -> bool {
     Platform::get().current_window().root_size.read().width < COMPACT_PAGE_WIDTH
 }
@@ -141,11 +147,11 @@ fn onboarding_needs_scroll(width: f32, height: f32) -> bool {
 }
 
 pub(crate) fn onboarding_page(
-    illustration: impl IntoElement,
+    picture: StepPicture,
     content: impl IntoElement,
     nav: impl IntoElement,
 ) -> impl IntoElement {
-    // Below this width the illustration would squeeze the step into a sliver, so it drops out
+    // Below this width the picture would squeeze the step into a sliver, so it drops out
     // and the step takes the whole width, scrolling if it is still too tall
     let size = *Platform::get().current_window().root_size.read();
     let compact = size.width < COMPACT_PAGE_WIDTH;
@@ -189,14 +195,7 @@ pub(crate) fn onboarding_page(
             .width(Size::fill())
             .height(Size::fill())
             .content(Content::Flex)
-            .child(
-                rect()
-                    .width(Size::flex(1.0))
-                    .height(Size::fill())
-                    .center()
-                    .padding(Gaps::new_all(48.))
-                    .child(illustration),
-            )
+            .child(picture_column(picture))
             .child(details)
             .into_element()
     };
@@ -219,8 +218,72 @@ pub(crate) fn onboarding_page(
         .into_element()
 }
 
-pub(crate) fn onboarding_illustration(icon: IconType) -> impl IntoElement {
-    Icon::new(icon).size(240.).color(colors::fg_strong())
+/// The Minecraft world shown beside a step
+#[derive(PartialEq)]
+pub(crate) struct StepPicture {
+    file: &'static str,
+    parallax: bool,
+}
+
+impl StepPicture {
+    pub(crate) fn new(file: &'static str) -> Self {
+        Self {
+            file,
+            parallax: false,
+        }
+    }
+
+    pub(crate) fn parallax(mut self, parallax: bool) -> Self {
+        self.parallax = parallax;
+        self
+    }
+}
+
+impl Component for StepPicture {
+    fn render(&self) -> impl IntoElement {
+        let file = self.file;
+        let bytes = use_hook(|| AppAssets::get_bytes(file).unwrap_or_default());
+        let picture = use_picture(Some(&bytes));
+
+        rect().expanded().child(ParallaxArt {
+            parallax_enabled: self.parallax,
+            steps: Steps {
+                outer: soft_px(STAGE_ROUNDING_PX),
+                ..Steps::default()
+            },
+            ..ParallaxArt::new(picture)
+        })
+    }
+}
+
+pub(crate) fn picture_column(picture: StepPicture) -> impl IntoElement {
+    rect()
+        .width(Size::flex(1.0))
+        .height(Size::fill())
+        .padding(Gaps::new(0., 24., STAGE_MARGIN_PX, STAGE_MARGIN_PX))
+        .child(picture)
+}
+
+/// The step in the picture on the first page for its button
+pub(crate) const WELCOME_STEP: (f32, f32) = (START_WIDTH_PX + 14., START_HEIGHT_PX + 14.);
+const START_WIDTH_PX: f32 = 176.;
+const START_HEIGHT_PX: f32 = 60.;
+const NAV_BUTTON_HEIGHT_PX: f32 = 48.;
+
+pub(crate) fn start_button(next: Route) -> impl IntoElement {
+    Button::new()
+        .primary()
+        .width(Size::px(START_WIDTH_PX))
+        .height(Size::px(START_HEIGHT_PX))
+        .spacing(10.)
+        .font_family(title_font())
+        .font_size(text_size(19.))
+        .font_weight(FontWeight::BOLD)
+        .on_press(move |_| {
+            let _ = RouterContext::get().replace(next.clone());
+        })
+        .text(t("oneclient.common.next"))
+        .child(Icon::new(IconType::ArrowRight).size(20.))
 }
 
 pub(crate) fn onboarding_nav(
@@ -241,101 +304,46 @@ pub(crate) fn onboarding_nav_action(
 ) -> impl IntoElement {
     let mut on_next = on_next;
 
+    nav_row()
+        .maybe_child(back.map(back_button))
+        .child(
+            nav_button()
+                .primary()
+                .enabled(next_enabled)
+                .on_press(move |_| on_next(()))
+                .text(next_label.to_string())
+                .child(Icon::new(IconType::ArrowRight).size(17.)),
+        )
+        .into_element()
+}
+
+/// The row with the buttons at the bottom of a step
+pub(crate) fn nav_row() -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
         .main_align(Alignment::End)
         .cross_align(Alignment::Center)
-        .spacing(12.)
-        .padding(Gaps::new(0., 40., 32., 40.))
-        .maybe_child(back.map(|route| {
-            Button::new()
-                .secondary()
-                .width(Size::px(128.))
-                .on_press(move |_| {
-                    let _ = RouterContext::get().replace(route.clone());
-                })
-                .text(t("oneclient.common.back"))
-                .into_element()
-        }))
-        .child(
-            Button::new()
-                .primary()
-                .width(Size::px(140.))
-                .enabled(next_enabled)
-                .on_press(move |_| on_next(()))
-                .text(next_label.to_string())
-                .child(Icon::new(IconType::ArrowRight).size(16.)),
-        )
-        .into_element()
-}
-
-pub(crate) fn choice_row(
-    title: &str,
-    subtitle: &str,
-    active: bool,
-    on_press: impl FnMut(()) + 'static,
-) -> Element {
-    choice_row_sized(
-        title,
-        subtitle,
-        active,
-        Size::auto(),
-        colors::fg_primary(),
-        on_press,
-    )
-}
-
-pub(crate) fn choice_row_sized(
-    title: &str,
-    subtitle: &str,
-    active: bool,
-    height: Size,
-    fg: Color,
-    on_press: impl FnMut(()) + 'static,
-) -> Element {
-    let mut on_press = on_press;
-    let border_color = if active {
-        fg
-    } else {
-        colors::component_border()
-    };
-
-    rect()
-        .horizontal()
-        .width(Size::fill())
-        .height(height)
-        .content(Content::Flex)
-        .cross_align(Alignment::Center)
         .spacing(10.)
-        .padding(Gaps::new_symmetric(8., 12.))
-        .corner_radius(rounded(8.))
-        .border(border_all_color(1., border_color))
-        .a11y_role(AccessibilityRole::Button)
-        .cursor(CursorIcon::Pointer)
-        .on_press(move |_| on_press(()))
-        .child(
-            rect()
-                .vertical()
-                .width(Size::flex(1.0))
-                .spacing(2.)
-                .child(
-                    label()
-                        .text(title.to_string())
-                        .font_size(text_size(13.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .color(fg),
-                )
-                .maybe_child((!subtitle.is_empty()).then(|| {
-                    label()
-                        .text(subtitle.to_string())
-                        .font_size(text_size(11.))
-                        .color(fg)
-                        .into_element()
-                })),
-        )
-        .maybe_child(active.then(|| Icon::new(IconType::Check).size(15.).color(fg)))
-        .into_element()
+        .padding(Gaps::new(4., STAGE_MARGIN_PX, STAGE_MARGIN_PX, 40.))
+}
+
+pub(crate) fn nav_button() -> Button {
+    Button::new()
+        .height(Size::px(NAV_BUTTON_HEIGHT_PX))
+        .padding(Gaps::new_symmetric(0., 30.))
+        .spacing(8.)
+        .font_size(text_size(15.))
+        .font_weight(FontWeight::SEMI_BOLD)
+}
+
+pub(crate) fn back_button(to: Route) -> Button {
+    nav_button()
+        .secondary()
+        .on_press(move |_| {
+            let _ = RouterContext::get().replace(to.clone());
+        })
+        .text(t("oneclient.common.back"))
 }
 
 pub(crate) fn version_chip(
@@ -344,28 +352,14 @@ pub(crate) fn version_chip(
     on_press: impl FnMut(()) + 'static,
 ) -> Element {
     let mut on_press = on_press;
-    let (bg, border, fg) = if active {
-        (
-            colors::brand().with_a(38),
-            colors::brand(),
-            colors::fg_primary(),
-        )
-    } else {
-        (
-            Color::TRANSPARENT,
-            colors::component_border(),
-            colors::fg_secondary(),
-        )
-    };
 
     rect()
         .horizontal()
-        .height(Size::px(32.))
+        .height(Size::px(34.))
         .center()
-        .padding(Gaps::new_symmetric(0., 14.))
-        .corner_radius(rounded(999.))
-        .background(bg)
-        .border(border_all_color(1.5, border))
+        .padding(Gaps::new_symmetric(0., 16.))
+        .corner_radius(pill())
+        .background(colors::choice_bg(active, false))
         .a11y_role(AccessibilityRole::Button)
         .cursor(CursorIcon::Pointer)
         .on_press(move |_| on_press(()))
@@ -374,7 +368,11 @@ pub(crate) fn version_chip(
                 .text(text.to_string())
                 .font_size(text_size(13.))
                 .font_weight(FontWeight::MEDIUM)
-                .color(fg),
+                .color(if active {
+                    colors::fg_primary()
+                } else {
+                    colors::fg_secondary()
+                }),
         )
         .into_element()
 }
@@ -388,6 +386,7 @@ pub(crate) fn step_heading(title: &str, subtitle: &str) -> impl IntoElement {
             label()
                 .text(title.to_string())
                 .font_size(text_size(36.))
+                .font_family(title_font())
                 .font_weight(FontWeight::BOLD)
                 .color(colors::fg_primary()),
         )
@@ -418,14 +417,11 @@ mod tests {
             routes.push(Route::OnboardingLocation {});
         }
 
-        routes.push(Route::OnboardingTerms {});
-
         if has_migration {
             routes.push(Route::OnboardingMigration {});
         }
 
         routes.extend([
-            Route::OnboardingLanguage {},
             Route::OnboardingAccount {},
             Route::OnboardingBundlePicker {},
             Route::OnboardingBundles {},

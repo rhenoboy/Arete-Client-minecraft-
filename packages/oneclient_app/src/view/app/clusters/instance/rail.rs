@@ -3,8 +3,8 @@ use oneclient_common::domain::GameLoader;
 use oneclient_common::parse_mc_version;
 
 use super::shell::RAIL_WIDTH;
-use crate::components::DynamicArt;
-use crate::theme::{colors, rounded, text_size};
+use crate::components::{DynamicArt, dialog_picture_radius};
+use crate::theme::{colors, pill, text_size, title_font};
 
 const HAIRLINE: Color = Color::from_argb(31, 255, 255, 255);
 const CHIP_BG: Color = Color::from_argb(26, 255, 255, 255);
@@ -111,6 +111,7 @@ pub fn rail(parts: Rail) -> Element {
     rect()
         .width(Size::px(RAIL_WIDTH))
         .height(Size::fill())
+        .corner_radius(dialog_picture_radius())
         .overflow(Overflow::Clip)
         .child(
             rect()
@@ -145,6 +146,7 @@ pub fn rail(parts: Rail) -> Element {
                             label()
                                 .text(title)
                                 .font_size(text_size(30.))
+                                .font_family(title_font())
                                 .font_weight(FontWeight::SEMI_BOLD)
                                 .line_height(1.06)
                                 .max_lines(2)
@@ -184,8 +186,8 @@ pub fn rail(parts: Rail) -> Element {
                                         .spacing(6.)
                                         .children(tags.iter().map(|tag| {
                                             rect()
-                                                .padding(Gaps::new_symmetric(3., 8.))
-                                                .corner_radius(rounded(6.))
+                                                .padding(Gaps::new_symmetric(4., 10.))
+                                                .corner_radius(pill())
                                                 .background(CHIP_BG)
                                                 .child(
                                                     label()

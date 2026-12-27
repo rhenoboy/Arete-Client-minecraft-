@@ -31,7 +31,7 @@ impl Component for ControlCenter {
         }
 
         OverlayPopup::new()
-            .position(Position::new_global().top(72.).right(40.))
+            .position(Position::new_global().top(68.).right(20.))
             .on_close(move |()| dispatch.close_control_center())
             .child(ControlPanel)
             .into_element()
@@ -78,7 +78,6 @@ fn section_label(text: &'static str) -> impl IntoElement {
     label()
         .text(text)
         .font_size(text_size(11.))
-        .letter_spacing(0.8)
         .font_weight(FontWeight::SEMI_BOLD)
         .color(colors::fg_secondary())
 }
@@ -299,13 +298,16 @@ impl Component for QuickSettings {
                     }
                 }),
             )
-            .child(
-                QuickTile::new(
-                    IconType::Discord,
-                    t("oneclient.components.control_center.discord_rpc"),
-                    discord_on,
-                )
-                .on_press(toggle_discord),
+            .maybe_child(
+                (!oneclient_common::constants::DISCORD_CLIENT_ID.is_empty()).then(|| {
+                    QuickTile::new(
+                        IconType::Discord,
+                        t("oneclient.components.control_center.discord_rpc"),
+                        discord_on,
+                    )
+                    .on_press(toggle_discord)
+                    .into_element()
+                }),
             )
     }
 }
@@ -353,7 +355,7 @@ impl Component for QuickTile {
         let handler = self.on_press.clone();
 
         let background = if !enabled {
-            colors::component_bg().with_a(120)
+            colors::component_bg_disabled()
         } else if on {
             if *hovered.read() {
                 colors::brand_hover()

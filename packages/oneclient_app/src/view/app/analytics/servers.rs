@@ -265,7 +265,7 @@ impl Component for ServerDetailsPopup {
             .max_height(Size::window_percent(70.))
             .padding(20.)
             .spacing(14.)
-            .corner_radius(rounded(14.))
+            .corner_radius(rounded(16.))
             .background(colors::page_elevated())
             .border(border_all_color(1., colors::component_border()))
             .child(

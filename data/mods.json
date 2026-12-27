@@ -1,0 +1,49 @@
+{
+  "about": "The mods Arete Client offers. A name is a Modrinth slug, or a list to try in order. 'on' decides if the player gets it by default. build.py picks the pinned version from versions/<minecraft>.json.",
+  "bundles": {
+    "Performance": {
+      "on": true,
+      "fabric": {
+        "on": [
+          "sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling",
+          ["modernfix", "modernfix-mvus"], "c2me-fabric", "scalablelux",
+          "cull-fewer-leaves", "language-reload", "particle-core", "ixeris",
+          "sodium-extra", "modmenu"
+        ],
+        "off": ["iris"]
+      },
+      "ornithe": {
+        "on": ["argentum", "argentum-extras", "cera", "sarcio", "exploint"],
+        "off": ["legacydynamicfps"]
+      }
+    },
+    "HUD": {
+      "on": false,
+      "fabric": {
+        "on": ["appleskin", "ukus-armor-hud", "better-mount-hud", "status-effect-bars"],
+        "off": []
+      }
+    },
+    "Looks": {
+      "on": false,
+      "fabric": {
+        "on": ["3dskinlayers", "lambdynamiclights", "continuity"],
+        "off": ["entitytexturefeatures", "entity-model-features"]
+      },
+      "ornithe": { "on": ["legacyskinlayers"], "off": [] }
+    },
+    "Tools": {
+      "on": false,
+      "fabric": {
+        "on": ["zoomify", "resourcify"],
+        "off": ["simple-voice-chat", "shulkerboxtooltip", "jade"]
+      }
+    }
+  },
+  "skip": {
+    "26.4.1": {
+      "sodium-extra": "not made for this Minecraft version yet",
+      "simple-voice-chat": "not made for this Minecraft version yet"
+    }
+  }
+}

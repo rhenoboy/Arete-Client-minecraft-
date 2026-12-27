@@ -1,108 +1,67 @@
-<div align="center">
+<img src="packages/oneclient_app/icons/128x128@2x.png" alt="" width="88">
 
-<img src=".github/media/RepoBanner.png" alt="Repository Banner" />
+# Arete Client
 
-# OneClient  |  OneLauncher
-The monorepo containing the code for OneLauncher, OneClient, and their core backend.
+A clean and fast open source Minecraft launcher. Pick a version, press Play, and the performance mods are already in place.
 
-OneClient is a Minecraft client featuring fully 100% open-source components, offering many packaged and pre-configured mods in one click.
+Arete (ἀρετή) is ancient Greek for excellence: becoming the best version of yourself. That is the idea behind Arete Client.
+Every match, every build, a little better than the last.
 
-</div>
+![The home screen](docs/img/home.jpg)
 
-## Installing
+> **Early version.** Microsoft sign-in is not set up yet, so you can look around but not play. See [Microsoft sign-in](docs/microsoft-login.md).
 
-You can install the latest release of OneClient from our website: [https://polyfrost.org/projects/oneclient](https://polyfrost.org/projects/oneclient)
-as well as our [GitHub releases](https://github.com/Polyfrost/OneLauncher/releases/latest).
+## What it does
 
-| Windows (x86_64 & ARM64) | macOS (Intel & Apple Silicon) | Linux (x86_64)                                          |
-|--------------------------|-------------------------------|---------------------------------------------------------|
-| Installer 🔄      | DMG 🔄                        | AppImage 🔄                                             |
-|                  | App Bundle 🔄                 | DEB                                                     |
-|                  |                               | RPM                                                     |
-|                  |                               | *[RPM (COPR)](https://copr.fedorainfracloud.org/coprs/polyfrost/OneClient/) 🔄 |
-|                  |                               | [AUR](https://aur.archlinux.org/packages/oneclient-bin)|
-|                  |                               | Flatpak|
+- **Fast by default.** Sodium, Lithium, FerriteCore, ImmediatelyFast, ModernFix and more are switched on for you. The launcher also picks good memory and Java settings.
+- **Seven versions ready to go.** 1.8.9, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.1.
+- **Real Minecraft backgrounds.** Every version opens with its own place, photographed in the game with shaders.
+- **Extras when you want them.** HUD, Looks and Tools are off until you switch them on. You can also add mods from Modrinth.
+- **No tracking.** No accounts, chat, crash reports or ads from us. The code blocks the online services of the launcher it is based on.
 
-> 🔄 = Has support for autoupdating built-in
+![The versions screen](docs/img/versions.jpg)
 
-<details>
+## Download
 
-<summary><h3>Flatpak Installation</h3></summary>
+There is no release yet. Every change on `main` makes a Windows installer: open
+[Actions](https://github.com/rhenoboy/Arete-Client-minecraft-/actions/workflows/windows.yml), pick the newest green run and download
+`Arete-Client-Windows`. The installer is not signed, so Windows shows a warning.
 
-On most big distros, you can just double-click the .flatpak file to install it. You can also:
-1. First, navigate to the folder the .flatpak was downloaded in: (e.g. Downloads)
-```
-cd Downloads
-```
-2. You can then install the package: (change filename with the one you downloaded)
-```
-flatpak install ./OneClient_2.11.0_linux_x86_64.flatpak 
-```
-</details>
-<details>
+## Build it yourself
 
-<summary><h3>COPR Installation</h3></summary>
-
-On supported distributions (RHEL, Fedora, etc.), you can make use of the Fedora COPR instead of using the AppImage or manually installing the RPM file.
-1. First, you have to enable the repository:
-```
-sudo dnf copr enable polyfrost/OneClient
-```
-2. You can then install the package:
-```
-sudo dnf install oneclient-bin
-```
-
-</details>
-
-## Contributing
-
-We welcome contributions! Please read our [contributing guidelines](CONTRIBUTING.md) before getting started.
-
-
-### Requirements
-
-The project targets **Rust 1.97** or later. You can install Rust via [rustup](https://rustup.rs/).
-
-
-### Building & Running
+You need [Rust](https://rustup.rs) 1.97 or newer.
 
 ```sh
-# Run the app
-cargo run -p oneclient_app
-
-# Build a release binary
-cargo build -p oneclient_app --release
+cargo run -p oneclient_app              # try it
+cargo build --release -p oneclient_app  # fast build, in target/release
 ```
 
+On Linux you also need a C compiler, `pkg-config`, `clang` and the development packages for fontconfig, freetype, OpenGL,
+EGL, Wayland, X11, xkbcommon and D-Bus.
 
-### Packaging / Releasing
+| Setting at build time | What it is for |
+|---|---|
+| `ARETE_MICROSOFT_CLIENT_ID` | [Microsoft sign-in](docs/microsoft-login.md) |
+| `ARETE_CURSEFORGE_API_KEY` | Mods from CurseForge. A player can also fill in their own key in Settings |
+| `ARETE_DISCORD_CLIENT_ID` | Showing the game on Discord |
+| `ARETE_META_URL_BASE` | Reading the mod list from another address, for testing |
 
-Installers are produced with [**cargo-packager**](https://github.com/crabnebula-dev/cargo-packager)
-(the standalone bundler spun out of the Tauri bundler). Config lives in
-[`packages/oneclient_app/Cargo.toml`](./packages/oneclient_app/Cargo.toml) under
-`[package.metadata.packager]`.
+## Where things are
 
-```sh
-cargo install cargo-packager --locked
+| Folder | What is in it |
+|---|---|
+| `packages/oneclient_app` | The app: screens, themes and icons |
+| `packages/oneclient_core` and the other packages | Downloads, mods, accounts and starting the game |
+| `data` | The mod list. See [how to change it](docs/mods.md) |
+| `brand` | The script that draws the logo and the icons |
 
-# Build the binary, then bundle it for the current OS:
-cargo build --release -p oneclient_app
-cargo packager --release -p oneclient_app --formats <targets>
-#   Windows: nsis      macOS: app,dmg      Linux: deb,appimage
-```
+The launcher reads the list of Minecraft and loader versions from `meta.polyfrost.org`, and its crash tips from Polyfrost's
+public list on GitHub. It uses nothing else from Polyfrost.
 
+## Licence and credits
 
-### Versioning
+GPL-3.0-only, see [LICENSE](LICENSE). Arete Client is a modified version of
+[OneClient by Polyfrost](https://github.com/Polyfrost/OneLauncher). Polyfrost did not make it and does not support it. All
+credits are in [ATTRIBUTION.md](ATTRIBUTION.md).
 
-The workspace shares a single version, defined in the root [`Cargo.toml`](./Cargo.toml) under `[workspace.package]`.
-
-Versions and release notes come from [Knope](https://knope.tech) change files in [`.changeset/`](./.changeset).
-Add one per user-facing change with `knope document-change` (installed via `cargo install knope`). The
-`OneClient Release Build` workflow consumes them, bumps the version, writes [`CHANGELOG.md`](./CHANGELOG.md),
-and uses the new entry as the GitHub release body, which is what the launcher's changelog page shows.
-
-
-## Code signing
-
-This program uses free code signing provided by [SignPath.io](https://signpath.io?utm_source=foundation&utm_medium=github&utm_campaign=0install), and a certificate by the [SignPath Foundation](https://signpath.org?utm_source=foundation&utm_medium=github&utm_campaign=0install). We thank them very much to their contributions to OSS software!
+Arete Client is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.

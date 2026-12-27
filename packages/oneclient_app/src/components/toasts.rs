@@ -263,13 +263,20 @@ fn remaining_pct(from_pct: f32, run_start: Instant) -> f32 {
 
 fn toast_shell(entry: &InboxEntry) -> Rect {
     let border_color = match entry.level {
-        Level::Error => colors::danger(),
+        Level::Error => colors::danger().with_a(110),
         Level::Info => colors::component_border(),
     };
     rect()
         .width(Size::px(TOAST_W))
-        .background(colors::component_bg())
+        .background(colors::card())
         .corner_radius(rounded(12.))
+        .shadow(Shadow::from((
+            0.,
+            8.,
+            28.,
+            0.,
+            Color::from_argb(90, 0, 0, 0),
+        )))
         .overflow(Overflow::Clip)
         .border(
             Border::new()
@@ -290,10 +297,6 @@ fn icon_badge(entry: &InboxEntry) -> impl IntoElement {
 }
 
 fn header(entry: &InboxEntry) -> impl IntoElement {
-    let title_color = match entry.level {
-        Level::Error => colors::danger(),
-        Level::Info => colors::fg_primary(),
-    };
     let body_color = colors::fg_secondary();
 
     rect()
@@ -306,7 +309,7 @@ fn header(entry: &InboxEntry) -> impl IntoElement {
                 .text(entry.title.clone())
                 .font_size(text_size(16.))
                 .font_weight(FontWeight::SEMI_BOLD)
-                .color(title_color),
+                .color(colors::fg_primary()),
         )
         .child(
             label()

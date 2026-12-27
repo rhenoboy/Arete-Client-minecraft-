@@ -2,7 +2,7 @@ use freya::prelude::*;
 
 use crate::i18n::t;
 use crate::theme;
-use crate::theme::text_size;
+use crate::theme::{text_size, title_font};
 
 #[derive(PartialEq, Clone)]
 pub struct NotFound {
@@ -24,6 +24,7 @@ impl Component for NotFound {
                 label()
                     .text(t("oneclient.not_found.title"))
                     .font_size(text_size(32.))
+                    .font_family(title_font())
                     .font_weight(FontWeight::BOLD)
                     .color(theme::colors::fg_primary()),
             )

@@ -4,24 +4,22 @@ use freya::router::*;
 use oneclient_common::parse_mc_version;
 use oneclient_content::packages::ContentType;
 
-use crate::components::{Button, Icon, IconType, TabBar, TabItem};
+use crate::components::{Button, Icon, IconType, TabBar, TabItem, page_title};
 use crate::hooks::{
     cluster_content_items, query_is_loading, use_bisect, use_cluster, use_cluster_content,
     use_dispatch, use_game_snapshot, use_launcher, use_version_metadata,
 };
 use crate::i18n::t;
 use crate::routes::Route;
-use crate::theme::{colors, text_size};
+use crate::theme::{PAGE_PADDING_PX, colors, text_size, title_font};
 use crate::ui::entrance_motion_layer;
 use crate::view::app::ExportInstanceModal;
 use crate::view::app::cluster::is_litematica;
 use crate::view::app::{launch_button_state, launch_syncing, use_shared_dir_taken};
 
-const HEADER_HEIGHT: f32 = 64.;
-const TABS_HEIGHT: f32 = 38.;
-const BAR_SPACING: f32 = 16.;
+const BAR_SPACING: f32 = 18.;
 /// Launch button height; the icon buttons beside it are squares of the same size
-const ACTION_HEIGHT: f32 = 40.;
+const ACTION_HEIGHT: f32 = 46.;
 const ACTION_ICON_SIZE: f32 = 20.;
 
 #[derive(PartialEq, Clone, Copy)]
@@ -88,8 +86,6 @@ impl ClusterViewShellTab {
         }
     }
 }
-
-const SIDE_PADDING: f32 = 40.;
 
 pub fn cluster_content() -> Rect {
     rect().vertical().width(Size::fill()).height(Size::fill())
@@ -215,12 +211,7 @@ impl Component for ClusterShell {
                 rect()
                     .vertical()
                     .width(Size::fill())
-                    .padding(Gaps::new(
-                        BAR_SPACING,
-                        SIDE_PADDING,
-                        BAR_SPACING,
-                        SIDE_PADDING,
-                    ))
+                    .padding(Gaps::new(4., PAGE_PADDING_PX, BAR_SPACING, PAGE_PADDING_PX))
                     .spacing(BAR_SPACING)
                     .maybe_child(header)
                     .maybe_child(bisecting.then(|| {
@@ -244,7 +235,7 @@ impl Component for ClusterShell {
                     .width(Size::fill())
                     .height(Size::flex(1.0))
                     .overflow(Overflow::Clip)
-                    .padding(Gaps::new(0., SIDE_PADDING, SIDE_PADDING, SIDE_PADDING))
+                    .padding(Gaps::new(0., PAGE_PADDING_PX, 20., PAGE_PADDING_PX))
                     .child(AnimatedRouter::<Route>::new(ClusterContentOutlet)),
             )
             .maybe_child(bisecting.then(|| {
@@ -344,7 +335,6 @@ fn cluster_header(
         .horizontal()
         .content(Content::Flex)
         .width(Size::fill())
-        .min_height(Size::px(HEADER_HEIGHT))
         .cross_align(Alignment::Center)
         .spacing(12.)
         .child(
@@ -352,18 +342,16 @@ fn cluster_header(
                 .vertical()
                 .width(Size::flex(1.0))
                 .main_align(Alignment::Center)
-                .spacing(6.)
+                .spacing(2.)
                 .child(
-                    label()
-                        .text(title)
-                        .font_size(text_size(28.))
-                        .font_weight(FontWeight::BOLD)
-                        .color(colors::fg_primary()),
+                    page_title(title)
+                        .width(Size::fill())
+                        .text_overflow(TextOverflow::Ellipsis),
                 )
                 .child(
                     label()
                         .text(subtitle)
-                        .font_size(text_size(12.))
+                        .font_size(text_size(13.))
                         .font_weight(FontWeight::MEDIUM)
                         .color(colors::fg_secondary()),
                 ),
@@ -405,6 +393,10 @@ fn cluster_header(
                         .primary()
                         .large()
                         .height(Size::px(ACTION_HEIGHT))
+                        .padding(Gaps::new_symmetric(0., 30.))
+                        .spacing(9.)
+                        .font_family(title_font())
+                        .font_weight(FontWeight::BOLD)
                         .enabled(launch_enabled)
                         .map(launch_tooltip.filter(|_| !launch_enabled), Button::tooltip)
                         .on_press(move |_| {
@@ -412,6 +404,7 @@ fn cluster_header(
                                 dispatch.launch_cluster(cluster_id);
                             }
                         })
+                        .child(Icon::new(IconType::PlayFilled).size(16.))
                         .text(launch_label),
                 ),
         )
@@ -442,7 +435,10 @@ fn cluster_tabs(
     let tab_items = tabs.into_iter().flatten().map(|tab| {
         let route = tab.route(cluster_id);
         let mut item = TabItem::new(tab.label(), tab == active);
-        if matches!(tab, ClusterViewShellTab::GameLog | ClusterViewShellTab::Litematica) {
+        if matches!(
+            tab,
+            ClusterViewShellTab::GameLog | ClusterViewShellTab::Litematica
+        ) {
             item = item.accent(colors::brand());
         }
         if let Some(route) = route {
@@ -456,24 +452,5 @@ fn cluster_tabs(
     rect()
         .horizontal()
         .width(Size::fill())
-        .height(Size::px(TABS_HEIGHT))
-        .cross_align(Alignment::Center)
-        .border(
-            Border::new()
-                .fill(colors::component_border())
-                .width(BorderWidth {
-                    top: 0.,
-                    right: 0.,
-                    bottom: 1.,
-                    left: 0.,
-                }),
-        )
-        .child(
-            TabBar::new()
-                .width(Size::auto())
-                .height(Size::fill())
-                .spacing(22.)
-                .font_size(text_size(13.))
-                .tabs(tab_items),
-        )
+        .child(TabBar::new().height(Size::px(42.)).tabs(tab_items))
 }

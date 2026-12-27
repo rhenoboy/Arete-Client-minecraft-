@@ -243,7 +243,6 @@ fn launcher_section(
                         )),
                         corner: None,
                         selected: false,
-                        checkbox: true,
                         on_press: (move |()| {}).into(),
                     }))
                     .into_element();
@@ -257,7 +256,6 @@ fn launcher_section(
                 meta: meta_line(instance),
                 corner: None,
                 selected,
-                checkbox: true,
                 on_press: (move |()| {
                     let mut list = chosen.write();
                     match list.iter().position(|c| c.game_dir == toggled.game_dir) {

@@ -9,7 +9,7 @@ use super::{section_header, settings_page};
 use crate::Route;
 use crate::components::{
     Avatar, Button, Icon, IconType, MicrosoftLogin, OverlayPopup, PlayerModel, TextInput,
-    use_microsoft_login,
+    check_mark, use_microsoft_login,
 };
 use crate::hooks::{
     AddOfflineAccountKeys, RefreshAccountKeys, RemoveAccountKeys, SetDefaultAccountKeys,
@@ -19,7 +19,7 @@ use crate::hooks::{
 };
 use crate::i18n::t;
 use crate::layout::SearchItem;
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, rounded, text_size, title_font};
 use crate::ui::border_all_color;
 
 /// The shader scales the model off `res.y` alone so height makes the player bigger width only needs to clear the arms
@@ -163,7 +163,7 @@ fn hero(
         .spacing(16.)
         .padding(Gaps::new_all(16.))
         .corner_radius(rounded(12.))
-        .background(colors::page_elevated())
+        .background(colors::panel())
         .child(model_frame(account.as_ref().map(|account| account.id)))
         .child(
             rect()
@@ -186,6 +186,7 @@ fn hero(
                             label()
                                 .text(name)
                                 .font_size(text_size(24.))
+                                .font_family(title_font())
                                 .font_weight(FontWeight::SEMI_BOLD)
                                 .max_lines(1)
                                 .color(colors::fg_primary()),
@@ -258,7 +259,6 @@ fn model_frame(id: Option<Uuid>) -> impl IntoElement {
                 .overflow(Overflow::Clip)
                 .corner_radius(rounded(12.))
                 .background(colors::component_bg())
-                .border(border_all_color(1., colors::component_border()))
                 .child(match id {
                     Some(id) => PlayerModel::new(id)
                         .yaw(-0.5)
@@ -483,15 +483,8 @@ impl Component for AccountRow {
             0.
         };
 
-        let border_color = if signed_out {
-            colors::component_border()
-        } else if expired {
-            colors::danger()
-        } else if is_default {
-            colors::brand()
-        } else {
-            colors::component_border()
-        };
+        let mut hovered = use_state(|| false);
+        let can_pick = !is_default && !signed_out;
 
         rect()
             .horizontal()
@@ -501,15 +494,22 @@ impl Component for AccountRow {
             .spacing(12.)
             .padding(Gaps::new_all(12.))
             .corner_radius(rounded(12.))
-            .background(colors::page_elevated())
-            .border(border_all_color(1., border_color))
+            .background(if is_default {
+                colors::choice_bg(true, false)
+            } else if can_pick && *hovered.read() {
+                colors::component_bg_hover()
+            } else {
+                colors::panel()
+            })
+            .on_pointer_enter(move |_| hovered.set(true))
+            .on_pointer_leave(move |_| hovered.set(false))
             .opacity(if is_refreshing {
                 REFRESHING_OPACITY
             } else {
                 1.
             })
             .a11y_role(AccessibilityRole::Button)
-            .maybe(!is_default && !signed_out, |el| {
+            .maybe(can_pick, |el| {
                 el.cursor(CursorIcon::Pointer)
                     .on_press(move |_| set_default.mutate(SetDefaultAccountKeys { id: Some(id) }))
             })
@@ -539,17 +539,15 @@ impl Component for AccountRow {
                                     .max_lines(1)
                                     .color(colors::fg_primary()),
                             )
-                            .maybe_child(is_default.then(default_badge))
                             .maybe_child(expired.then(expired_badge))
                             .maybe_child(signed_out.then(signed_out_badge)),
                     )
-                    // The kind rides with the id a third badge and a full uuid do not both fit
                     .child(
                         label()
                             .text(if signed_out {
-                                t("oneclient.settings.accounts.session_expired").to_string()
+                                t("oneclient.settings.accounts.session_expired")
                             } else {
-                                format!("{} · {id}", kind_label(self.kind))
+                                kind_label(self.kind)
                             })
                             .font_size(text_size(11.))
                             .max_lines(1)
@@ -607,18 +605,6 @@ impl Component for AccountRow {
                 Button::new()
                     .ghost()
                     .icon()
-                    .enabled(false)
-                    .tooltip(t("oneclient.common.edit"))
-                    .child(
-                        Icon::new(IconType::Pencil01)
-                            .size(18.)
-                            .color(colors::fg_secondary()),
-                    ),
-            )
-            .child(
-                Button::new()
-                    .ghost()
-                    .icon()
                     .tooltip(t("oneclient.settings.accounts.remove"))
                     .on_press(move |e: Event<PressEventData>| {
                         e.stop_propagation();
@@ -630,6 +616,7 @@ impl Component for AccountRow {
                             .color(colors::fg_secondary()),
                     ),
             )
+            .child(check_mark(is_default))
             .into_element()
     }
 }
@@ -641,26 +628,14 @@ fn kind_label(kind: AccountKind) -> &'static str {
     }
 }
 
-fn default_badge() -> impl IntoElement {
-    badge(
-        Icon::new(IconType::CheckCircle)
-            .size(12.)
-            .color(colors::brand())
-            .into_element(),
-        t("oneclient.common.default").to_string(),
-        colors::brand(),
-        colors::brand(),
-    )
-}
-
 fn expired_badge() -> impl IntoElement {
     badge(
         Icon::new(IconType::AlertTriangle)
             .size(12.)
             .color(colors::danger())
             .into_element(),
-        t("oneclient.settings.accounts.badge.expired").to_string(),
-        colors::danger(),
+        t("oneclient.settings.accounts.badge.expired"),
+        colors::danger().with_a(36),
         colors::danger(),
     )
 }
@@ -671,25 +646,24 @@ fn signed_out_badge() -> impl IntoElement {
             .size(12.)
             .color(colors::fg_secondary())
             .into_element(),
-        t("oneclient.settings.accounts.badge.signed_out").to_string(),
-        colors::component_border(),
+        t("oneclient.settings.accounts.badge.signed_out"),
+        colors::component_bg(),
         colors::fg_secondary(),
     )
 }
 
-fn badge(icon: impl IntoElement, text: String, border: Color, fg: Color) -> impl IntoElement {
+fn badge(icon: impl IntoElement, text: &str, background: Color, fg: Color) -> impl IntoElement {
     rect()
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(4.)
         .padding(Gaps::new_symmetric(2., 8.))
         .corner_radius(rounded(999.))
-        .border(border_all_color(1., border))
-        .background(colors::component_bg())
+        .background(background)
         .child(icon)
         .child(
             label()
-                .text(text)
+                .text(text.to_string())
                 .font_size(text_size(10.))
                 .font_weight(FontWeight::MEDIUM)
                 .color(fg),
@@ -705,7 +679,7 @@ fn empty_state() -> Element {
         .padding(Gaps::new_all(32.))
         .spacing(8.)
         .corner_radius(rounded(12.))
-        .background(colors::page_elevated())
+        .background(colors::panel())
         .child(
             Icon::new(IconType::Users01)
                 .size(32.)

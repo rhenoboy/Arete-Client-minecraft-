@@ -2,12 +2,9 @@ use std::time::{Duration, Instant};
 
 use freya::prelude::*;
 
-use crate::components::{
-    ActiveClusterPanel, HomeStack, RecentsRow, WheelEdgeChain, normalize_wheel_delta,
-};
+use crate::components::{HomeDock, HomeStack, HomeTitle, WheelEdgeChain, normalize_wheel_delta};
 use crate::hooks::use_overlay_claims;
 use crate::motion::use_animations_enabled;
-use crate::theme;
 use crate::view::app::Clusters;
 
 // --- Home <-> versions scroll tuning ---
@@ -191,7 +188,12 @@ impl Component for Home {
             .overflow(Overflow::Clip)
             .on_sized(move |event: Event<SizedEventData>| {
                 let area = event.data().area;
-                stack_area.set_if_modified([area.min_x(), area.min_y(), area.max_x(), area.max_y()]);
+                stack_area.set_if_modified([
+                    area.min_x(),
+                    area.min_y(),
+                    area.max_x(),
+                    area.max_y(),
+                ]);
                 let height = area.height();
                 if (height - *viewport_h.peek()).abs() > 0.5 {
                     viewport_h.set(height);
@@ -216,7 +218,8 @@ impl Component for Home {
                     node.role() != AccessibilityRole::Window
                         && node.bounds().is_some_and(|b| {
                             let (cx, cy) = ((b.x0 + b.x1) / 2., (b.y0 + b.y1) / 2.);
-                            (x0 as f64..x1 as f64).contains(&cx) && (y0 as f64..y1 as f64).contains(&cy)
+                            (x0 as f64..x1 as f64).contains(&cx)
+                                && (y0 as f64..y1 as f64).contains(&cy)
                         })
                 };
                 match e.key {
@@ -328,7 +331,7 @@ fn publish_progress(stack: HomeStack, pos: f32, vh: f32) {
     if vh <= 0. {
         return;
     }
-    stack.publish_progress((pos / vh).clamp(0., 1.));
+    stack.publish(pos, vh);
 }
 
 /// The versions list only takes the wheel once the stack is fully settled on it
@@ -341,29 +344,14 @@ fn sync_pass(mut pass_all: State<bool>, pos: f32, vh: f32) {
 
 fn home_page(show: bool) -> Element {
     rect()
-        .vertical()
         .width(Size::fill())
         .height(Size::percent(50.))
-        .content(Content::Flex)
         .overflow(Overflow::Clip)
-        .padding(theme::HOME_PADDING_PX)
-        .main_align(Alignment::Center)
-        .maybe(show, |page| {
-            page.child(
-                rect()
-                    .vertical()
-                    .width(Size::fill())
-                    .height(Size::flex(1.0))
-                    .main_align(Alignment::Center)
-                    .child(ActiveClusterPanel),
-            )
-            .child(RecentsRow)
-        })
+        .maybe(show, |page| page.child(HomeTitle).child(HomeDock))
         .into_element()
 }
 
-/// Transparent: the shell's page backdrop (art fading into the page color at the top,
-/// same as on the standalone versions route) fades in behind it as it scrolls up
+/// Transparent: the shell draws the light of the picture behind it
 fn versions_page(show: bool) -> Element {
     rect()
         .vertical()

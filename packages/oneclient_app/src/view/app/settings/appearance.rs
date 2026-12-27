@@ -5,7 +5,7 @@ use freya::router::RouterContext;
 use oneclient_core::settings::LauncherSettings;
 
 use super::settings_page;
-use crate::components::{Button, ColorPicker, ContextMenu, Icon, IconType, link_button, toggle};
+use crate::components::{Button, ColorPicker, ContextMenu, Icon, IconType, toggle};
 use crate::hooks::{Actions, use_debounced, use_dispatch, use_settings_snapshot};
 use crate::i18n::{t, tf};
 use crate::layout::SearchItem;
@@ -100,8 +100,7 @@ impl Component for SettingsAppearance {
                         dynamic_bg,
                         defaults.dynamic_background_enabled,
                     ))
-                    .child(animations_row(animations_on, defaults.animations_enabled))
-                    .child(language_row()),
+                    .child(animations_row(animations_on, defaults.animations_enabled)),
             )
             .into_element()
     }
@@ -121,7 +120,7 @@ fn open_editor(id: String) {
     let _ = RouterContext::get().push(Route::SettingsThemeEditor { id });
 }
 
-/// New custom themes start as a copy of the built-in PolyGlass dark and light pair
+/// New custom themes start as a copy of the built-in Arete dark and light pair
 fn create_theme(dispatch: &Actions) {
     let dispatch = dispatch.clone();
     // The window task below has no component context to find the router in
@@ -402,17 +401,6 @@ fn animations_row(animations_on: State<bool>, default: bool) -> impl IntoElement
         t("oneclient.settings.appearance.animations.title"),
         t("oneclient.settings.appearance.animations.description"),
         resettable(toggle(animations_on), animations_on, default),
-    )
-}
-
-fn language_row() -> impl IntoElement {
-    settings_row(
-        IconType::Globe01,
-        t("oneclient.layout.settings.tab.language"),
-        t("oneclient.settings.appearance.language_hint"),
-        link_button().on_press(move |_| {
-            let _ = RouterContext::get().replace(Route::SettingsLanguage {});
-        }),
     )
 }
 

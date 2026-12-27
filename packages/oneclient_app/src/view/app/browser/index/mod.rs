@@ -16,8 +16,8 @@ use oneclient_core::clusters::Cluster;
 use oneclient_core::settings::ViewLayout;
 
 use crate::components::{
-    Dropdown, Icon, IconType, Pagination, ScrollArea, Segment, SegmentedControl, TabBar, TabItem,
-    TextInput,
+    Dropdown, Icon, IconType, PageHeader, Pagination, ScrollArea, Segment, SegmentedControl,
+    TabItem,
 };
 use crate::hooks::{
     BROWSE_PAGE_SIZE, BrowserUiState, bundle_overrides_map, bundles_with_status_items,
@@ -31,8 +31,8 @@ use crate::hooks::{SearchOverride, use_cluster};
 use crate::i18n::{t, tf};
 use crate::layout::replace_route;
 use crate::routes::Route;
-use crate::theme::{colors, rounded, text_size};
-use crate::ui::grid_columns_for_width;
+use crate::theme::{PAGE_PADDING_PX, colors, pill, text_size};
+use crate::ui::{grid_columns_for_width, window_logical_size};
 use crate::view::app::cluster::supports_datapacks;
 use crate::view::app::clusters::ClusterPickerButton;
 
@@ -54,13 +54,14 @@ use sidebar::CategorySidebar;
 use skeletons::{SkeletonListRow, skeleton_grid_row};
 
 const SCROLLBAR_GUTTER: f32 = 18.;
-const CATEGORY_SIDEBAR_W: f32 = 196.;
-const PROVIDER_LABELS_W: f32 = 900.;
-const WIDE_SEARCH_W: f32 = 780.;
-const SEARCH_W: f32 = 260.;
-const SEARCH_COMPACT_W: f32 = 170.;
-const CARD_H: f32 = 226.;
-const BANNER_H: f32 = 74.;
+const SIDEBAR_W: f32 = 220.;
+const TOOLBAR_H: f32 = 36.;
+const PICKER_W: f32 = 132.;
+/// Room next to the sidebar for everything in the toolbar
+const ONE_LINE_TOOLBAR_W: f32 = 880.;
+const PROVIDER_LABELS_W: f32 = 860.;
+const CARD_H: f32 = 232.;
+const BANNER_H: f32 = 76.;
 const CARD_ICON: f32 = 46.;
 /// How far the package icon drops past the banner into the card body
 const CARD_ICON_OVERHANG: f32 = 14.;
@@ -145,13 +146,6 @@ pub(crate) fn browsable_type(package_type: &str, cluster: &Cluster) -> String {
     } else {
         package_type.to_string()
     }
-}
-
-fn type_title(package_type: &str) -> &'static str {
-    browse_types()
-        .iter()
-        .find(|(slug, _)| *slug == package_type)
-        .map_or(t("oneclient.browser.index.type.mods"), |(_, title)| *title)
 }
 
 pub(super) fn state_key(cluster_id: i64, package_type: &str, pick_cluster: bool) -> String {
@@ -370,7 +364,7 @@ impl Component for BrowserBody {
         let mode = *view_mode.read();
 
         let mut grid_width = use_state(|| 0f32);
-        let controls_width = use_state(|| 0f32);
+        let mut page_width = use_state(|| window_logical_size().width - 2. * PAGE_PADDING_PX);
         let cols = grid_columns_for_width(
             (*grid_width.read() - SCROLLBAR_GUTTER).max(0.),
             MAX_CARD_W,
@@ -449,67 +443,92 @@ impl Component for BrowserBody {
         }
         .into_element();
 
+        let width = *page_width.read();
+        let picker = if self.pick_cluster {
+            Some(
+                ClusterPicker {
+                    cluster_id,
+                    package_type: package_type.clone(),
+                    disabled: !targets_cluster,
+                }
+                .into_element(),
+            )
+        } else {
+            // Without the picker the cluster is fixed so the same pill is read-only
+            cluster
+                .as_ref()
+                .filter(|_| targets_cluster || cluster_modpacks)
+                .map(|cluster| {
+                    let verb = if cluster_modpacks {
+                        t("oneclient.browser.index.target.adding")
+                    } else {
+                        t("oneclient.browser.index.target.installing")
+                    };
+                    target_pill(verb, &cluster.name).into_element()
+                })
+        };
+        let overrides = (!cluster_modpacks).then(|| OverrideButton {
+            content_type,
+            search_override,
+            picked_loader,
+            cluster: cluster
+                .as_ref()
+                .filter(|_| targets_cluster)
+                .map(|c| (c.mc_loader, c.mc_version.clone())),
+        });
+
         rect()
             .vertical()
             .width(Size::fill())
             .height(Size::fill())
             .overflow(Overflow::Clip)
-            .padding(Gaps::new(0., 40., 40., 40.))
-            .spacing(18.)
-            .child(header(
-                &package_type,
-                cluster
-                    .as_ref()
-                    .filter(|_| targets_cluster || cluster_modpacks)
-                    .map(|c| {
-                        let verb = if cluster_modpacks {
-                            t("oneclient.browser.index.target.adding")
-                        } else {
-                            t("oneclient.browser.index.target.installing")
-                        };
-                        (verb, c.name.clone())
-                    }),
-                self.pick_cluster.then(|| ClusterPicker {
-                    cluster_id,
-                    package_type: package_type.clone(),
-                    disabled: !targets_cluster,
-                }),
-                (!cluster_modpacks).then(|| OverrideButton {
-                    content_type,
-                    search_override,
-                    picked_loader,
-                    cluster: cluster
-                        .as_ref()
-                        .filter(|_| targets_cluster)
-                        .map(|c| (c.mc_loader, c.mc_version.clone())),
-                }),
-                provider,
-                curseforge_blocked,
-                query,
-                controls_width,
+            .content(Content::Flex)
+            .padding(Gaps::new(
+                if self.pick_cluster { 12. } else { 4. },
+                PAGE_PADDING_PX,
+                20.,
+                PAGE_PADDING_PX,
             ))
-            .child(TypePicker {
-                cluster_id,
-                package_type: package_type.clone(),
-                pick_cluster: self.pick_cluster,
+            .spacing(16.)
+            .on_sized(move |event: Event<SizedEventData>| {
+                let next = event.data().area.width() - 2. * PAGE_PADDING_PX;
+                if (next - *page_width.peek()).abs() > 0.5 {
+                    page_width.set(next);
+                }
             })
+            .child(
+                PageHeader::new(
+                    t("oneclient.browser.index.title"),
+                    query,
+                    t("oneclient.browser.index.search"),
+                    width,
+                )
+                .tabs(type_tabs(
+                    cluster_id,
+                    &package_type,
+                    self.pick_cluster,
+                    cluster.as_ref(),
+                )),
+            )
             .child(
                 rect()
                     .horizontal()
                     .width(Size::fill())
                     .height(Size::flex(1.0))
+                    .content(Content::Flex)
                     .spacing(24.)
                     .child(
                         rect()
                             .vertical()
-                            .width(Size::px(CATEGORY_SIDEBAR_W))
+                            .width(Size::px(SIDEBAR_W))
                             .height(Size::fill())
-                            .maybe(!all_categories.is_empty(), |el| {
-                                el.child(CategorySidebar {
-                                    categories: all_categories,
-                                    selected: selected_categories,
-                                })
-                            }),
+                            .content(Content::Flex)
+                            .spacing(18.)
+                            .maybe_child(picker)
+                            .maybe_child((!all_categories.is_empty()).then(|| CategorySidebar {
+                                categories: all_categories,
+                                selected: selected_categories,
+                            })),
                     )
                     .child(
                         rect()
@@ -517,12 +536,13 @@ impl Component for BrowserBody {
                             .content(Content::Flex)
                             .width(Size::flex(1.0))
                             .height(Size::fill())
-                            .spacing(12.)
-                            .child(results_toolbar(
-                                total,
-                                current_page,
-                                pages,
-                                pending,
+                            .spacing(14.)
+                            .child(toolbar(
+                                width - SIDEBAR_W >= ONE_LINE_TOOLBAR_W,
+                                width >= PROVIDER_LABELS_W,
+                                overrides,
+                                provider,
+                                curseforge_blocked,
                                 sort,
                                 loader_filterable.then_some(loader),
                                 side_filterable.then_some(side),
@@ -542,9 +562,11 @@ impl Component for BrowserBody {
                                     }),
                             )
                             .maybe_child(pages.map(|pages| {
-                                Pagination::new(page, pages)
-                                    .enabled(!pending)
-                                    .into_element()
+                                rect()
+                                    .width(Size::fill())
+                                    .child(Pagination::new(page, pages).enabled(!pending))
+                                    // Nothing instead of an old count while a page is loading
+                                    .maybe_child((!pending).then(|| result_count(total)))
                             })),
                     ),
             )
@@ -555,109 +577,16 @@ impl Component for BrowserBody {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn header(
-    package_type: &str,
-    target: Option<(&'static str, String)>,
-    picker: Option<ClusterPicker>,
-    override_button: Option<OverrideButton>,
-    provider: State<ProviderId>,
-    curseforge_blocked: bool,
-    query: State<String>,
-    mut header_width: State<f32>,
-) -> impl IntoElement {
-    let measured = *header_width.read();
-    let show_provider_labels = measured == 0. || measured >= PROVIDER_LABELS_W;
-    let search_width = if measured == 0. || measured >= WIDE_SEARCH_W {
-        SEARCH_W
-    } else {
-        SEARCH_COMPACT_W
-    };
-
-    rect()
-        .horizontal()
-        .width(Size::fill())
-        .cross_align(Alignment::End)
-        .spacing(12.)
-        .content(Content::Flex)
-        .on_sized(move |event: Event<SizedEventData>| {
-            let w = event.data().area.width();
-            if (w - *header_width.peek()).abs() > 0.5 {
-                *header_width.write() = w;
-            }
-        })
-        .child(
-            rect()
-                .vertical()
-                .spacing(10.)
-                .child(
-                    label()
-                        .text(tf(
-                            "oneclient.browser.index.title",
-                            &[&type_title(package_type)],
-                        ))
-                        .font_size(text_size(32.))
-                        .font_weight(FontWeight::BOLD)
-                        .color(colors::fg_primary()),
-                )
-                .child(
-                    rect()
-                        .horizontal()
-                        .cross_align(Alignment::End)
-                        .spacing(8.)
-                        .maybe_child(match picker {
-                            Some(picker) => Some(picker.into_element()),
-                            // Without the picker the cluster is fixed so the same pill is read-only
-                            None => {
-                                target.map(|(verb, name)| target_pill(verb, &name).into_element())
-                            }
-                        })
-                        .maybe_child(override_button),
-                ),
-        )
-        .child(rect().width(Size::flex(1.0)))
-        .child(
-            SegmentedControl::new(provider)
-                .no_tint()
-                .segments(ProviderId::REMOTE_PROVIDERS.iter().map(move |provider| {
-                    let mut segment = Segment::new(*provider).icon(IconType::from(*provider));
-                    if curseforge_blocked && *provider == ProviderId::CurseForge {
-                        segment = segment
-                            .disabled(true)
-                            .tooltip(t("oneclient.browser.index.curseforge_blocked"));
-                    }
-                    if show_provider_labels {
-                        segment.label(provider.to_string())
-                    } else {
-                        segment
-                    }
-                }))
-                .into_element(),
-        )
-        .child(
-            TextInput::new(query)
-                .search()
-                .clearable()
-                .width(Size::px(search_width))
-                .placeholder(t("oneclient.browser.index.search"))
-                .leading(
-                    Icon::new(IconType::SearchMd)
-                        .size(14.)
-                        .color(colors::fg_secondary())
-                        .into_element(),
-                ),
-        )
-}
-
-/// Reads like the cluster dropdown next to it so a fixed target doesn't look like a missing control
+/// Reads like the cluster dropdown so a fixed target doesn't look like a missing control
 fn target_pill(verb: &'static str, name: &str) -> impl IntoElement {
     rect()
         .horizontal()
+        .width(Size::fill())
         .cross_align(Alignment::Center)
-        .height(Size::px(30.))
+        .height(Size::px(TOOLBAR_H))
         .spacing(6.)
-        .padding(Gaps::new_symmetric(0., 10.))
-        .corner_radius(rounded(6.))
+        .padding(Gaps::new_symmetric(0., 14.))
+        .corner_radius(pill())
         .background(colors::ghost_overlay())
         .child(
             label()
@@ -674,57 +603,95 @@ fn target_pill(verb: &'static str, name: &str) -> impl IntoElement {
         )
 }
 
+fn result_count(total: usize) -> impl IntoElement {
+    let text = if total == 1 {
+        "oneclient.browser.index.summary.one"
+    } else {
+        "oneclient.browser.index.summary"
+    };
+
+    rect()
+        .position(Position::new_absolute().left(0.).top(0.))
+        .height(Size::px(32.))
+        .main_align(Alignment::Center)
+        .interactive(false)
+        .child(
+            label()
+                .text(tf(text, &[&abbreviate_number(total as u64)]))
+                .font_size(text_size(13.))
+                .color(colors::fg_secondary()),
+        )
+}
+
+/// Where the results come from and how they are sorted, on two lines when there is little room
 #[allow(clippy::too_many_arguments)]
-fn results_toolbar(
-    total: usize,
-    current_page: usize,
-    pages: Option<usize>,
-    pending: bool,
+fn toolbar(
+    one_line: bool,
+    provider_labels: bool,
+    overrides: Option<OverrideButton>,
+    provider: State<ProviderId>,
+    curseforge_blocked: bool,
     sort: State<SearchSort>,
     loader: Option<State<Option<GameLoader>>>,
     side: Option<State<Option<SearchSide>>>,
     view_mode: State<ViewLayout>,
 ) -> impl IntoElement {
-    // Blank rather than a stale count while a page is in flight
-    let summary = match (pending, pages) {
-        (false, Some(pages)) => tf(
-            if total == 1 {
-                "oneclient.browser.index.summary.one"
-            } else {
-                "oneclient.browser.index.summary"
-            },
-            &[
-                &abbreviate_number(total as u64),
-                &(current_page + 1),
-                &pages,
-            ],
-        ),
-        _ => String::new(),
-    };
-
-    rect()
+    let source = rect()
         .horizontal()
-        .width(Size::fill())
         .cross_align(Alignment::Center)
         .spacing(8.)
-        .content(Content::Flex)
         .child(
-            label()
-                .text(summary)
-                .font_size(text_size(12.))
-                .color(colors::fg_primary().with_a(140)),
+            SegmentedControl::new(provider)
+                .no_tint()
+                .height(TOOLBAR_H)
+                .segments(ProviderId::REMOTE_PROVIDERS.iter().map(move |provider| {
+                    let mut segment = Segment::new(*provider).icon(IconType::from(*provider));
+                    if curseforge_blocked && *provider == ProviderId::CurseForge {
+                        segment = segment
+                            .disabled(true)
+                            .tooltip(t("oneclient.browser.index.curseforge_blocked"));
+                    }
+                    if provider_labels {
+                        segment.label(provider.to_string())
+                    } else {
+                        segment
+                    }
+                })),
         )
-        .child(rect().width(Size::flex(1.0)))
+        .maybe_child(overrides);
+    let order = rect()
+        .horizontal()
+        .cross_align(Alignment::Center)
+        .spacing(8.)
         .maybe_child(side.map(|side| SidePicker { side }))
         .maybe_child(loader.map(|loader| LoaderPicker { loader }))
         .child(SortPicker { sort })
         .child(
             SegmentedControl::new(view_mode)
-                .equal_width(30.)
+                .height(TOOLBAR_H)
+                .equal_width(32.)
                 .icon_size(15.)
                 .segment(Segment::new(ViewLayout::Grid).icon(IconType::DotsGrid))
                 .segment(Segment::new(ViewLayout::List).icon(IconType::LayoutTop)),
-        )
+        );
+
+    if one_line {
+        rect()
+            .horizontal()
+            .width(Size::fill())
+            .content(Content::Flex)
+            .cross_align(Alignment::Center)
+            .child(source)
+            .child(rect().width(Size::flex(1.0)))
+            .child(order)
+    } else {
+        rect()
+            .vertical()
+            .width(Size::fill())
+            .spacing(8.)
+            .child(source)
+            .child(order)
+    }
 }
 
 #[derive(PartialEq)]
@@ -744,8 +711,8 @@ impl Component for SortPicker {
             .map_or(t("oneclient.browser.index.sort.relevance"), |(_, l)| *l);
 
         Dropdown::new(selected, labels)
-            .width(Size::px(132.))
-            .height(Size::px(30.))
+            .width(Size::px(PICKER_W))
+            .height(Size::px(TOOLBAR_H))
             .leading(
                 Icon::new(IconType::Sliders04)
                     .size(13.)
@@ -776,8 +743,8 @@ impl Component for LoaderPicker {
             .map_or(t("oneclient.browser.index.loader.any"), |(_, l)| *l);
 
         Dropdown::new(selected, labels)
-            .width(Size::px(132.))
-            .height(Size::px(30.))
+            .width(Size::px(PICKER_W))
+            .height(Size::px(TOOLBAR_H))
             .on_select(move |idx: usize| {
                 if let Some((picked, _)) = loaders().get(idx) {
                     loader.set(*picked);
@@ -803,8 +770,8 @@ impl Component for SidePicker {
             .map_or(t("oneclient.browser.index.side.any"), |(_, l)| *l);
 
         Dropdown::new(selected, labels)
-            .width(Size::px(132.))
-            .height(Size::px(30.))
+            .width(Size::px(PICKER_W))
+            .height(Size::px(TOOLBAR_H))
             .tooltip(t("oneclient.browser.index.side.tooltip"))
             .on_select(move |idx: usize| {
                 if let Some((picked, _)) = sides().get(idx) {
@@ -832,68 +799,35 @@ fn version_name(metadata: &[VersionMetadata], cluster: &Cluster) -> String {
         .unwrap_or_else(|| cluster.mc_version.clone())
 }
 
-#[derive(PartialEq)]
-struct TypePicker {
+fn type_tabs(
     cluster_id: i64,
-    package_type: String,
+    current: &str,
     pick_cluster: bool,
-}
+    cluster: Option<&Cluster>,
+) -> Vec<TabItem> {
+    let datapacks = cluster.is_none_or(|c| supports_datapacks(&c.mc_version));
+    let mod_loader = cluster.is_none_or(|c| !c.lacks_mod_loader());
 
-impl Component for TypePicker {
-    fn render(&self) -> impl IntoElement {
-        let cluster_id = self.cluster_id;
-        let pick_cluster = self.pick_cluster;
-        let current = self.package_type.as_str();
-        let cluster = use_cluster(cluster_id);
-        let datapacks = cluster
-            .as_ref()
-            .is_none_or(|c| supports_datapacks(&c.mc_version));
-        let mod_loader = cluster.as_ref().is_none_or(|c| !c.lacks_mod_loader());
-
-        let tabs = browse_types()
-            .into_iter()
-            .filter(|(slug, _)| datapacks || *slug != DATAPACK_SLUG)
-            .filter(|(slug, _)| mod_loader || !LOADER_SLUGS.contains(slug))
-            .map(|(slug, title)| {
-                let active = slug == current;
-                let tab = TabItem::new(title, active);
-                if active {
-                    return tab;
-                }
-                let route = Route::Browser {
-                    cluster_id,
-                    package_type: slug.to_string(),
-                    pick_cluster,
-                };
-                tab.on_press(move |_| {
-                    let _ = RouterContext::get().push(route.clone());
-                })
-            });
-
-        rect()
-            .horizontal()
-            .width(Size::fill())
-            .height(Size::px(38.))
-            .cross_align(Alignment::Center)
-            .border(
-                Border::new()
-                    .fill(colors::component_border())
-                    .width(BorderWidth {
-                        top: 0.,
-                        right: 0.,
-                        bottom: 1.,
-                        left: 0.,
-                    }),
-            )
-            .child(
-                TabBar::new()
-                    .width(Size::auto())
-                    .height(Size::fill())
-                    .spacing(22.)
-                    .font_size(text_size(13.))
-                    .tabs(tabs),
-            )
-    }
+    browse_types()
+        .into_iter()
+        .filter(|(slug, _)| datapacks || *slug != DATAPACK_SLUG)
+        .filter(|(slug, _)| mod_loader || !LOADER_SLUGS.contains(slug))
+        .map(|(slug, title)| {
+            let active = slug == current;
+            let tab = TabItem::new(title, active);
+            if active {
+                return tab;
+            }
+            let route = Route::Browser {
+                cluster_id,
+                package_type: slug.to_string(),
+                pick_cluster,
+            };
+            tab.on_press(move |_| {
+                let _ = RouterContext::get().push(route.clone());
+            })
+        })
+        .collect()
 }
 
 /// The choice lives in the route so back and forward keep the cluster being browsed
@@ -911,40 +845,38 @@ impl Component for ClusterPicker {
         let selected = clusters
             .iter()
             .find(|c| c.id == self.cluster_id)
-            .map(|c| format!("{} · {}", c.name, version_name(&metadata, c)))
+            .map(|c| format!("{}, {}", c.name, version_name(&metadata, c)))
             .unwrap_or_else(|| t("oneclient.browser.index.select_version").to_string());
 
         let package_type = self.package_type.clone();
         let from_key = state_key(self.cluster_id, &package_type, true);
         let mut store = use_browser_state_store();
 
-        rect()
-            .margin(Gaps::new(4., 0., 0., 0.))
-            .child(ClusterPickerButton {
-                label: selected,
-                selected: Some(self.cluster_id),
-                only: None,
-                width: Size::px(240.),
-                height: 28.,
-                disabled: self.disabled,
-                on_pick: (move |cluster: Cluster| {
-                    let to_type = browsable_type(&package_type, &cluster);
-                    let carried = (to_type == package_type)
-                        .then(|| store.peek().get(&from_key).cloned())
-                        .flatten();
-                    if let Some(saved) = carried {
-                        store.write().insert(
-                            state_key(cluster.id, &to_type, true),
-                            BrowserUiState { page: 0, ..saved },
-                        );
-                    }
-                    replace_route(Route::Browser {
-                        cluster_id: cluster.id,
-                        package_type: to_type,
-                        pick_cluster: true,
-                    });
-                })
-                .into(),
+        ClusterPickerButton {
+            label: selected,
+            selected: Some(self.cluster_id),
+            only: None,
+            width: Size::fill(),
+            height: TOOLBAR_H,
+            disabled: self.disabled,
+            on_pick: (move |cluster: Cluster| {
+                let to_type = browsable_type(&package_type, &cluster);
+                let carried = (to_type == package_type)
+                    .then(|| store.peek().get(&from_key).cloned())
+                    .flatten();
+                if let Some(saved) = carried {
+                    store.write().insert(
+                        state_key(cluster.id, &to_type, true),
+                        BrowserUiState { page: 0, ..saved },
+                    );
+                }
+                replace_route(Route::Browser {
+                    cluster_id: cluster.id,
+                    package_type: to_type,
+                    pick_cluster: true,
+                });
             })
+            .into(),
+        }
     }
 }

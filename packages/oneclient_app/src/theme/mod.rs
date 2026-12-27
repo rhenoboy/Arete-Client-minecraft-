@@ -14,8 +14,17 @@ use colors::Palette;
 pub mod colors;
 
 pub const NAVBAR_HEIGHT_PX: f32 = 80.;
-pub const HOME_PADDING_PX: f32 = 48.;
-pub const DEFAULT_FONT: &str = "Poppins";
+/// Room left and right of a page
+pub const PAGE_PADDING_PX: f32 = 32.;
+/// Room between the window and the picture on Home
+pub const STAGE_MARGIN_PX: f32 = 12.;
+pub const STAGE_ROUNDING_PX: f32 = 30.;
+/// Height of the step in that picture for the menu
+pub const MENU_STEP_PX: f32 = 62.;
+/// Height of the step for the versions and the Play button
+pub const DOCK_STEP_PX: f32 = 104.;
+pub const DEFAULT_FONT: &str = "Google Sans Flex";
+const TITLE_FONT: &str = "Google Sans Flex Wide";
 pub const MONO_FONT: &str = "JetBrains Mono";
 pub const MINECRAFT_FONT: &str = "Minecraft";
 const PIXEL_BOOST_MAX: f32 = 2.5;
@@ -411,7 +420,7 @@ fn fill_missing_variants(themes: &mut Vec<Theme>) {
     }
 }
 
-/// The first built-in palette for the light or dark side (PolyGlass)
+/// The first built-in palette for the light or dark side
 fn builtin_colors<'a>(mut themes: impl Iterator<Item = &'a Theme>, light: bool) -> Palette {
     themes
         .find(|theme| theme.is_builtin() && theme.colors.light == light)
@@ -437,6 +446,16 @@ fn derived_variant(theme: &Theme, base: Palette, taken: impl Fn(&str) -> bool) -
 
 pub fn font() -> String {
     colors::active_theme().font.clone()
+}
+
+/// For big titles and version numbers. A theme with its own font uses that for titles too
+pub fn title_font() -> String {
+    let font = font();
+    if font == DEFAULT_FONT {
+        TITLE_FONT.to_string()
+    } else {
+        font
+    }
 }
 
 pub fn mono_font() -> String {
@@ -477,13 +496,16 @@ pub fn pixel_icon_size(size: f32, cells: f32) -> f32 {
     (size * scale / cells).round().max(1.) * cells / scale
 }
 
-pub fn wordmark(width: f32, height: f32, color: Color) -> Element {
+/// Width of `logo.svg` for every pixel of height
+pub const WORDMARK_ASPECT: f32 = 139.4 / 32.5;
+
+pub fn wordmark(height: f32, color: Color) -> Element {
     if colors::active_theme().pixel_icons {
         return label()
-            .text("ONECLIENT")
+            .text("arete")
             .font_family(font())
             .font_weight(FontWeight::BOLD)
-            .font_size(text_size(height * 0.83))
+            .font_size(text_size(height))
             .color(color)
             .into_element();
     }
@@ -492,32 +514,68 @@ pub fn wordmark(width: f32, height: f32, color: Color) -> Element {
         AppAssets::get_bytes("logo.svg").unwrap_or_default(),
     ))
     .show_loader(false)
-    .width(Size::px(width))
+    .width(Size::px(height * WORDMARK_ASPECT))
     .height(Size::px(height))
     .color(color)
     .into_element()
 }
 
+/// Below this scale a theme wants corners, so pills turn into normal rounded boxes
+const PILL_MIN_SCALE: f32 = 0.5;
+
+impl Theme {
+    /// `radius` made rounder. Small things get twice as round, big panels a bit less
+    pub fn rounded_px(&self, radius: f32) -> f32 {
+        (radius * 2.).min(radius * 1.5 + 4.) * self.radius_scale
+    }
+
+    /// Fully round ends, for buttons, tabs and other small controls
+    pub fn pill_px(&self) -> f32 {
+        if self.radius_scale < PILL_MIN_SCALE {
+            self.rounded_px(8.)
+        } else {
+            999.
+        }
+    }
+}
+
 pub fn rounded_px(radius: f32) -> f32 {
-    radius * colors::active_theme().radius_scale
+    colors::active_theme().rounded_px(radius)
 }
 
 pub fn rounded(radius: f32) -> CornerRadius {
     CornerRadius::new_all(rounded_px(radius))
 }
 
+pub fn pill() -> CornerRadius {
+    CornerRadius::new_all(colors::active_theme().pill_px())
+}
+
+/// A size in pixels that only a theme with corners makes smaller, for shapes that have to fit
+/// around something round
+pub fn soft_px(radius: f32) -> f32 {
+    radius * colors::active_theme().radius_scale.min(1.)
+}
+
 pub fn load_fonts() -> Vec<(Cow<'static, str>, Bytes)> {
-    const FONTS: [(&str, &str); 13] = [
-        (DEFAULT_FONT, "fonts/Poppins/Poppins-Bold.ttf"),
-        (DEFAULT_FONT, "fonts/Poppins/Poppins-BoldItalic.ttf"),
-        (DEFAULT_FONT, "fonts/Poppins/Poppins-SemiBold.ttf"),
-        (DEFAULT_FONT, "fonts/Poppins/Poppins-SemiBoldItalic.ttf"),
-        (DEFAULT_FONT, "fonts/Poppins/Poppins-Medium.ttf"),
-        (DEFAULT_FONT, "fonts/Poppins/Poppins-MediumItalic.ttf"),
-        (DEFAULT_FONT, "fonts/Poppins/Poppins-Regular.ttf"),
-        (DEFAULT_FONT, "fonts/Poppins/Poppins-Italic.ttf"),
-        (DEFAULT_FONT, "fonts/Poppins/Poppins-Light.ttf"),
-        (DEFAULT_FONT, "fonts/Poppins/Poppins-LightItalic.ttf"),
+    const FONTS: [(&str, &str); 8] = [
+        (
+            DEFAULT_FONT,
+            "fonts/GoogleSansFlex/GoogleSansFlex-Regular.ttf",
+        ),
+        (
+            DEFAULT_FONT,
+            "fonts/GoogleSansFlex/GoogleSansFlex-Medium.ttf",
+        ),
+        (
+            DEFAULT_FONT,
+            "fonts/GoogleSansFlex/GoogleSansFlex-SemiBold.ttf",
+        ),
+        (DEFAULT_FONT, "fonts/GoogleSansFlex/GoogleSansFlex-Bold.ttf"),
+        (
+            TITLE_FONT,
+            "fonts/GoogleSansFlex/GoogleSansFlex-WideBold.ttf",
+        ),
         (MONO_FONT, "fonts/JetBrainsMono/JetBrainsMonoVariable.ttf"),
         (MINECRAFT_FONT, "fonts/Minecraft/Minecraft-Regular.otf"),
         (MINECRAFT_FONT, "fonts/Minecraft/Minecraft-Bold.otf"),

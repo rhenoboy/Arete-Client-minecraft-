@@ -5,11 +5,13 @@ use crate::hooks::use_search_target;
 use crate::i18n::t;
 use crate::keyboard_shortcuts::app_shortcut;
 use crate::platform::type_line_break;
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, pill, rounded, text_size};
 use crate::ui::clamp_to_window;
 
 const GAP_VERT: f32 = 8.0;
-const GAP_HORI: f32 = 12.0;
+const GAP_HORI: f32 = 16.0;
+/// For text of more than one line, where round ends would cut into the text
+const BOX_ROUNDING: f32 = 9.;
 
 const EXPANDED_WIDTH: f32 = 440.;
 const EXPANDED_HEIGHT: f32 = 180.;
@@ -17,11 +19,11 @@ const EXPANDED_HEIGHT: f32 = 180.;
 fn text_input(value: impl Into<WritableSetter<String>>) -> Input {
     Input::new(value)
         .padding(Gaps::new_symmetric(GAP_VERT, GAP_HORI))
-        .corner_radius(rounded(8.))
-        .background(colors::component_bg())
-        .focus_background(colors::component_bg_pressed())
-        .border_fill(colors::component_border())
-        .focus_border_fill(colors::component_border_pressed())
+        .corner_radius(pill())
+        .background(colors::ghost_overlay())
+        .focus_background(colors::ghost_overlay_hover())
+        .border_fill(Color::TRANSPARENT)
+        .focus_border_fill(colors::brand())
         .color(colors::fg_primary())
         .placeholder_color(colors::fg_secondary())
 }
@@ -145,7 +147,11 @@ impl TextInput {
     }
 
     pub fn multiline(mut self, multiline: bool) -> Self {
-        self.input = self.input.multiline(multiline);
+        self.input = self.input.multiline(multiline).corner_radius(if multiline {
+            rounded(BOX_ROUNDING)
+        } else {
+            pill()
+        });
         self.multiline = multiline;
         self
     }
@@ -322,9 +328,7 @@ impl Component for TextInput {
         card.style_mut().clone_from(&self.style);
 
         let sizer = self.max_grow.map(|max| {
-            card = card
-                .clone()
-                .height(Size::px(text_height().ceil().min(max)));
+            card = card.clone().height(Size::px(text_height().ceil().min(max)));
 
             let text = self.value.read().clone();
             rect()
@@ -387,7 +391,7 @@ impl Component for TextInput {
                 .on_close(move |_| expanded.set(false))
                 .child(
                     rect()
-                        .corner_radius(rounded(8.))
+                        .corner_radius(rounded(BOX_ROUNDING))
                         .shadow(Shadow::from((
                             0.,
                             8.,
@@ -399,6 +403,7 @@ impl Component for TextInput {
                             self.input
                                 .clone()
                                 .multiline(true)
+                                .corner_radius(rounded(BOX_ROUNDING))
                                 .on_pre_key_down(line_break_on_enter())
                                 .auto_focus(true)
                                 .width(Size::px(EXPANDED_WIDTH))
@@ -525,9 +530,7 @@ mod tests {
     }
 
     fn paragraphs(test: &TestingRunner) -> Vec<Area> {
-        test.find_many(|node, element| {
-            Paragraph::try_downcast(element).map(|_| node.layout().area)
-        })
+        test.find_many(|node, element| Paragraph::try_downcast(element).map(|_| node.layout().area))
     }
 
     fn input_height(test: &TestingRunner) -> f32 {
@@ -605,11 +608,7 @@ mod tests {
         assert!((paragraphs(&test)[1].max_y() - 114.).abs() <= 1.);
 
         for _ in 0..25 {
-            press(
-                &mut test,
-                Key::Named(NamedKey::ArrowUp),
-                Modifiers::empty(),
-            );
+            press(&mut test, Key::Named(NamedKey::ArrowUp), Modifiers::empty());
         }
         assert_eq!(paragraphs(&test)[1].min_y(), 0.);
         enter(&mut test, Modifiers::SHIFT);

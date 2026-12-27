@@ -16,7 +16,7 @@ use crate::i18n::{t, tf};
 use crate::layout::cluster_content;
 use crate::routes::Route;
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::{border_all_color, fmt_date};
+use crate::ui::fmt_date;
 use crate::utils::format_size;
 
 use super::cluster_not_found;
@@ -304,20 +304,12 @@ impl Component for WorldCard {
             card.height(Size::px(WORLD_ROWS.grid))
                 .spacing(11.)
                 .padding(Gaps::new_all(GRID_PAD))
-                .corner_radius(rounded(6.))
+                .corner_radius(rounded(10.))
                 .background(if hovering {
                     colors::component_bg_hover()
                 } else {
                     colors::component_bg()
                 })
-                .border(border_all_color(
-                    1.,
-                    if hovering {
-                        colors::component_border_hover()
-                    } else {
-                        colors::component_border()
-                    },
-                ))
                 .overflow(Overflow::Clip)
                 .on_pointer_enter(move |_| hovered.set(true))
                 .on_pointer_leave(move |_| hovered.set(false))
@@ -328,8 +320,8 @@ impl Component for WorldCard {
             card.height(Size::px(WORLD_ROWS.list))
                 .spacing(12.)
                 .padding(Gaps::new_all(LIST_PAD))
-                .corner_radius(rounded(8.))
-                .background(colors::card())
+                .corner_radius(rounded(10.))
+                .background(colors::component_bg())
                 .child(icon)
                 .child(text)
                 .child(meta_size(size.unwrap_or_default()))

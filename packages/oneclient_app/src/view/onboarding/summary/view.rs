@@ -1,13 +1,13 @@
 use freya::prelude::*;
-use freya::router::RouterContext;
 
-use crate::components::{ART_PREVIEW_EDGE, Button, DynamicArt, Icon, IconType, ScrollArea};
+use crate::components::{ART_PREVIEW_EDGE, DynamicArt, Icon, IconType, ScrollArea};
 use crate::hooks::ClusterBundles;
 use crate::i18n::{t, tf};
 use crate::routes::Route;
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::border_all_color;
-use crate::view::onboarding::{onboarding_illustration, onboarding_slide, step_heading};
+use crate::view::onboarding::{
+    StepPicture, back_button, nav_button, nav_row, onboarding_slide, picture_column, step_heading,
+};
 
 pub(super) struct SummaryView<'a> {
     pub items: &'a [ClusterBundles],
@@ -62,7 +62,7 @@ pub(super) fn summary_view(
         })
         .collect();
 
-    let migration_section: Element = match migration {
+    let migration_section = match migration {
         Some((source, folder, target)) => {
             let mut rows = vec![
                 summary_line(t("oneclient.onboarding.summary.migration.from"), &source),
@@ -74,14 +74,16 @@ pub(super) fn summary_view(
                     &target,
                 ));
             }
-            summary_section(
-                t("oneclient.onboarding.summary.migration.title"),
-                None,
-                rows,
+            Some(
+                summary_section(
+                    t("oneclient.onboarding.summary.migration.title"),
+                    None,
+                    rows,
+                )
+                .into_element(),
             )
-            .into_element()
         }
-        None => rect().into_element(),
+        None => None,
     };
 
     let failed = failure.is_some();
@@ -100,6 +102,7 @@ pub(super) fn summary_view(
             ScrollArea::new()
                 .width(Size::fill())
                 .height(Size::flex(1.0))
+                .scrollbar_gutter(true)
                 .spacing(20.)
                 .child(summary_section(
                     t("oneclient.onboarding.summary.general.title"),
@@ -112,7 +115,7 @@ pub(super) fn summary_view(
                         ),
                     ],
                 ))
-                .child(migration_section)
+                .append_children(migration_section)
                 .child(summary_section(
                     t("oneclient.onboarding.summary.accessibility.title"),
                     None,
@@ -165,14 +168,7 @@ pub(super) fn summary_view(
                 .width(Size::fill())
                 .height(Size::fill())
                 .content(Content::Flex)
-                .child(
-                    rect()
-                        .width(Size::flex(1.0))
-                        .height(Size::fill())
-                        .center()
-                        .padding(Gaps::new_all(48.))
-                        .child(onboarding_illustration(IconType::OnboardingComplete)),
-                )
+                .child(picture_column(StepPicture::new("backgrounds/ice.jpg")))
                 .child(
                     rect()
                         .vertical()
@@ -184,36 +180,19 @@ pub(super) fn summary_view(
                 ),
         ))
         .child(
-            rect()
-                .horizontal()
-                .width(Size::fill())
-                .main_align(Alignment::End)
-                .cross_align(Alignment::Center)
-                .spacing(12.)
-                .padding(Gaps::new(0., 40., 32., 40.))
+            nav_row()
                 .child(if failed {
-                    Button::new()
+                    nav_button()
                         .secondary()
-                        .width(Size::px(180.))
                         .enabled(ready && !finishing)
                         .on_press(on_continue)
                         .text(t("oneclient.onboarding.summary.continue_anyway"))
-                        .into_element()
                 } else {
-                    Button::new()
-                        .secondary()
-                        .width(Size::px(128.))
-                        .enabled(!finishing)
-                        .on_press(move |_| {
-                            let _ = RouterContext::get().replace(Route::OnboardingPreferences {});
-                        })
-                        .text(t("oneclient.common.back"))
-                        .into_element()
+                    back_button(Route::OnboardingPreferences {}).enabled(!finishing)
                 })
                 .child(
-                    Button::new()
+                    nav_button()
                         .primary()
-                        .width(Size::px(160.))
                         .enabled(ready && !finishing)
                         .on_press(on_finish)
                         .text(if failed {
@@ -221,7 +200,7 @@ pub(super) fn summary_view(
                         } else {
                             t("oneclient.onboarding.summary.finish")
                         })
-                        .child(Icon::new(IconType::Check).size(16.)),
+                        .child(Icon::new(IconType::Check).size(17.)),
                 ),
         )
         .child(prefetch_art(items))
@@ -234,8 +213,7 @@ fn failure_notice(reason: &str) -> Element {
         .spacing(4.)
         .padding(Gaps::new_all(14.))
         .corner_radius(rounded(12.))
-        .background(colors::danger().with_a(26))
-        .border(border_all_color(1., colors::danger().with_a(128)))
+        .background(colors::danger().with_a(38))
         .child(
             label()
                 .text(t("oneclient.onboarding.summary.failure.title"))
@@ -298,9 +276,8 @@ fn summary_section(title: &str, note: Option<&str>, rows: Vec<Element>) -> impl 
                 .width(Size::fill())
                 .spacing(2.)
                 .corner_radius(rounded(12.))
-                .background(colors::page_elevated())
-                .border(border_all_color(1., colors::component_border()))
-                .padding(Gaps::new_symmetric(6., 4.))
+                .background(colors::ghost_overlay())
+                .padding(Gaps::new_symmetric(8., 8.))
                 .children(rows),
         )
         .into_element()

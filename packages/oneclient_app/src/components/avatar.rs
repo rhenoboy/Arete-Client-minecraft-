@@ -4,7 +4,7 @@ use freya::engine::prelude::{Paint, SkData, SkImage, raster_n32_premul};
 use freya::prelude::*;
 
 use crate::hooks::use_player_skin;
-use crate::theme::rounded;
+use crate::theme::{pill, rounded};
 
 const AVATAR_SIZE: f32 = 32.;
 const FACE: f32 = 8.;
@@ -70,7 +70,7 @@ impl Component for Avatar {
             }
         };
 
-        let radius = rounded(self.radius.unwrap_or(self.size / 4.));
+        let radius = self.radius.map_or_else(pill, rounded);
         let mut nudge = use_state(|| (0f32, 0f32));
         let inset = (self.size - face) / 2.;
         let (dx, dy) = *nudge.read();

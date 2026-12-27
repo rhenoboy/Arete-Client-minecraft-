@@ -13,7 +13,7 @@ use oneclient_common::paths;
 use super::manifest;
 use super::paths::artifact_absolute_path;
 
-const STAGING_SUFFIX: &str = ".oneclient-tmp";
+const STAGING_SUFFIX: &str = ".arete-tmp";
 
 pub(crate) fn shares_content(cluster: &ClusterRow, content_type: ContentType) -> bool {
     content_type.is_global() && crate::modpacks::shares_game_dir(cluster)

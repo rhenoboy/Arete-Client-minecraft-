@@ -22,7 +22,6 @@ impl Component for SettingsDeveloper {
         let defaults = LauncherSettings::default();
         let dispatch = use_dispatch();
         let lines_dispatch = dispatch.clone();
-        let nightly_dispatch = dispatch.clone();
 
         let log_debug = use_state({
             let v = settings.log_debug;
@@ -54,20 +53,6 @@ impl Component for SettingsDeveloper {
                 return;
             };
             lines_dispatch.edit_settings(|settings| settings.live_log_lines = lines as usize);
-        });
-
-        let nightly_bundles = use_state({
-            let v = settings.nightly_bundles;
-            move || v
-        });
-        let mut first_nightly = use_state(|| true);
-        use_side_effect(move || {
-            let enabled = *nightly_bundles.read();
-            if *first_nightly.peek() {
-                first_nightly.set(false);
-                return;
-            }
-            nightly_dispatch.set_nightly_bundles(enabled);
         });
 
         let browser_compat = use_browser_compat();
@@ -107,16 +92,6 @@ impl Component for SettingsDeveloper {
                         .width(Size::px(110.)),
                     log_lines,
                     defaults.live_log_lines.to_string(),
-                ),
-            ))
-            .child(settings_row(
-                IconType::Sliders04,
-                t("oneclient.settings.developer.nightly_bundles.title"),
-                t("oneclient.settings.developer.nightly_bundles.description"),
-                resettable(
-                    toggle(nightly_bundles),
-                    nightly_bundles,
-                    defaults.nightly_bundles,
                 ),
             ))
             .child(settings_row(
@@ -166,17 +141,6 @@ inventory::submit! {
         title: "oneclient.settings.developer.live_log_lines.title",
         description: "oneclient.settings.developer.live_log_lines.description",
         keywords: &["log", "memory", "lines", "ram", "game log"],
-        route: Route::SettingsDeveloper {},
-    }
-}
-
-inventory::submit! {
-    SearchItem {
-        id: "developer.nightly_bundles",
-        icon: IconType::Sliders04,
-        title: "oneclient.settings.developer.nightly_bundles.title",
-        description: "oneclient.layout.search.developer.nightly_bundles.description",
-        keywords: &["nightly", "stable", "bundles", "channel", "datastorage"],
         route: Route::SettingsDeveloper {},
     }
 }

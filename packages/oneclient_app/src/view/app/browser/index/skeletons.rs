@@ -3,7 +3,6 @@ use super::*;
 use freya::animation::{AnimNum, Ease, Function, OnCreation, OnFinish, use_animation};
 
 use crate::theme::{colors, rounded};
-use crate::ui::border_all_color;
 
 fn skeleton_block(width: Size, height: f32) -> impl IntoElement {
     rect()
@@ -36,9 +35,8 @@ impl Component for SkeletonCard {
             .vertical()
             .width(Size::flex(1.0))
             .height(Size::px(CARD_H))
-            .corner_radius(rounded(8.))
+            .corner_radius(rounded(12.))
             .background(colors::component_bg())
-            .border(border_all_color(1., colors::component_border()))
             .overflow(Overflow::Clip)
             .opacity(pulse)
             .child(skeleton_block(Size::fill(), BANNER_H))
@@ -47,7 +45,7 @@ impl Component for SkeletonCard {
                     .position(
                         Position::new_absolute()
                             .top(BANNER_H - CARD_ICON + CARD_ICON_OVERHANG)
-                            .left(14.),
+                            .left(16.),
                     )
                     .layer(Layer::Relative(7))
                     .child(skeleton_block(Size::px(CARD_ICON), CARD_ICON)),
@@ -57,14 +55,14 @@ impl Component for SkeletonCard {
                     .vertical()
                     .width(Size::fill())
                     .height(Size::flex(1.0))
-                    .padding(Gaps::new(CARD_ICON_OVERHANG + 6., 14., 12., 14.))
+                    .padding(Gaps::new(CARD_ICON_OVERHANG + 8., 16., 14., 16.))
                     .spacing(6.)
                     .child(skeleton_block(Size::percent(60.), 14.))
                     .child(skeleton_block(Size::percent(85.), 10.))
                     .child(skeleton_block(Size::fill(), 10.))
                     .child(skeleton_block(Size::percent(70.), 10.))
                     .child(rect().width(Size::fill()).height(Size::flex(1.0)))
-                    .child(skeleton_block(Size::px(76.), 28.)),
+                    .child(skeleton_block(Size::px(80.), 30.)),
             )
     }
 }
@@ -81,10 +79,9 @@ impl Component for SkeletonListRow {
             .height(Size::px(LIST_ROW_H))
             .cross_align(Alignment::Center)
             .spacing(12.)
-            .padding(Gaps::new_all(10.))
-            .corner_radius(rounded(8.))
+            .padding(Gaps::new_all(16.))
+            .corner_radius(rounded(12.))
             .background(colors::component_bg())
-            .border(border_all_color(1., colors::component_border()))
             .opacity(pulse)
             .child(skeleton_block(Size::px(48.), 48.))
             .child(

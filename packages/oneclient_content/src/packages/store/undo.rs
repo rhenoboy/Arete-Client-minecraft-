@@ -240,7 +240,7 @@ fn has_unexpected_copy(
     })
 }
 
-const UNDO_SUFFIX: &str = ".oneclient-undo";
+const UNDO_SUFFIX: &str = ".arete-undo";
 
 /// `.<name>.oneclient-undo` so a forced exit leaves a name recovery can reverse
 fn staging_path(original: &Path) -> PathBuf {

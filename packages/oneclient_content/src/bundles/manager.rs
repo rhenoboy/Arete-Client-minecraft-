@@ -111,7 +111,8 @@ impl BundlesManager {
     #[tracing::instrument(skip_all)]
     pub async fn sync(self: &Arc<Self>, ctx: &ContentCtx) -> ContentResult<bool> {
         let synced = self.sync_catalog(ctx).await;
-        self.incomplete.store(!matches!(synced, Ok(Some(_))), Ordering::Release);
+        self.incomplete
+            .store(!matches!(synced, Ok(Some(_))), Ordering::Release);
         Ok(synced?.unwrap_or(false))
     }
 
@@ -410,11 +411,15 @@ impl BundlesManager {
     async fn fetch_manifest(ctx: &ContentCtx) -> ContentResult<Option<FetchedManifest>> {
         let manifest_path = paths::bundles_dir()?.join("metadata.json");
         let config = ctx.net.config();
-        let channel = if config.nightly_bundles { "nightly" } else { "stable" };
+        let channel = if config.nightly_bundles {
+            "nightly"
+        } else {
+            "stable"
+        };
         // One cache file for both channels: a switch sends the other channel's
         // ETag, misses, and resyncs the catalog onto the new channel's paths
         let url = format!(
-            "{}/oneclient/bundles/{channel}/metadata.json",
+            "{}/arete/bundles/{channel}/metadata.json",
             config.meta_url_base
         );
 
@@ -610,9 +615,8 @@ mod tests {
         *bundles.manifest.write().await =
             serde_json::from_str(r#"{"versions":{},"modrinthVersions":{"1.21.11":"zSLSxmnP"}}"#)
                 .unwrap();
-        let cluster = |mc_version| {
-            crate::packages::store::tests::cluster(GameLoader::Fabric, mc_version)
-        };
+        let cluster =
+            |mc_version| crate::packages::store::tests::cluster(GameLoader::Fabric, mc_version);
 
         let known = bundles.download_meta(&cluster("1.21.11")).await;
         assert_eq!(known.reason, Some(DownloadReason::Modpack));

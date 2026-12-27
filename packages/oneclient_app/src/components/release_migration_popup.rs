@@ -14,7 +14,8 @@ use oneclient_content::packages::{CachedPackageMeta, ProviderId};
 
 use crate::components::cluster_menu::cluster_title;
 use crate::components::{
-    Button, Dropdown, DynamicArt, Icon, IconType, OverlayPopup, ScrollArea, checkbox_labeled,
+    Button, DIALOG_RADIUS, Dropdown, DynamicArt, Icon, IconType, OverlayPopup, ScrollArea,
+    check_mark, checkbox_labeled, dialog_picture, dialog_picture_radius,
 };
 use crate::hooks::{
     loaded_image, package_meta_batch, use_cached_image, use_dispatch, use_game_snapshot,
@@ -23,7 +24,7 @@ use crate::hooks::{
 use crate::i18n::{t, tf};
 use crate::routes::Route;
 use crate::state::{MigrationDirection, ReleaseMigrationPrompt, ReleasePlanState};
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, pill, rounded, text_size, title_font};
 use crate::ui::{ImageFallbackExt, border_all_color};
 use crate::utils::format_size;
 
@@ -31,7 +32,6 @@ const DIALOG_W: f32 = 1020.;
 const DIALOG_H: f32 = 616.;
 const ART_W: f32 = 368.;
 const ROW_ICON: f32 = 32.;
-const CHECK_SIZE: f32 = 24.;
 const SKIPPED_ICON: f32 = 20.;
 const SKIPPED_NAME_W: f32 = 168.;
 const REQUIRED_BY_W: f32 = 190.;
@@ -73,9 +73,8 @@ fn blocked_by_route(route: &Route) -> bool {
             | Route::Relocating {}
             | Route::OnboardingWelcome {}
             | Route::OnboardingLocation {}
-            | Route::OnboardingTerms {}
+            | Route::OnboardingDetect {}
             | Route::OnboardingMigration {}
-            | Route::OnboardingLanguage {}
             | Route::OnboardingAccount {}
             | Route::OnboardingPreferences {}
             | Route::OnboardingBundlePicker {}
@@ -228,7 +227,7 @@ fn dialog(
         .max_width(Size::window_percent(95.))
         .max_height(Size::window_percent(92.))
         .overflow(Overflow::Clip)
-        .corner_radius(rounded(18.))
+        .corner_radius(rounded(DIALOG_RADIUS))
         .background(colors::page_elevated())
         .border(border_all_color(1., colors::component_border()))
         .shadow(Shadow::from((
@@ -239,7 +238,7 @@ fn dialog(
             Color::from_argb(160, 0, 0, 0),
         )))
         .content(Content::Flex)
-        .child(art_panel(prompt, plan, &excluded.read()))
+        .child(dialog_picture(art_panel(prompt, plan, &excluded.read())))
         .child(content_panel(
             prompt,
             plan,
@@ -278,6 +277,7 @@ fn art_panel(
     rect()
         .width(Size::px(ART_W))
         .height(Size::fill())
+        .corner_radius(dialog_picture_radius())
         .overflow(Overflow::Clip)
         .background(colors::page())
         .maybe_child(art.map(|art| {
@@ -311,6 +311,7 @@ fn art_panel(
                             label()
                                 .text(cluster_title(target))
                                 .font_size(text_size(32.))
+                                .font_family(title_font())
                                 .font_weight(FontWeight::BOLD)
                                 .max_lines(1)
                                 .color(Color::WHITE),
@@ -663,20 +664,12 @@ fn tab_pill(text: String, active: bool, mut on_press: impl FnMut() + 'static) ->
         .height(Size::px(34.))
         .padding(Gaps::new_symmetric(0., 13.))
         .center()
-        .corner_radius(rounded(8.))
+        .corner_radius(pill())
         .background(if active {
             colors::brand()
         } else {
-            Color::TRANSPARENT
+            colors::ghost_overlay()
         })
-        .border(border_all_color(
-            1.,
-            if active {
-                colors::brand()
-            } else {
-                colors::component_border()
-            },
-        ))
         .cursor(CursorIcon::Pointer)
         .a11y_focusable(true)
         .a11y_role(AccessibilityRole::Tab)
@@ -764,6 +757,7 @@ fn package_list(
     let mut scroll = ScrollArea::new()
         .width(Size::fill())
         .height(Size::flex(1.))
+        .scrollbar_gutter(true)
         .spacing(0.);
 
     let mut has_content = !rows.is_empty();
@@ -1000,7 +994,6 @@ fn section_header(
         .padding(Gaps::new_symmetric(0., 12.))
         .corner_radius(rounded(8.))
         .background(colors::ghost_overlay())
-        .border(border_all_color(1., colors::component_border()).alignment(BorderAlignment::Inner))
         .cursor(CursorIcon::Pointer)
         .on_press(move |_| state.toggle())
         .child(Icon::new(icon).size(16.).color(colors::fg_secondary()))
@@ -1275,8 +1268,7 @@ fn footer(
         .content(Content::Flex)
         .cross_align(Alignment::Center)
         .spacing(12.)
-        .padding(Gaps::new(16., 24., 16., 24.))
-        .background(colors::page())
+        .padding(Gaps::new(14., 24., 20., 24.))
         .child(
             label()
                 .text(summary)
@@ -1421,7 +1413,7 @@ impl Component for MigrationRow {
                     .font_size(text_size(12.))
                     .color(colors::fg_secondary())
             }))
-            .child(check_box(selected))
+            .child(check_mark(selected))
     }
 }
 
@@ -1431,39 +1423,10 @@ fn placeholder_icon() -> impl IntoElement {
         .height(Size::px(ROW_ICON))
         .center()
         .corner_radius(rounded(8.))
-        .border(border_all_color(1., colors::component_border()).alignment(BorderAlignment::Inner))
+        .background(colors::ghost_overlay())
         .child(
             Icon::new(IconType::DotsGrid)
                 .size(14.)
                 .color(colors::fg_secondary()),
         )
-}
-
-fn check_box(checked: bool) -> impl IntoElement {
-    rect()
-        .width(Size::px(CHECK_SIZE))
-        .height(Size::px(CHECK_SIZE))
-        .center()
-        .corner_radius(rounded(6.))
-        .background(if checked {
-            colors::brand()
-        } else {
-            Color::TRANSPARENT
-        })
-        .border(
-            border_all_color(
-                1.,
-                if checked {
-                    colors::brand()
-                } else {
-                    colors::component_border()
-                },
-            )
-            .alignment(BorderAlignment::Inner),
-        )
-        .maybe_child(checked.then(|| {
-            Icon::new(IconType::Check)
-                .size(14.)
-                .color(colors::on_brand())
-        }))
 }

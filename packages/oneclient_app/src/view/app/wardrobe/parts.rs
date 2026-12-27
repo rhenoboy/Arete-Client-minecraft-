@@ -489,7 +489,7 @@ impl Component for WardrobeCard {
             .height(Size::fill())
             .content(Content::Flex)
             .corner_radius(rounded(12.))
-            .background(colors::page_elevated())
+            .background(colors::panel())
             .overflow(Overflow::Clip)
             .opacity(if enabled { 1. } else { 0.5 })
             .cursor(if enabled {
@@ -1232,7 +1232,11 @@ impl WebpPlayer {
             || size.height > edge
             || info.compute_min_byte_size() as u64 > oneclient_core::images::MAX_DECODE_ALLOC
         {
-            tracing::warn!("refused to play a {}x{} animated preview", size.width, size.height);
+            tracing::warn!(
+                "refused to play a {}x{} animated preview",
+                size.width,
+                size.height
+            );
             return None;
         }
         let frames = codec.get_frame_count().max(1);

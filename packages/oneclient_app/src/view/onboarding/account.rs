@@ -1,14 +1,15 @@
 use freya::prelude::*;
-use oneclient_auth::MinecraftAccount;
+use oneclient_auth::{MinecraftAccount, sign_in_available};
 
 use crate::components::{Avatar, Button, Icon, IconType, use_microsoft_login};
-use crate::hooks::{try_default_account, use_current_account};
+use crate::hooks::{
+    has_migration_data, try_default_account, use_current_account, use_migration,
+    use_onboarding_selection,
+};
 use crate::i18n::t;
 use crate::routes::Route;
 use crate::theme::{colors, text_size};
-use crate::view::onboarding::{
-    onboarding_illustration, onboarding_nav, onboarding_page, step_heading,
-};
+use crate::view::onboarding::{StepPicture, onboarding_nav, onboarding_page, step_heading};
 
 #[derive(PartialEq)]
 pub struct OnboardingAccount;
@@ -27,10 +28,15 @@ impl Component for OnboardingAccount {
             .spacing(24.)
             .child(step_heading(
                 t("oneclient.onboarding.account.title"),
-                t("oneclient.onboarding.account.subtitle"),
+                if sign_in_available() {
+                    t("oneclient.onboarding.account.subtitle")
+                } else {
+                    t("oneclient.onboarding.account.unavailable")
+                },
             ))
             .child(match &account {
                 Some(account) => account_preview(account).into_element(),
+                None if !sign_in_available() => rect().into_element(),
                 None => {
                     let start = msa.clone();
                     sign_in_card(msa.pending, msa.error.clone(), move |_| start.start())
@@ -39,13 +45,20 @@ impl Component for OnboardingAccount {
             })
             .into_element();
 
+        let picks_location = *use_onboarding_selection().picks_location.read();
+        let back = if has_migration_data(&use_migration()) {
+            Route::OnboardingMigration {}
+        } else {
+            super::first_step_back(picks_location)
+        };
+
         let page = onboarding_page(
-            onboarding_illustration(IconType::OnboardingAccount),
+            StepPicture::new("backgrounds/jungle.jpg"),
             content,
             onboarding_nav(
-                Some(Route::OnboardingLanguage {}),
+                Some(back),
                 Route::OnboardingBundlePicker {},
-                has_account,
+                has_account || !sign_in_available(),
             ),
         );
 

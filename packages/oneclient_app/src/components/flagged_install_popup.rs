@@ -70,7 +70,7 @@ fn dialog(prompt: FlaggedInstallPrompt, dispatch: crate::Actions) -> impl IntoEl
         .overflow(Overflow::Clip)
         .spacing(SECTION_GAP)
         .padding(Gaps::new_all(DIALOG_PADDING))
-        .corner_radius(rounded(14.))
+        .corner_radius(rounded(16.))
         .background(colors::card())
         .border(border_all_color(1., colors::component_border()))
         .child(
@@ -218,7 +218,6 @@ fn alternative_row(
         .padding(Gaps::new_symmetric(0., 8.))
         .corner_radius(rounded(8.))
         .background(colors::component_bg())
-        .border(border_all_color(1., colors::component_border()))
         .child(icon)
         .child(
             rect()
@@ -265,7 +264,6 @@ pub(crate) fn explanation_panel(markdown: String) -> impl IntoElement {
         .padding(Gaps::new_all(12.))
         .corner_radius(rounded(8.))
         .background(colors::component_bg())
-        .border(border_all_color(1., colors::component_border()))
         .child(
             Markdown::new(markdown)
                 .width(Size::fill())

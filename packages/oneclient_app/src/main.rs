@@ -78,7 +78,9 @@ impl App for OneClientApp {
                         // it early leaves `syncing_bundles` stuck disabling every launch button
                         Ok(()) => {
                             startup.sync_bundles();
-                            startup.start_cloud_sync();
+                            if !oneclient_common::consent::declined() {
+                                startup.start_cloud_sync();
+                            }
                             Actions::check_sessions();
                             microsoft_java::spawn_auto_install();
                         }
@@ -327,7 +329,7 @@ fn main() {
         // Closing to the background leaves no windows, every real exit goes through `platform::quit`
         .with_exit_on_close(false)
         .with_gpu_resource_cache_limit(
-            std::env::var("ONECLIENT_GPU_CACHE_BYTES")
+            std::env::var("ARETE_GPU_CACHE_BYTES")
                 .ok()
                 .and_then(|v| v.parse::<usize>().ok())
                 .unwrap_or(128 * 1024 * 1024),

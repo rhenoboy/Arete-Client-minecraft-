@@ -1,9 +1,9 @@
 use freya::prelude::*;
 
-use crate::components::ScrollArea;
+use crate::components::{ScrollArea, page_title};
 use crate::hooks::{try_global_analytics, use_global_analytics};
 use crate::i18n::t;
-use crate::theme::{colors, text_size};
+use crate::theme::{PAGE_PADDING_PX, colors, text_size};
 use crate::ui::centered_note;
 use crate::view::app::{analytics_body, analytics_placeholder};
 
@@ -36,7 +36,7 @@ impl Component for Stats {
                         rect()
                             .vertical()
                             .width(Size::fill())
-                            .padding(Gaps::new(0., 40., 40., 40.))
+                            .padding(Gaps::new(4., PAGE_PADDING_PX, 24., PAGE_PADDING_PX))
                             .spacing(24.)
                             .child(header())
                             .child(body),
@@ -49,13 +49,7 @@ fn header() -> Element {
     rect()
         .vertical()
         .spacing(2.)
-        .child(
-            label()
-                .text(t("oneclient.stats.title"))
-                .font_size(text_size(32.))
-                .font_weight(FontWeight::BOLD)
-                .color(colors::fg_primary()),
-        )
+        .child(page_title(t("oneclient.stats.title")))
         .child(
             label()
                 .text(t("oneclient.stats.description"))

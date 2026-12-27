@@ -11,7 +11,6 @@ use crate::i18n::t;
 use crate::invalidate_java_queries;
 use crate::layout::SearchItem;
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::border_all_color;
 use crate::view::app::settings::section_header;
 
 #[derive(PartialEq)]
@@ -136,7 +135,7 @@ fn runtimes_table(
             .width(Size::fill())
             .padding(Gaps::new_symmetric(16., 16.))
             .corner_radius(rounded(12.))
-            .background(colors::page_elevated())
+            .background(colors::panel())
             .child(
                 label()
                     .text(t("oneclient.settings.java.empty"))
@@ -150,8 +149,7 @@ fn runtimes_table(
         .vertical()
         .width(Size::fill())
         .corner_radius(rounded(12.))
-        .background(colors::page_elevated())
-        .border(border_all_color(1., colors::component_border()))
+        .background(colors::panel())
         .overflow(Overflow::Clip)
         .child(table_header());
 

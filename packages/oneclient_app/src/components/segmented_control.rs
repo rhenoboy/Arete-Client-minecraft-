@@ -2,7 +2,7 @@ use freya::prelude::*;
 
 use crate::components::tooltip::use_tooltip_anchor;
 use crate::components::{Icon, IconType, TooltipPlacement};
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, pill, text_size};
 use crate::ui::border_all_color;
 
 #[derive(PartialEq, Clone)]
@@ -122,9 +122,8 @@ impl<T: Copy + PartialEq + 'static> Component for SegmentedControl<T> {
             .cross_align(Alignment::Center)
             .spacing(2.)
             .padding(Gaps::new_all(3.))
-            .corner_radius(rounded(9.))
-            .background(colors::component_bg())
-            .border(border_all_color(1., colors::component_border()))
+            .corner_radius(pill())
+            .background(colors::ghost_overlay())
             .children(self.segments.iter().map(move |seg| {
                 SegmentButton {
                     selected,
@@ -183,7 +182,7 @@ impl<T: Copy + PartialEq + 'static> Component for SegmentButton<T> {
             .height(Size::fill())
             .cross_align(Alignment::Center)
             .spacing(6.)
-            .corner_radius(rounded(6.))
+            .corner_radius(pill())
             .a11y_id(a11y_id)
             .a11y_focusable(!disabled)
             .a11y_role(AccessibilityRole::Button)
@@ -191,10 +190,10 @@ impl<T: Copy + PartialEq + 'static> Component for SegmentButton<T> {
                 el.width(Size::px(w)).main_align(Alignment::Center)
             })
             .maybe(equal_width.is_none(), |el| {
-                el.padding(Gaps::new_symmetric(0., 12.))
+                el.padding(Gaps::new_symmetric(0., 14.))
             })
             .background(if is_selected {
-                colors::component_bg_pressed()
+                colors::ghost_overlay_hover()
             } else {
                 Color::TRANSPARENT
             })

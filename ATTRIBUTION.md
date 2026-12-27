@@ -1,26 +1,22 @@
 # Attribution
 
-The source code of this repository is licensed under the GNU General Public License, Version 3 only, which is provided in the file [LICENSE](./LICENSE), with a header provided below. Certain files in our library wrappers may be under a different license or [require credit](#additional-libraries), with their specific headers outlined in the below non-exhaustive list.
+Arete Client is free software under the GNU General Public License, version 3 only. The full text is in [LICENSE](LICENSE).
 
-## OneLauncher
+## Based on OneClient
 
-```txt
-OneLauncher - Open source Rust-based Minecraft Launcher
-Copyright (C) 2023~CURRENT  Polyfrost and Contributors
+Arete Client is a modified version of OneClient / OneLauncher by Polyfrost. It started on 25 December 2026 from
+[Polyfrost/OneLauncher](https://github.com/Polyfrost/OneLauncher) commit `4e68331` (version 2.16.1). The first commit in
+this repository is that code without Polyfrost's logos and backgrounds, so the history shows every other change made since.
 
-This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 of the License.
-
-This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
-```
-
-## OneClient
+Arete Client is not made, supported or endorsed by Polyfrost.
 
 ```txt
 OneClient - A Minecraft Launcher
+OneLauncher - Open source Rust-based Minecraft Launcher
 Copyright (C) 2023~CURRENT  Polyfrost and Contributors
+
+Arete Client
+Copyright (C) 2026  rhenoboy
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 of the License.
 
@@ -30,22 +26,31 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
 You should have received a copy of the GNU General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
-## Polyfrost branding
+The Polyfrost logos, backgrounds and other branding are all rights reserved. They are not in this
+repository. The Arete logo and icons are drawn by `brand/make.py`.
 
-Any files depicting [Polyfrost branding](https://polyfrost.org/legal/branding), including the Polyfrost logo, any landing and background images, the OneConfig logo, the OneLauncher logo, and variations thereof, are licensed under the following:
+## Mod list
 
-```txt
-All rights reserved. Copyright (C) 2022~CURRENT Polyfrost
-```
+The mod versions in `data/` are based on [Polyfrost/DataStorageV2](https://github.com/Polyfrost/DataStorageV2) (GPL-3.0).
+The mods themselves are not in this repository. Arete Client downloads them from Modrinth, and each keeps its own licence.
 
-This includes, but may not be limited to, the following files:
+The list of crash tips in `packages/oneclient_core/assets/crashes.json` came with OneLauncher. Arete Client reads the newest
+version from [Polyfrost/CrashData](https://github.com/Polyfrost/CrashData).
 
-* [`packages/distribution/icons/*`](./packages/distribution/icons/)
-* [`apps/frontend/src/assets/licensed/*`](./apps/frontend/src/assets/licensed/)
+## Fonts
 
-## Additional Libraries
+- Google Sans Flex and JetBrains Mono: SIL Open Font License 1.1, see the licence files next to the fonts. The Google Sans
+  Flex files are fixed weights and widths made from the original variable font by `brand/fonts.py`.
+- "Minecraft" by Jacob Debono, © 2017. The font file says "Free for Commercial Use".
 
-The following are libraries, projects, and codebases which we (Polyfrost and Contributors) copied or modified, with additional attribution inline (THIS IS A NON-EXHAUSTIVE LIST, IF WE ARE MISSING A LICENSE, PLEASE LEAVE A TICKET IN [our Discord server](https://polyfrost.org/discord)):
+## Minecraft
+
+The backgrounds in `data/arete/versions/art` and `packages/oneclient_app/assets/backgrounds` are our own screenshots of
+Minecraft, taken in version 26.4.1 with the shader pack
+[Complementary Reimagined](https://www.complementary.dev) r5.10.1 by EminGT. Minecraft is © Mojang AB. The game and the
+shader pack are not in this repository.
+
+Arete Client is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.
 
 ## [Gamemode]
 

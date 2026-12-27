@@ -16,7 +16,8 @@ use oneclient_net::RequestError;
 
 use crate::packets::{ClientboundPacket, ServerboundPacket};
 use crate::{
-    PlusClient, PlusError, REQUEST_TIMEOUT, api, base_url, colors, party, plus_blocked, social_allowed,
+    PlusClient, PlusError, REQUEST_TIMEOUT, api, base_url, colors, party, plus_blocked,
+    social_allowed,
 };
 
 const MOJANG_JOIN_URL: &str = "https://sessionserver.mojang.com/session/minecraft/join";
@@ -104,7 +105,7 @@ pub(crate) fn build_socket_client() -> Result<reqwest::Client, reqwest::Error> {
         .http1_only()
         .tls_backend_rustls()
         .user_agent(format!(
-            "OneClient {} ({})",
+            "Arete Client {} ({})",
             env!("CARGO_PKG_VERSION"),
             env!("CARGO_PKG_HOMEPAGE")
         ));
@@ -258,14 +259,20 @@ where
                 sync_watched(websocket, &mut subscribed, &wanted).await?;
             }
             Frame::Colors(request) => {
-                websocket.send(Message::Text(pending.begin(request))).await?;
+                websocket
+                    .send(Message::Text(pending.begin(request)))
+                    .await?;
             }
             Frame::Message(Some(Message::Text(payload))) => {
                 if let Some(snapshot) = pending.answer(&payload) {
                     // Saved colors come with a subscription to oneself, which isn't wanted after
                     if snapshot && !subscribed.contains(&account_id) {
                         let players = &[account_id];
-                        send(websocket, &ServerboundPacket::UnsubscribePlayers { players }).await?;
+                        send(
+                            websocket,
+                            &ServerboundPacket::UnsubscribePlayers { players },
+                        )
+                        .await?;
                     }
                     continue;
                 }
@@ -543,14 +550,33 @@ mod tests {
 
     #[test]
     fn failures_back_off_up_to_the_cap_and_any_connection_resets_the_wait() {
-        assert_eq!(next_delay(&Outcome::Failed, RECONNECT_DELAY), RECONNECT_DELAY * 2);
-        assert_eq!(next_delay(&Outcome::Failed, MAX_RECONNECT_DELAY), MAX_RECONNECT_DELAY);
-        assert_eq!(next_delay(&Outcome::Connected, MAX_RECONNECT_DELAY), RECONNECT_DELAY);
-        assert_eq!(next_delay(&Outcome::NoAccount, MAX_RECONNECT_DELAY), RECONNECT_DELAY);
-        assert_eq!(next_delay(&Outcome::Restart, MAX_RECONNECT_DELAY), RECONNECT_DELAY);
+        assert_eq!(
+            next_delay(&Outcome::Failed, RECONNECT_DELAY),
+            RECONNECT_DELAY * 2
+        );
+        assert_eq!(
+            next_delay(&Outcome::Failed, MAX_RECONNECT_DELAY),
+            MAX_RECONNECT_DELAY
+        );
+        assert_eq!(
+            next_delay(&Outcome::Connected, MAX_RECONNECT_DELAY),
+            RECONNECT_DELAY
+        );
+        assert_eq!(
+            next_delay(&Outcome::NoAccount, MAX_RECONNECT_DELAY),
+            RECONNECT_DELAY
+        );
+        assert_eq!(
+            next_delay(&Outcome::Restart, MAX_RECONNECT_DELAY),
+            RECONNECT_DELAY
+        );
     }
 
-    fn account(kind: oneclient_auth::AccountKind, token: &str, signed_out: bool) -> MinecraftAccount {
+    fn account(
+        kind: oneclient_auth::AccountKind,
+        token: &str,
+        signed_out: bool,
+    ) -> MinecraftAccount {
         MinecraftAccount {
             id: Uuid::from_u128(1),
             username: "player".to_string(),
@@ -785,86 +811,26 @@ mod tests {
         .expect("the lobby should hear the packet");
 
         assert_eq!(received, party_id);
-        assert!(bus.try_recv().is_err(), "party traffic stays off the chat bus");
+        assert!(
+            bus.try_recv().is_err(),
+            "party traffic stays off the chat bus"
+        );
     }
 
     #[tokio::test]
-    async fn colors_are_read_and_saved_over_the_live_session() {
+    async fn colors_never_leave_for_polyfrost() {
         let account = Uuid::from_u128(0xc0105);
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-        let port = listener.local_addr().expect("addr").port();
-        let server = tokio::spawn(async move {
-            let (stream, _) = listener.accept().await.expect("accept");
-            let mut server = accept_async(stream).await.expect("handshake");
-            let mut packets: Vec<serde_json::Value> = Vec::new();
-            while packets.len() < 3 {
-                let Some(Ok(ServerMessage::Text(text))) = server.next().await else {
-                    break;
-                };
-                let packet: serde_json::Value = serde_json::from_str(text.as_str()).expect("json");
-                let id = &packet["request_id"];
-                let reply = match packet["type"].as_str() {
-                    Some("SubscribePlayers") => Some(format!(
-                        r#"{{"type":"SubscriptionSnapshot","users":["{account}"],"request_id":{id},
-                            "saved_colors":{{"4":{{"felt":255}}}},"saved_colors_active":[4]}}"#
-                    )),
-                    Some("SetCosmeticColors") => Some(format!(
-                        r#"{{"type":"Error","error_code":"bad_request","message":"no","request_id":{id}}}"#
-                    )),
-                    _ => None,
-                };
-                packets.push(packet);
-                if let Some(reply) = reply {
-                    server
-                        .send(ServerMessage::Text(reply.into()))
-                        .await
-                        .expect("send");
-                }
-            }
-            packets
-        });
-
-        let mut websocket = connect(&format!("ws://127.0.0.1:{port}/websocket")).await;
-        let (events, mut bus) = EventBus::channel();
         let mut requests = colors::open(account);
-        let pumping = tokio::spawn(async move {
-            let restart = tokio::sync::watch::Sender::new(0u64);
-            let watched = tokio::sync::watch::Sender::new(Vec::new());
-            let _ = pump(
-                &mut websocket,
-                &events,
-                Duration::from_secs(60),
-                account,
-                &mut restart.subscribe(),
-                &mut watched.subscribe(),
-                &mut requests,
-                || async { false },
-            )
-            .await;
-        });
 
-        // A signed out account must not read or write another's colors
         assert!(matches!(
-            colors::saved(Uuid::from_u128(1)).await,
-            Err(PlusError::NotConnected)
+            colors::saved(account).await,
+            Err(PlusError::ConsentRequired)
         ));
-        let saved = colors::saved(account).await.expect("saved colors");
-        let felt = colors::Palette::from([("felt".to_string(), 255)]);
-        assert_eq!(saved.worn(4), felt);
         assert!(matches!(
             colors::save(account, 4, &colors::Palette::new(), true).await,
-            Err(PlusError::Rejected { code, .. }) if code == "bad_request"
+            Err(PlusError::ConsentRequired)
         ));
-
-        let packets = server.await.expect("server");
-        assert_eq!(packets[0]["players"], serde_json::json!([account]));
-        assert_eq!(packets[1]["type"], "UnsubscribePlayers");
-        assert_eq!(packets[2]["type"], "SetCosmeticColors");
-        assert!(packets[2]["colors"].is_null());
-        pumping.abort();
-        let _ = pumping.await;
-        assert!(bus.try_recv().is_err(), "colors stay off the chat bus");
-        assert!(matches!(colors::saved(account).await, Err(PlusError::NotConnected)));
+        assert!(requests.try_recv().is_err(), "nothing may be queued");
     }
 
     #[test]
@@ -878,7 +844,10 @@ mod tests {
         headers.insert(RETRY_AFTER, "86400".parse().unwrap());
         assert_eq!(login_pause(&headers), MAX_LOGIN_PAUSE);
 
-        headers.insert(RETRY_AFTER, "Wed, 21 Oct 2015 07:28:00 GMT".parse().unwrap());
+        headers.insert(
+            RETRY_AFTER,
+            "Wed, 21 Oct 2015 07:28:00 GMT".parse().unwrap(),
+        );
         assert_eq!(login_pause(&headers), DEFAULT_LOGIN_PAUSE);
     }
 

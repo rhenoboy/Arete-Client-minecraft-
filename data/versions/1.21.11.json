@@ -1,0 +1,148 @@
+{
+  "minecraft": "1.21.11",
+  "loader": "fabric",
+  "loader_version": "0.20.1",
+  "java": 25,
+  "pins": {
+    "3dskinlayers": {
+      "project": "zV5r3pPn",
+      "version": "3hDVDLMp"
+    },
+    "appleskin": {
+      "project": "EsAfCjCV",
+      "version": "59ti1rvg"
+    },
+    "better-mount-hud": {
+      "project": "kqJFAPU9",
+      "version": "rXZxHSEZ"
+    },
+    "c2me-fabric": {
+      "project": "VSNURh3q",
+      "version": "j1RWyU0M"
+    },
+    "continuity": {
+      "project": "1IjD5062",
+      "version": "mX1iknM1"
+    },
+    "cull-fewer-leaves": {
+      "project": "alhWWxax",
+      "version": "wV9V8Iww"
+    },
+    "entity-model-features": {
+      "project": "4I1XuqiY",
+      "version": "jf3O5VUC"
+    },
+    "entityculling": {
+      "project": "NNAgCjsB",
+      "version": "TEVSrwME"
+    },
+    "entitytexturefeatures": {
+      "project": "BVzZfTc1",
+      "version": "DnMtulv7"
+    },
+    "fabric-api": {
+      "project": "P7dR8mSH",
+      "version": "aBAd8A8F"
+    },
+    "fabric-language-kotlin": {
+      "project": "Ha28R6CL",
+      "version": "5gm6MHc3"
+    },
+    "ferrite-core": {
+      "project": "uXXizFIs",
+      "version": "Ii0gP3D8"
+    },
+    "fzzy-config": {
+      "project": "hYykXjDp",
+      "version": "5SSZmpdx"
+    },
+    "immediatelyfast": {
+      "project": "5ZwdcRci",
+      "version": "H6kGSQ5g"
+    },
+    "iris": {
+      "project": "YL57xq9U",
+      "version": "ka9PDlsN"
+    },
+    "ixeris": {
+      "project": "p8RJPJIC",
+      "version": "MP0R3Y33"
+    },
+    "jade": {
+      "project": "nvQzSEkH",
+      "version": "swJhAyak"
+    },
+    "lambdynamiclights": {
+      "project": "yBW8D80W",
+      "version": "5Tp7kdU0"
+    },
+    "language-reload": {
+      "project": "uLbm7CG6",
+      "version": "rJRsdV10"
+    },
+    "lithium": {
+      "project": "gvQqBUqZ",
+      "version": "Ow7wA0kG"
+    },
+    "modernfix-mvus": {
+      "project": "TjSm1wrD",
+      "version": "QrRIY2rV"
+    },
+    "modmenu": {
+      "project": "mOgUt4GM",
+      "version": "cLkYaVuL"
+    },
+    "particle-core": {
+      "project": "RSeLon5O",
+      "version": "kIlv5noY"
+    },
+    "placeholder-api": {
+      "project": "eXts2L7r",
+      "version": "qxjzQ9xY"
+    },
+    "resourcify": {
+      "project": "RLzHAoZe",
+      "version": "AWDZGavc"
+    },
+    "scalablelux": {
+      "project": "Ps1zyz6x",
+      "version": "PV9KcrYQ"
+    },
+    "shulkerboxtooltip": {
+      "project": "2M01OLQq",
+      "version": "rZovgkWT"
+    },
+    "simple-voice-chat": {
+      "project": "9eGKb6K1",
+      "version": "MLNG868g"
+    },
+    "sodium": {
+      "project": "AANobbMI",
+      "version": "YDluZZCl"
+    },
+    "sodium-extra": {
+      "project": "PtjYWJkn",
+      "version": "FHJKuXxl"
+    },
+    "status-effect-bars": {
+      "project": "x02cBj9Y",
+      "version": "iY0FQLmu"
+    },
+    "ukulib": {
+      "project": "Y8uFrUil",
+      "version": "t9ZJ7RPT"
+    },
+    "ukus-armor-hud": {
+      "project": "wF189hn9",
+      "version": "ZDZWmIsH"
+    },
+    "yacl": {
+      "project": "1eAoo2KR",
+      "version": "pHWDw3Vc"
+    },
+    "zoomify": {
+      "project": "w7ThoJFB",
+      "version": "gI5KZI8V"
+    }
+  }
+}

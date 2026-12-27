@@ -1,5 +1,4 @@
 mod account_switcher;
-mod active_cluster_panel;
 mod asset_image;
 mod avatar;
 mod blocked_downloads_popup;
@@ -8,6 +7,7 @@ mod bundled_install_warning;
 mod button;
 mod charts;
 mod checkbox;
+mod choice;
 mod cluster_menu;
 mod cluster_update_popup;
 mod code_block;
@@ -25,7 +25,9 @@ mod file_drop;
 mod filter_menu;
 mod flagged_install_popup;
 mod generic_prompt;
+mod home_dock;
 mod home_stack;
+mod home_title;
 mod icons;
 mod incompatible_install_popup;
 mod instance_row;
@@ -49,19 +51,20 @@ mod overlay_popup;
 mod package_delete_dialog;
 mod package_row;
 mod package_update_popup;
+mod page_header;
 mod pagination;
 mod pill_switch;
 mod player_model;
 mod progress_track;
-mod recents_row;
 mod release_migration_popup;
+mod round_play;
 mod screenshot_viewer;
 mod scrollview;
 mod segmented_control;
 mod settings_files;
 mod spinner;
 mod splash_curtain;
-mod status_bar;
+mod stage;
 mod tab_bar;
 mod text_input;
 mod toasts;
@@ -73,9 +76,9 @@ pub mod upload_mclogs;
 mod version_art_gallery;
 mod version_card;
 mod warning_card;
+mod world_card;
 
 pub use account_switcher::AccountSwitcher;
-pub use active_cluster_panel::ActiveClusterPanel;
 pub use asset_image::AssetImage;
 pub use avatar::Avatar;
 pub use blocked_downloads_popup::BlockedDownloadsPopup;
@@ -87,8 +90,9 @@ pub use button::{
 };
 pub use charts::{BarChart, PieChart, ValueUnit, slice_color};
 pub use checkbox::checkbox_labeled;
-pub use cluster_menu::{ClusterContextMenu, ClusterMenuTarget};
+pub use choice::{ChoiceRow, check_mark};
 pub(crate) use cluster_menu::open_menu_at;
+pub use cluster_menu::{ClusterContextMenu, ClusterMenuTarget};
 pub use cluster_update_popup::ClusterUpdatePopup;
 pub use code_block::CodeBlock;
 pub use color_picker::ColorPicker;
@@ -99,13 +103,15 @@ pub use crash_dialog::CrashDialog;
 pub use date_range_picker::{DateRange, DateRangePicker};
 pub use disable_dependents_popup::DisableDependentsOverlay;
 pub use dropdown::Dropdown;
-pub use dynamic_art::{ART_PREVIEW_EDGE, DynamicArt};
+pub use dynamic_art::{ART_PREVIEW_EDGE, DynamicArt, bundled_art};
 pub use essential_confirm::EssentialConfirmOverlay;
 pub use file_drop::{FileDropOverlay, accept_drop, dropped_skin};
 pub use filter_menu::{FilterMenu, FilterOption};
 pub use flagged_install_popup::FlaggedInstallPopup;
 pub use generic_prompt::GenericPromptOverlay;
+pub use home_dock::HomeDock;
 pub use home_stack::{HomeStack, WheelEdgeChain, use_home_stack, use_provide_home_stack};
+pub use home_title::HomeTitle;
 pub use icons::{Icon, IconTint, IconType};
 pub use incompatible_install_popup::IncompatibleInstallPopup;
 pub use instance_row::InstanceRow;
@@ -123,15 +129,15 @@ pub use microsoft_java_prompt::MicrosoftJavaPromptOverlay;
 pub(crate) use microsoft_login::login_dialog;
 pub use microsoft_login::{MicrosoftLogin, use_microsoft_login};
 pub use modpack_confirm_popup::ModpackConfirmPopup;
+pub(crate) use navbar::window_controls_with;
 pub use navbar::{AppNavbar, OnboardingNavbar};
-pub(crate) use navbar::{window_controls, window_controls_with};
 pub use notifications::{ChevronToggle, NotificationCenter};
-pub(crate) use optional_mods_popup::OptionalModCard;
 pub use onedrive_warning::onedrive_warning;
+pub(crate) use optional_mods_popup::OptionalModCard;
 pub use optional_mods_popup::OptionalModsPopup;
 pub use overlay_popup::{
-    OVERLAY_BASE_LEVEL, OVERLAY_MAX_LEVEL, OverlayPopup, overlay_is_topmost, popup_surface,
-    use_open_level, use_popup_intro,
+    DIALOG_RADIUS, OVERLAY_BASE_LEVEL, OVERLAY_MAX_LEVEL, OverlayPopup, dialog_picture,
+    dialog_picture_radius, overlay_is_topmost, popup_surface, use_open_level, use_popup_intro,
 };
 pub use package_delete_dialog::use_shared_delete;
 pub(crate) use package_row::{
@@ -144,12 +150,13 @@ pub use package_row::{
     parse_folder_pack_id, provider_badge,
 };
 pub use package_update_popup::PackageUpdatePopup;
+pub use page_header::{PAGE_HEADER_HEIGHT_PX, PageHeader, page_title, search_field};
 pub use pagination::Pagination;
 pub use pill_switch::{SwitchSide, inset_border, pill_switch};
 pub use player_model::PlayerModel;
 pub use progress_track::progress_track;
-pub use recents_row::RecentsRow;
 pub use release_migration_popup::ReleaseMigrationPopup;
+pub use round_play::RoundPlay;
 pub use screenshot_viewer::{ScreenshotViewer, copy_screenshot, screenshot_context_menu};
 pub use scrollview::{LazySection, ScrollArea, ScrollAreaCtx};
 pub(crate) use scrollview::{corrected_scroll, normalize_wheel_delta};
@@ -157,7 +164,9 @@ pub use segmented_control::{Segment, SegmentedControl};
 pub use settings_files::{FileChoice, file_choice_header, note, settings_file_picker};
 pub use spinner::{Spinner, centered_spinner};
 pub use splash_curtain::SplashCurtain;
-pub use status_bar::StatusBar;
+pub use stage::{
+    CardArt, PageGlow, ParallaxArt, Picture, Steps, use_picture, use_provide_stage, use_stage,
+};
 pub use tab_bar::{TabBar, TabItem};
 pub use text_input::{TextInput, submit_on_enter, validate_memory, validate_number};
 pub use toasts::Toasts;
@@ -168,3 +177,4 @@ pub use update_prompt::UpdatePromptOverlay;
 pub use version_art_gallery::{GALLERY_COVER_EDGE, VersionArtGallery};
 pub use version_card::VersionCard;
 pub use warning_card::{caution_card, warning_card, warning_list};
+pub use world_card::{AddTile, WORLD_CARD_HEIGHT_PX, WorldCard};

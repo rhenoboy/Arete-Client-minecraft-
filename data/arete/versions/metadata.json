@@ -1,0 +1,118 @@
+{
+  "clusters": [
+    {
+      "major_version": 26,
+      "name": "Deep Freeze",
+      "art": "/arete/versions/art/26.4.1.jpg",
+      "long_description": "The newest Minecraft versions.",
+      "tags": [
+        "New"
+      ],
+      "entries": [
+        {
+          "minor_version": 1,
+          "patch_version": 2,
+          "name": "Tiny Takeover",
+          "art": "/arete/versions/art/26.1.2.jpg",
+          "long_description": "New models and sounds for baby mobs, and name tags you can craft.",
+          "loader": "fabric",
+          "tags": [
+            "PvP",
+            "Survival"
+          ]
+        },
+        {
+          "minor_version": 2,
+          "name": "Chaos Cubed",
+          "art": "/arete/versions/art/26.2.jpg",
+          "long_description": "Sulfur caves, the sulfur cube and new block sets.",
+          "loader": "fabric",
+          "tags": [
+            "PvP",
+            "SkyBlock",
+            "Survival"
+          ]
+        },
+        {
+          "minor_version": 3,
+          "name": "Wilderness Bound",
+          "art": "/arete/versions/art/26.3.jpg",
+          "long_description": "The Dappled Forest, abandoned camps and explorer maps.",
+          "loader": "fabric",
+          "tags": [
+            "PvP",
+            "SkyBlock",
+            "Survival"
+          ]
+        },
+        {
+          "minor_version": 4,
+          "patch_version": 1,
+          "name": "Deep Freeze",
+          "art": "/arete/versions/art/26.4.1.jpg",
+          "long_description": "Ice caves, the frostbite mob and new ice and snow blocks.",
+          "loader": "fabric",
+          "tags": [
+            "PvP",
+            "Survival"
+          ]
+        }
+      ]
+    },
+    {
+      "major_version": 21,
+      "name": "Tricky Trials",
+      "art": "/arete/versions/art/1.21.1.jpg",
+      "long_description": "Trial chambers, the mace and the crafter.",
+      "tags": [
+        "Mods"
+      ],
+      "entries": [
+        {
+          "minor_version": 1,
+          "name": "Tricky Trials",
+          "art": "/arete/versions/art/1.21.1.jpg",
+          "long_description": "Trial chambers, the mace and the crafter. Many mods and servers use this version.",
+          "loader": "fabric",
+          "tags": [
+            "PvP",
+            "Survival"
+          ]
+        },
+        {
+          "minor_version": 11,
+          "name": "Mounts of Mayhem",
+          "art": "/arete/versions/art/1.21.11.jpg",
+          "long_description": "The spear, the nautilus you can ride and zombie horses.",
+          "loader": "fabric",
+          "tags": [
+            "PvP",
+            "Survival"
+          ]
+        }
+      ]
+    },
+    {
+      "major_version": 8,
+      "name": "Bountiful Update",
+      "art": "/arete/versions/art/1.8.9.jpg",
+      "long_description": "The classic version for PvP.",
+      "tags": [
+        "PvP"
+      ],
+      "entries": [
+        {
+          "minor_version": 9,
+          "name": "Bountiful Update",
+          "art": "/arete/versions/art/1.8.9.jpg",
+          "long_description": "The classic version for PvP servers.",
+          "loader": "ornithe",
+          "tags": [
+            "PvP"
+          ]
+        }
+      ]
+    }
+  ],
+  "migrations": []
+}

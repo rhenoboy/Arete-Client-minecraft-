@@ -8,8 +8,8 @@ use crate::hooks::use_overlay_claim;
 use crate::i18n::t;
 use crate::theme::{colors, rounded, text_size};
 
-const PANEL_W: f32 = 172.;
-const BUTTON_W: f32 = 34.;
+const PANEL_W: f32 = 200.;
+const BUTTON_PX: f32 = 34.;
 
 #[derive(Clone, PartialEq)]
 pub struct FilterOption {
@@ -41,6 +41,7 @@ struct FilterSection {
 #[derive(PartialEq)]
 pub struct FilterMenu {
     active: bool,
+    size: f32,
     sections: Vec<FilterSection>,
 }
 
@@ -48,8 +49,14 @@ impl FilterMenu {
     pub fn new(active: bool) -> Self {
         Self {
             active,
+            size: BUTTON_PX,
             sections: Vec::new(),
         }
+    }
+
+    pub fn size(mut self, size: f32) -> Self {
+        self.size = size;
+        self
     }
 
     pub fn section(
@@ -76,22 +83,27 @@ impl Component for FilterMenu {
         };
 
         rect()
-            .width(Size::px(BUTTON_W))
+            .width(Size::px(self.size))
             .child(
                 Button::new()
                     .secondary()
                     .icon()
                     .tooltip(t("oneclient.components.filter_menu.tooltip"))
-                    .width(Size::px(BUTTON_W))
-                    .height(Size::px(34.))
+                    .width(Size::px(self.size))
+                    .height(Size::px(self.size))
                     .on_press(move |e: Event<PressEventData>| {
                         e.stop_propagation();
                         open.toggle();
                     })
-                    .child(Icon::new(IconType::Sliders04).size(16.).color(icon_color)),
+                    .child(
+                        Icon::new(IconType::Settings04)
+                            .size(if self.size > BUTTON_PX { 18. } else { 16. })
+                            .color(icon_color),
+                    ),
             )
             .maybe_child(open().then(|| {
                 FilterPanel {
+                    button_size: self.size,
                     sections: self.sections.clone(),
                     on_close: (move |()| open.set(false)).into(),
                 }
@@ -102,6 +114,7 @@ impl Component for FilterMenu {
 
 #[derive(PartialEq)]
 struct FilterPanel {
+    button_size: f32,
     sections: Vec<FilterSection>,
     on_close: EventHandler<()>,
 }
@@ -125,11 +138,11 @@ impl Component for FilterPanel {
         let mut panel = rect()
             .vertical()
             .width(Size::fill())
-            .spacing(4.)
+            .spacing(2.)
             .padding(Gaps::new_all(8.))
             .opacity(progress)
             .offset_y((progress - 1.0) * 6.)
-            .corner_radius(rounded(10.))
+            .corner_radius(rounded(12.))
             .background(colors::page_elevated().with_a(230))
             .backdrop_blur(12.)
             .border(crate::ui::border_all_color(1., colors::component_border()))
@@ -170,21 +183,25 @@ impl Component for FilterPanel {
                     .on_press(move |_| backdrop_close.call(())),
             )
             .child(
+                // Ends under the right side of its button, which often is the edge of the window
                 rect()
-                    .width(Size::fill())
+                    .width(Size::px(PANEL_W))
                     .layer(Layer::OverlayLevel(OVERLAY_MAX_LEVEL))
-                    .margin(Gaps::new(6., 0., 0., -(PANEL_W - BUTTON_W)))
+                    .margin(Gaps::new(8., 0., 0., 0.))
+                    .offset_x(self.button_size - PANEL_W)
                     .child(panel),
             )
     }
 }
 
 fn section_label(text: &'static str) -> impl IntoElement {
-    label()
-        .text(text)
-        .font_size(text_size(10.))
-        .font_weight(FontWeight::SEMI_BOLD)
-        .color(colors::fg_secondary())
+    rect().padding(Gaps::new(6., 10., 3., 10.)).child(
+        label()
+            .text(text)
+            .font_size(text_size(11.))
+            .font_weight(FontWeight::SEMI_BOLD)
+            .color(colors::fg_secondary()),
+    )
 }
 
 #[derive(PartialEq)]
@@ -220,8 +237,8 @@ impl Component for ChoiceRow {
             .width(Size::fill())
             .cross_align(Alignment::Center)
             .spacing(8.)
-            .padding(Gaps::new_symmetric(5., 8.))
-            .corner_radius(rounded(6.))
+            .padding(Gaps::new_symmetric(7., 10.))
+            .corner_radius(rounded(8.))
             .background(bg)
             .content(Content::Flex)
             .a11y_id(a11y_id)
@@ -235,7 +252,7 @@ impl Component for ChoiceRow {
             .child(
                 label()
                     .text(self.option.text.clone())
-                    .font_size(text_size(12.))
+                    .font_size(text_size(13.))
                     .width(Size::flex(1.0))
                     .color(color),
             )

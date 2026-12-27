@@ -8,11 +8,11 @@ use freya::prelude::*;
 
 use super::appearance::ThemeFileMenu;
 use crate::AppAssets;
-use crate::components::{Icon, IconType, open_menu_at};
+use crate::components::{check_mark, open_menu_at};
 use crate::hooks::{Actions, use_dispatch};
 use crate::i18n::t;
 use crate::theme::{
-    Theme, colors, counterpart, family_name, light_variant, resolve_theme, rounded, rounded_px,
+    Theme, colors, counterpart, family_name, light_variant, pill, resolve_theme, rounded_px,
     system_pair, system_theme_id, text_size, themes,
 };
 use crate::ui::border_all_color;
@@ -347,7 +347,7 @@ pub(crate) fn theme_mode_picker(theme_id: &str, dispatch: &Actions) -> impl Into
             .width(Size::flex(1.))
             .height(Size::px(HEIGHT))
             .center()
-            .corner_radius(rounded(7.));
+            .corner_radius(pill());
         radio
             .accessibility(segment, index, selected)
             .maybe(active, |el| el.background(colors::brand()))
@@ -385,7 +385,7 @@ pub(crate) fn theme_mode_picker(theme_id: &str, dispatch: &Actions) -> impl Into
     });
 
     rect()
-        .background(colors::component_bg())
+        .background(colors::ghost_overlay())
         .horizontal()
         .width(Size::fill())
         .content(Content::Flex)
@@ -393,8 +393,7 @@ pub(crate) fn theme_mode_picker(theme_id: &str, dispatch: &Actions) -> impl Into
         .a11y_alt(t("oneclient.settings.appearance.mode"))
         .spacing(4.)
         .padding(4.)
-        .corner_radius(rounded(10.))
-        .border(border_all_color(1., quiet_outline()))
+        .corner_radius(pill())
         .children(segments)
 }
 
@@ -444,7 +443,7 @@ impl Component for StyleCard {
         } else if pixel {
             t("oneclient.onboarding.preferences.style.minecraft")
         } else {
-            t("oneclient.onboarding.preferences.style.polyglass")
+            t("oneclient.onboarding.preferences.style.arete")
         };
         let name = family_name(&theme.name);
 
@@ -495,7 +494,7 @@ impl Component for StyleCard {
                             .into_element()
                     })),
             )
-            .child(selection_mark(selected));
+            .child(check_mark(selected));
 
         // Children paint over a border, so the rim sits outside a clipped inner body. The body
         // always starts right where the rim ends: a thin rim is inset by a margin instead of
@@ -554,7 +553,9 @@ impl Component for StyleCard {
         let card = radio.accessibility(card, index, self.selected_index);
         rect()
             .width(Size::flex(1.))
-            .maybe(self.manage, |el| el.on_secondary_down(open_menu_at(menu_at)))
+            .maybe(self.manage, |el| {
+                el.on_secondary_down(open_menu_at(menu_at))
+            })
             .child(radio.keyboard(card, index, key_select))
             .maybe_child(self.manage.then(|| ThemeFileMenu {
                 id: theme.id.clone(),
@@ -562,26 +563,6 @@ impl Component for StyleCard {
                 custom: !theme.is_builtin(),
                 menu_at,
             }))
-    }
-}
-
-fn selection_mark(selected: bool) -> Element {
-    let mark = rect()
-        .width(Size::px(20.))
-        .height(Size::px(20.))
-        .center()
-        .corner_radius(rounded(10.));
-    if selected {
-        mark.background(colors::brand())
-            .child(
-                Icon::new(IconType::Check)
-                    .size(14.)
-                    .color(colors::on_brand()),
-            )
-            .into_element()
-    } else {
-        mark.border(border_all_color(1.5, quiet_outline()))
-            .into_element()
     }
 }
 
@@ -607,7 +588,7 @@ fn theme_icon(theme: &Theme, name: &str, size: f32, color: Color) -> Element {
 /// whichever style is currently applied
 fn miniature(theme: &Theme, pixel: bool, dense: bool) -> Element {
     let palette = theme.colors;
-    let radius = |r: f32| CornerRadius::new_all(r * theme.radius_scale);
+    let radius = |r: f32| CornerRadius::new_all(theme.rounded_px(r));
     let font = theme.font.clone();
     let text = move |value: &str, size: f32, color: Color| {
         label()
@@ -619,7 +600,7 @@ fn miniature(theme: &Theme, pixel: bool, dense: bool) -> Element {
             .color(color)
     };
     // The pixel font draws visibly smaller at the same size, so it runs a step larger to
-    // read the same as PolyGlass
+    // read the same as Arete
     let (title_size, body_size, meta_size) = if pixel {
         (14., 13., 11.)
     } else {
@@ -633,7 +614,7 @@ fn miniature(theme: &Theme, pixel: bool, dense: bool) -> Element {
         .spacing(6.)
         .child(theme_icon(theme, "icon-logo", 13., palette.text.0))
         .child(
-            text("OneClient", title_size, palette.text.0).font_weight(if pixel {
+            text("Arete Client", title_size, palette.text.0).font_weight(if pixel {
                 FontWeight::NORMAL
             } else {
                 FontWeight::BOLD
@@ -700,7 +681,7 @@ fn play_button(theme: &Theme, pixel: bool, dense: bool) -> Element {
         .width(Size::px(if dense { 50. } else { 56. }))
         .height(Size::px(if dense { 20. } else { 26. }))
         .center()
-        .corner_radius(CornerRadius::new_all(7. * theme.radius_scale))
+        .corner_radius(CornerRadius::new_all(theme.pill_px()))
         .background(colors::brand_for(theme))
         .child(
             label()

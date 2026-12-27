@@ -19,9 +19,8 @@ use oneclient_net::RequestError;
 
 pub use models::{
     BlockedPlayer, CursorPage, Friend, FriendRequest, GroupKind, GroupMessage, GroupSummary,
-    IncomingSessionInvite, LastMessage,
-    MAX_MESSAGE_LENGTH, MAX_PAGE_SIZE, MAX_RESOLVE_BATCH, PlayerStatus, RelationshipKind,
-    ResolvedPlayer, SessionInvite, SpecialChatStatus,
+    IncomingSessionInvite, LastMessage, MAX_MESSAGE_LENGTH, MAX_PAGE_SIZE, MAX_RESOLVE_BATCH,
+    PlayerStatus, RelationshipKind, ResolvedPlayer, SessionInvite, SpecialChatStatus,
 };
 pub use packets::ClientboundPacket;
 
@@ -241,7 +240,7 @@ pub fn set_base_url(url: &str) {
 
 pub fn base_url() -> String {
     let local = cfg!(debug_assertions)
-        .then(|| std::env::var("ONECLIENT_PLUS_URL").ok())
+        .then(|| std::env::var("ARETE_PLUS_URL").ok())
         .flatten()
         .filter(|url| !url.trim().is_empty());
     local

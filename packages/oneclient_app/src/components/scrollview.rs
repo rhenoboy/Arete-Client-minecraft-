@@ -3,7 +3,7 @@ use freya::prelude::*;
 use freya::torin::geometry::Point2D;
 
 use super::home_stack::{EDGE_SETTLE, WheelEdgeChain};
-use crate::theme::{colors, rounded};
+use crate::theme::{colors, pill};
 
 const LAZY_OVERSCAN: i64 = 3;
 const SCROLLBAR_GUTTER: f32 = 14.;
@@ -895,14 +895,13 @@ impl Component for ScrollThumb {
         let pressing = *self.pressing.read();
         let hovered = *hovering.read();
 
-        let color = if pressing {
-            colors::fg_secondary_pressed()
+        let (thickness, alpha) = if pressing {
+            (7., 200)
         } else if hovered {
-            colors::fg_secondary_hover()
+            (7., 160)
         } else {
-            colors::fg_secondary()
+            (5., 90)
         };
-        let thickness = if pressing || hovered { 8. } else { 6. };
 
         let (position, width, height, layer) = if self.vertical {
             (
@@ -939,8 +938,8 @@ impl Component for ScrollThumb {
                 rect()
                     .width(bar_w)
                     .height(bar_h)
-                    .corner_radius(rounded(12.))
-                    .background(color.with_a(160)),
+                    .corner_radius(pill())
+                    .background(colors::fg_secondary().with_a(alpha)),
             )
     }
 }

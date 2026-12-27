@@ -34,13 +34,13 @@ fn scratch_home() -> PathBuf {
 }
 
 async fn cli(home: &PathBuf, args: &[&str]) -> Finished {
-    let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_oneclient"));
+    let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_arete"));
     command
         .args(args)
         .env("HOME", home)
         .env_remove("XDG_DATA_HOME")
         .env_remove("XDG_CONFIG_HOME")
-        .env("ONECLIENT_DISABLE_AUTOUPDATE", "1")
+        .env("ARETE_DISABLE_AUTOUPDATE", "1")
         .env("NO_COLOR", "1")
         .kill_on_drop(true);
     tokio::time::timeout(Duration::from_secs(60), command.output())
@@ -99,10 +99,13 @@ async fn commands_run_in_the_open_app() {
         let home = home.clone();
         async move { cli(&home, &["ps"]).await }
     });
-    answer(&mut inbox, |_, out| out.fail("OneClient is still starting")).await;
+    answer(&mut inbox, |_, out| {
+        out.fail("Arete Client is still starting")
+    })
+    .await;
     let done = run.await.unwrap();
     assert_eq!(done.status.code(), Some(1), "{done:?}");
-    assert!(String::from_utf8_lossy(&done.stderr).contains("OneClient is still starting"));
+    assert!(String::from_utf8_lossy(&done.stderr).contains("Arete Client is still starting"));
 
     // The app goes away mid command: the CLI says so instead of claiming success
     let run = tokio::spawn({
@@ -125,11 +128,11 @@ async fn commands_run_in_the_open_app() {
     let run = tokio::spawn({
         let home = home.clone();
         async move {
-            let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_oneclient"));
+            let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_arete"));
             command
                 .arg("ps")
                 .env("HOME", &home)
-                .env("ONECLIENT_DISABLE_AUTOUPDATE", "1")
+                .env("ARETE_DISABLE_AUTOUPDATE", "1")
                 .stdout(std::process::Stdio::piped())
                 .stderr(std::process::Stdio::piped())
                 .kill_on_drop(true);
@@ -169,11 +172,7 @@ async fn a_cli_on_its_own_runs_headless_and_cleans_up() {
     );
     assert!(String::from_utf8_lossy(&done.stderr).contains("not set up yet"));
 
-    let done = cli(
-        &home,
-        &["setup", "--accept-terms", "--skip-import", "--skip-login"],
-    )
-    .await;
+    let done = cli(&home, &["setup", "--skip-import", "--skip-login"]).await;
     assert!(done.status.success(), "{done:?}");
     let done = cli(&home, &["ps"]).await;
     assert!(done.status.success(), "{done:?}");

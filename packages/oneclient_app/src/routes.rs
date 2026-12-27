@@ -15,18 +15,18 @@ use crate::view::{
         browser::{Browser, BrowserPackage},
         cluster::{
             ClusterDataPacks, ClusterLitematica, ClusterLogs, ClusterMods, ClusterOverview,
-            ClusterScreenshots,
-            ClusterSettings, ClusterShaders, ClusterTextures, ClusterWorlds, ProcessLogs,
+            ClusterScreenshots, ClusterSettings, ClusterShaders, ClusterTextures, ClusterWorlds,
+            ProcessLogs,
         },
         settings::{
             SettingsAccounts, SettingsApis, SettingsAppearance, SettingsChangelog,
-            SettingsDeveloper, SettingsJava, SettingsLanguage, SettingsLauncher, SettingsMinecraft,
-            SettingsStorage, SettingsThemeEditor,
+            SettingsDeveloper, SettingsJava, SettingsLauncher, SettingsMinecraft, SettingsStorage,
+            SettingsThemeEditor,
         },
     },
     onboarding::{
-        OnboardingAccount, OnboardingBundlePicker, OnboardingBundles, OnboardingLanguage, OnboardingLocation,
-        OnboardingMigration, OnboardingPreferences, OnboardingSummary, OnboardingTerms,
+        OnboardingAccount, OnboardingBundlePicker, OnboardingBundles, OnboardingDetect,
+        OnboardingLocation, OnboardingMigration, OnboardingPreferences, OnboardingSummary,
         OnboardingWelcome,
     },
 };
@@ -45,12 +45,10 @@ pub enum Route {
             OnboardingWelcome {},
             #[route("/onboarding/location")]
             OnboardingLocation {},
-            #[route("/onboarding/terms")]
-            OnboardingTerms {},
+            #[route("/onboarding/detect")]
+            OnboardingDetect {},
             #[route("/onboarding/migration")]
             OnboardingMigration {},
-            #[route("/onboarding/language")]
-            OnboardingLanguage {},
             #[route("/onboarding/account")]
             OnboardingAccount {},
             #[route("/onboarding/preferences")]
@@ -127,8 +125,6 @@ pub enum Route {
                 SettingsStorage {},
                 #[route("/app/settings/apis")]
                 SettingsApis {},
-                #[route("/app/settings/language")]
-                SettingsLanguage {},
                 #[route("/app/settings/developer")]
                 SettingsDeveloper {},
                 #[route("/app/settings/changelog")]
@@ -149,14 +145,11 @@ impl Route {
             Route::Relocating { .. } => t("oneclient.routes.relocating"),
             Route::OnboardingWelcome { .. } => t("oneclient.routes.onboarding_welcome"),
             Route::OnboardingLocation { .. } => t("oneclient.routes.onboarding_location"),
-            Route::OnboardingTerms { .. } => t("oneclient.routes.onboarding_terms"),
+            Route::OnboardingDetect { .. } => t("oneclient.routes.startup"),
             Route::OnboardingMigration { .. } => t("oneclient.routes.onboarding_migration"),
-            Route::OnboardingLanguage { .. } => t("oneclient.routes.onboarding_language"),
             Route::OnboardingAccount { .. } => t("oneclient.routes.onboarding_account"),
             Route::OnboardingPreferences { .. } => t("oneclient.routes.onboarding_preferences"),
-            Route::OnboardingBundlePicker { .. } => {
-                t("oneclient.routes.onboarding_bundle_picker")
-            }
+            Route::OnboardingBundlePicker { .. } => t("oneclient.routes.onboarding_bundle_picker"),
             Route::OnboardingBundles { .. } => t("oneclient.routes.onboarding_bundles"),
             Route::OnboardingSummary { .. } => t("oneclient.routes.onboarding_summary"),
             Route::Home { .. } => t("oneclient.routes.home"),
@@ -185,7 +178,6 @@ impl Route {
             Route::SettingsJava { .. } => t("oneclient.routes.settings_java"),
             Route::SettingsStorage { .. } => t("oneclient.routes.settings_storage"),
             Route::SettingsApis { .. } => t("oneclient.routes.settings_apis"),
-            Route::SettingsLanguage { .. } => t("oneclient.routes.settings_language"),
             Route::SettingsDeveloper { .. } => t("oneclient.routes.settings_developer"),
             Route::SettingsChangelog { .. } => t("oneclient.routes.settings_changelog"),
             // Route::SettingsFeedback { .. } => "Feedback".to_string(),
@@ -207,4 +199,3 @@ pub fn push_from_global_task(router: &freya::router::RouterContext, route: &Rout
         let _ = router.push(freya::router::NavigationTarget::<String>::Internal(target));
     }
 }
-

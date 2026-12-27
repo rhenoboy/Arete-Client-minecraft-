@@ -13,7 +13,7 @@ use crate::hooks::{
     use_microsoft_login_status,
 };
 use crate::platform;
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, rounded, text_size, title_font};
 use crate::ui::border_all_color;
 
 #[derive(Clone)]
@@ -353,7 +353,6 @@ fn guidance_block(guidance: AuthErrorGuidance) -> impl IntoElement {
         .padding(Gaps::new_all(14.))
         .corner_radius(rounded(12.))
         .background(colors::component_bg())
-        .border(border_all_color(1., colors::component_border()))
         .child(
             label()
                 .text(guidance.what_happened)
@@ -405,12 +404,13 @@ fn device_code_dialog_body(code: String, verification_uri: String) -> impl IntoE
                 .center()
                 .padding(Gaps::new_symmetric(20., 16.))
                 .corner_radius(rounded(14.))
-                .background(colors::component_bg())
-                .border(border_all_color(1., colors::brand()))
+                .background(colors::ghost_overlay())
                 .child(
                     label()
                         .text(code)
-                        .font_size(text_size(48.))
+                        .font_size(text_size(34.))
+                        .max_lines(1)
+                        .font_family(title_font())
                         .font_weight(FontWeight::BOLD)
                         .color(colors::fg_primary()),
                 ),

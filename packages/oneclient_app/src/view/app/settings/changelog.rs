@@ -119,7 +119,7 @@ impl Component for ReleaseCard {
             .spacing(8.)
             .padding(Gaps::new_symmetric(12., 16.))
             .corner_radius(rounded(12.))
-            .background(colors::page_elevated())
+            .background(colors::panel())
             .child(
                 rect()
                     .horizontal()

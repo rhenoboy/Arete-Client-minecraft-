@@ -73,15 +73,12 @@ fn bad_codes_are_refused() {
 fn links_carry_the_code() {
     let code = ShareCode::parse("ABCDEFGH").unwrap();
     assert_eq!(ShareCode::parse(&code.web_link()), Some(code.clone()));
-    assert_eq!(
-        ShareCode::parse(&code.app_link("oneclient")),
-        Some(code.clone())
-    );
+    assert_eq!(ShareCode::parse(&code.app_link("arete")), Some(code.clone()));
     assert_eq!(
         ShareCode::parse("https://share.polyfrost.org/ABCD-EFGH/"),
         Some(code.clone())
     );
-    assert_eq!(ShareCode::parse("ONECLIENT://share/abcdefgh"), Some(code));
+    assert_eq!(ShareCode::parse("Arete://share/abcdefgh"), Some(code));
 }
 
 #[test]

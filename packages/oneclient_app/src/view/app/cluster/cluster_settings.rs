@@ -258,13 +258,13 @@ impl Component for ClusterSettings {
                     .child(section_header(t(
                         "oneclient.cluster.settings.section.sharing",
                     )))
-                    .child(
+                    .append_children((!oneclient_common::consent::declined()).then(|| {
                         CloudSyncRow {
                             cluster_id,
                             name: cluster.name.clone(),
                         }
-                        .into_element(),
-                    )
+                        .into_element()
+                    }))
                     .child(
                         ExportRow {
                             cluster_id,

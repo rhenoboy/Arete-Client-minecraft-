@@ -36,7 +36,7 @@ use crate::hooks::{
     use_current_account, use_debounced, use_overlay_claim_when,
 };
 use crate::i18n::{t, tf};
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{PAGE_PADDING_PX, colors, rounded, text_size, title_font};
 use crate::ui::{border_all_color, centered_note};
 use crate::view::app::cluster::{confirm_dialog, dialog};
 
@@ -1298,7 +1298,7 @@ impl Component for WardrobeBody {
             .height(Size::fill())
             .horizontal()
             .main_align(Alignment::Center)
-            .padding(Gaps::new(8., 40., 32., 40.))
+            .padding(Gaps::new(4., PAGE_PADDING_PX, 24., PAGE_PADDING_PX))
             .opacity(reveal.get().value())
             .child(
                 rect()
@@ -1318,6 +1318,7 @@ impl Component for WardrobeBody {
                                     .text(t("oneclient.wardrobe.title"))
                                     .width(Size::flex(1.0))
                                     .font_size(text_size(24.))
+                                    .font_family(title_font())
                                     .font_weight(FontWeight::SEMI_BOLD)
                                     .color(colors::fg_primary()),
                             )

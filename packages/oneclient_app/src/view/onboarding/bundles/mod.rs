@@ -12,8 +12,7 @@ use crate::i18n::{t, tf};
 
 type MetaMap = HashMap<String, oneclient_content::packages::CachedPackageMeta>;
 use crate::routes::Route;
-use crate::theme::{colors, rounded, text_size};
-use crate::ui::{border_all_color, fixed_grid};
+use crate::ui::fixed_grid;
 use crate::view::onboarding::{
     bundle_taken, onboarding_nav, onboarding_slide, pkg_key, step_heading,
 };
@@ -160,8 +159,8 @@ impl Component for OnboardingBundles {
                     .width(Size::fill())
                     .height(Size::fill())
                     .content(Content::Flex)
-                    .padding(Gaps::new(40., 80., 12., 80.))
-                    .spacing(16.)
+                    .padding(Gaps::new(28., 40., 8., 40.))
+                    .spacing(22.)
                     .child(step_heading(
                         t("oneclient.onboarding.bundles.title"),
                         t("oneclient.onboarding.bundles.subtitle"),
@@ -172,10 +171,6 @@ impl Component for OnboardingBundles {
                             .width(Size::fill())
                             .height(Size::flex(1.0))
                             .content(Content::Flex)
-                            .corner_radius(rounded(12.))
-                            .background(colors::page_elevated())
-                            .border(border_all_color(1., colors::component_border()))
-                            .padding(Gaps::new_all(12.))
                             .child(
                                 ScrollArea::new()
                                     .width(Size::fill())
@@ -239,14 +234,6 @@ fn extras_section(
     rect()
         .vertical()
         .width(Size::fill())
-        .spacing(10.)
-        .child(
-            label()
-                .text(t("oneclient.onboarding.bundles.extras"))
-                .font_size(text_size(15.))
-                .font_weight(FontWeight::SEMI_BOLD)
-                .color(colors::fg_primary()),
-        )
         .child(fixed_grid(cards, MOD_GRID_COLS, CARD_GRID_H, GRID_GAP))
         .into_element()
 }
@@ -287,7 +274,7 @@ mod tests {
                 ),
             ],
         }];
-        let selected = HashSet::from([pkg_key(1, "OneClient 1.21.11 Fabric [PvP]", "pvp-a")]);
+        let selected = HashSet::from([pkg_key(1, "Arete Client 1.21.11 Fabric [PvP]", "pvp-a")]);
 
         let offered: Vec<String> = optional_mods(&items, &selected)
             .into_iter()

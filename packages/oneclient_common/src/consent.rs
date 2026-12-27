@@ -1,33 +1,28 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+//! Arete Client is independent from Polyfrost. The upstream launcher can talk to
+//! Polyfrost accounts, chat, cosmetics, cloud sync and crash reporting; none of
+//! that is ours to use, so every request to those hosts is refused before it
+//! leaves the machine.
 
-/// Hosts that are out of bounds for someone who didn't accept TOS
+/// Hosts Arete Client never talks to
 const GATED_DOMAINS: &[&str] = &["polyfrost.org", "sentry.io"];
 
-/// Hosts that are allowed even if someone didn't accept TOS
-const ALLOWED_HOSTS: &[&str] = &[
-    "data-v2.polyfrost.org",
-    "meta.polyfrost.org",
-    "status.polyfrost.org",
-];
+/// Public Minecraft and loader version lists, the only exception
+const ALLOWED_HOSTS: &[&str] = &["meta.polyfrost.org"];
 
-static DECLINED: AtomicBool = AtomicBool::new(false);
+pub const fn init(_declined: bool) {}
 
-pub fn init(declined: bool) {
-    DECLINED.store(declined, Ordering::SeqCst);
-}
+pub const fn decline() {}
 
-pub fn decline() {
-    DECLINED.store(true, Ordering::SeqCst);
-}
-
+/// Upstream asks this at runtime; here the answer never changes. Controls that need those services,
+/// like share codes and cloud sync, stay out of the UI
 #[must_use]
-pub fn declined() -> bool {
-    DECLINED.load(Ordering::Relaxed)
+pub const fn declined() -> bool {
+    true
 }
 
 #[must_use]
 pub fn blocks_url(url: &str) -> bool {
-    declined() && is_gated_url(url)
+    is_gated_url(url)
 }
 
 #[must_use]
@@ -56,72 +51,42 @@ mod tests {
     use super::*;
 
     #[test]
-    fn gates_polyfrost_services_and_the_crash_reporter() {
-        for host in [
-            "polyfrost.org",
-            "plus.polyfrost.org",
-            "PLUS.POLYFROST.ORG",
-            "plus.polyfrost.org.",
-            "o4511714343124992.ingest.us.sentry.io",
-        ] {
-            assert!(is_gated_host(host), "expected {host} to be gated");
-        }
-    }
-
-    #[test]
-    fn leaves_everything_else_alone() {
-        for host in [
-            "api.modrinth.com",
-            "api.curseforge.com",
-            "sessionserver.mojang.com",
-            "api.minecraftservices.com",
-            "www.gstatic.com",
-            "github.com",
-            "notpolyfrost.org",
-            "polyfrost.org.attacker.com",
-            "evil-sentry.io.attacker.com",
-        ] {
-            assert!(!is_gated_host(host), "unexpected gate on {host}");
-        }
-    }
-
-    #[test]
-    fn lets_the_exempt_hosts_through() {
+    fn upstream_services_are_always_blocked() {
+        init(false);
+        assert!(declined());
         for url in [
-            "https://data-v2.polyfrost.org/oneclient/bundles/stable/metadata.json",
-            "https://data-v2.polyfrost.org/oneclient/versions/art/Tricky_Trials.jpg",
+            "https://plus.polyfrost.org/account/login",
+            "wss://plus.polyfrost.org/websocket",
+            "https://PLUS.POLYFROST.ORG./",
             "https://data-v2.polyfrost.org/oneclient/tos.json",
-            "https://meta.polyfrost.org/fabric/v2/manifest.json",
             "https://status.polyfrost.org/index.json",
-            "https://META.POLYFROST.ORG./minecraft/v1/manifest.json",
+            "https://translations.r2.polyfrost.org/oneclient/v1",
+            "https://o4511714343124992.ingest.us.sentry.io/1",
+            "https://meta.polyfrost.org.evil.polyfrost.org/",
         ] {
-            assert!(!is_gated_url(url), "unexpected gate on {url}");
+            assert!(blocks_url(url), "expected {url} to be blocked");
         }
     }
 
     #[test]
-    fn the_exemption_is_the_exact_host_and_nothing_near_it() {
-        for host in [
-            "plus.polyfrost.org",
-            "evil.data-v2.polyfrost.org",
-            "meta.polyfrost.org.evil.polyfrost.org",
-            "status.polyfrost.org.evil.polyfrost.org",
+    fn the_game_and_mod_hosts_stay_reachable() {
+        for url in [
+            "https://meta.polyfrost.org/fabric/v2/manifest.json",
+            "https://api.modrinth.com/v2/search",
+            "https://api.curseforge.com/v1",
+            "https://api.minecraftservices.com/",
+            "https://raw.githubusercontent.com/rhenoboy/Arete-Client-minecraft-/main/data",
+            "https://notpolyfrost.org",
+            "https://polyfrost.org.attacker.com",
         ] {
-            assert!(is_gated_host(host), "expected {host} to stay gated");
+            assert!(!blocks_url(url), "unexpected block on {url}");
         }
-    }
-
-    #[test]
-    fn gates_urls_by_their_host() {
-        assert!(is_gated_url("https://plus.polyfrost.org/account/login"));
-        assert!(is_gated_url("wss://plus.polyfrost.org/websocket"));
-        assert!(!is_gated_url("https://api.modrinth.com/v2/search"));
     }
 
     #[test]
     fn unparseable_urls_fail_closed() {
-        assert!(is_gated_url("not a url"));
-        assert!(is_gated_url(""));
-        assert!(is_gated_url("file:///etc/hosts"));
+        assert!(blocks_url("not a url"));
+        assert!(blocks_url(""));
+        assert!(blocks_url("file:///etc/hosts"));
     }
 }

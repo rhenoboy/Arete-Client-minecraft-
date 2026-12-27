@@ -68,7 +68,7 @@ pub async fn remove_mods_link(folder_name: &str) {
     }
 }
 
-pub const MODPACK_ICON_FILE: &str = ".oneclient/modpack-icon.png";
+pub const MODPACK_ICON_FILE: &str = ".arete/modpack-icon.png";
 
 pub fn encode_tags(tags: &[String]) -> String {
     serde_json::to_string(tags).unwrap_or_else(|_| "[]".to_string())

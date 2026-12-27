@@ -31,7 +31,7 @@ impl Component for NotificationCenter {
         }
 
         OverlayPopup::new()
-            .position(Position::new_global().top(72.).right(40.))
+            .position(Position::new_global().top(68.).right(20.))
             .on_close(move |()| dispatch.close_notification_center())
             .child(NotificationPanel)
             .into_element()

@@ -2,11 +2,13 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use serde::Deserialize;
 
-use super::bad_mods::{BadMod, BadModList, fetch_flag_list, fetch_md_file, lenient_list, md_file_name};
+use super::bad_mods::{
+    BadMod, BadModList, fetch_flag_list, fetch_md_file, lenient_list, md_file_name,
+};
 use crate::ctx::ContentCtx;
 use crate::error::ContentResult;
 
-const EXPLANATIONS_DIR: &str = "/oneclient/bad_modpacks_mds/";
+const EXPLANATIONS_DIR: &str = "/arete/bad_modpacks_mds/";
 
 #[derive(Debug, Clone, Default, Deserialize)]
 struct BadModpackFile {
@@ -71,7 +73,9 @@ mod tests {
     use crate::packages::ProviderId;
 
     fn parse(raw: &[u8]) -> BadModList {
-        serde_json::from_slice::<BadModpackFile>(raw).unwrap().into()
+        serde_json::from_slice::<BadModpackFile>(raw)
+            .unwrap()
+            .into()
     }
 
     const FULL: &[u8] = br#"{
@@ -81,7 +85,7 @@ mod tests {
                 "project-ids": { "modrinth": "asdasd", "curseforge": 12345 },
                 "name": "Joe",
                 "author": "Doue",
-                "explanation": "/oneclient/bad_modpacks_mds/test.md"
+                "explanation": "/arete/bad_modpacks_mds/test.md"
             }
         ]
     }"#;
@@ -101,7 +105,7 @@ mod tests {
         assert_eq!(entry.author.as_deref(), Some("Doue"));
         assert_eq!(
             entry.explanation.as_deref(),
-            Some("/oneclient/bad_modpacks_mds/test.md")
+            Some("/arete/bad_modpacks_mds/test.md")
         );
     }
 
@@ -145,15 +149,15 @@ mod tests {
     #[test]
     fn explanation_must_be_in_its_own_folder() {
         assert_eq!(
-            md_file_name(EXPLANATIONS_DIR, "/oneclient/bad_modpacks_mds/test.md"),
+            md_file_name(EXPLANATIONS_DIR, "/arete/bad_modpacks_mds/test.md"),
             Some("test.md")
         );
         assert_eq!(
-            md_file_name(EXPLANATIONS_DIR, "/oneclient/bad_mods_mds/test.md"),
+            md_file_name(EXPLANATIONS_DIR, "/arete/bad_mods_mds/test.md"),
             None
         );
         assert_eq!(
-            md_file_name(EXPLANATIONS_DIR, "/oneclient/bad_modpacks_mds/../x.md"),
+            md_file_name(EXPLANATIONS_DIR, "/arete/bad_modpacks_mds/../x.md"),
             None
         );
     }

@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
 
 use freya::prelude::*;
-use freya::router::RouterContext;
 use oneclient_core::relocate::RelocationPlan;
 use oneclient_core::settings::{LaunchBehaviour, LauncherSettings, data_dir};
 use oneclient_core::storage::format_bytes;
@@ -13,8 +12,7 @@ use crate::components::{
 };
 use crate::hooks::{
     Actions, DiscardLeftoversKeys, mutation_error, mutation_is_running, try_leftovers,
-    use_cloud_sync, use_discard_leftovers, use_dispatch, use_launcher, use_leftovers,
-    use_settings_snapshot,
+    use_discard_leftovers, use_dispatch, use_launcher, use_leftovers, use_settings_snapshot,
 };
 use crate::i18n::{t, tf};
 use crate::layout::{SearchItem, replace_route};
@@ -29,16 +27,6 @@ impl Component for SettingsLauncher {
         let settings = use_settings_snapshot().settings;
         let defaults = LauncherSettings::default();
         let dispatch = use_dispatch();
-
-        let discord_rpc = use_state({
-            let v = settings.discord_enabled;
-            move || v
-        });
-
-        let crash_reporting = use_state({
-            let v = settings.crash_reporting;
-            move || v
-        });
 
         let start_maximized = use_state({
             let v = settings.start_maximized;
@@ -65,30 +53,8 @@ impl Component for SettingsLauncher {
             move || v
         });
 
-        let synced_any = !use_cloud_sync().statuses.is_empty();
-        let cloud_sync = use_state({
-            let v = settings.cloud_sync.unwrap_or(synced_any);
-            move || v
-        });
-
-        let mut cloud_first = use_state(|| true);
-        let cloud_dispatch = dispatch.clone();
-        use_side_effect(move || {
-            let on = *cloud_sync.read();
-            if *cloud_first.peek() {
-                cloud_first.set(false);
-                return;
-            }
-            cloud_dispatch.edit_settings(|next| next.cloud_sync = Some(on));
-            if on {
-                cloud_dispatch.sync_everything_now();
-            }
-        });
-
         let mut first = use_state(|| true);
         use_side_effect(move || {
-            let discord = *discord_rpc.read();
-            let crash = *crash_reporting.read();
             let maximized = *start_maximized.read();
             let background = *run_in_background.read();
             let tray = *show_tray_icon.read();
@@ -99,8 +65,6 @@ impl Component for SettingsLauncher {
                 return;
             }
             dispatch.edit_settings(|next| {
-                next.discord_enabled = discord;
-                next.crash_reporting = crash;
                 next.start_maximized = maximized;
                 next.run_in_background = background;
                 next.show_tray_icon = tray;
@@ -109,50 +73,10 @@ impl Component for SettingsLauncher {
             });
         });
 
-        // The only way back for someone who declined during onboarding
-        let consent_summary = if settings.declined_tos {
-            t("oneclient.settings.launcher.terms.declined")
-        } else {
-            t("oneclient.settings.launcher.terms.accepted")
-        };
-        let review_terms = Button::new()
-            .secondary()
-            .small()
-            .on_press(|_| {
-                let _ = RouterContext::get().replace(Route::OnboardingTerms {});
-            })
-            .text(t("oneclient.settings.launcher.terms.review"));
-
         settings_page()
             .child(section_header(t(
                 "oneclient.settings.launcher.section.general",
             )))
-            .child(settings_row(
-                IconType::Link03,
-                t("oneclient.settings.launcher.discord_rpc.title"),
-                t("oneclient.settings.launcher.discord_rpc.description"),
-                resettable(toggle(discord_rpc), discord_rpc, defaults.discord_enabled),
-            ))
-            .child(settings_row(
-                IconType::DownloadCloud02,
-                t("oneclient.settings.launcher.cloud_sync.title"),
-                t("oneclient.settings.launcher.cloud_sync.description"),
-                resettable(
-                    toggle(cloud_sync),
-                    cloud_sync,
-                    defaults.cloud_sync.unwrap_or(false),
-                ),
-            ))
-            .child(settings_row(
-                IconType::AlertTriangle,
-                t("oneclient.settings.launcher.crash_reporting.title"),
-                t("oneclient.settings.launcher.crash_reporting.description"),
-                resettable(
-                    toggle(crash_reporting),
-                    crash_reporting,
-                    defaults.crash_reporting,
-                ),
-            ))
             .child(settings_row(
                 IconType::Maximize01,
                 t("oneclient.settings.launcher.start_maximized.title"),
@@ -162,12 +86,6 @@ impl Component for SettingsLauncher {
                     start_maximized,
                     defaults.start_maximized,
                 ),
-            ))
-            .child(settings_row(
-                IconType::File02,
-                t("oneclient.settings.launcher.terms.title"),
-                consent_summary,
-                review_terms,
             ))
             .child(section_header(t(
                 "oneclient.settings.launcher.section.system",
@@ -240,7 +158,11 @@ fn launch_behaviour_field(mut selected: State<LaunchBehaviour>) -> impl IntoElem
 fn close_behaviour_field(mut background: State<bool>) -> impl IntoElement {
     let exit = t("oneclient.settings.launcher.close_behaviour.exit");
     let to_background = t("oneclient.settings.launcher.close_behaviour.background");
-    let current = if *background.read() { to_background } else { exit };
+    let current = if *background.read() {
+        to_background
+    } else {
+        exit
+    };
 
     Dropdown::new(current, vec![exit.to_string(), to_background.to_string()])
         .width(Size::px(220.))
@@ -459,7 +381,7 @@ fn confirm_move(
         .max_width(Size::window_percent(90.))
         .spacing(14.)
         .padding(Gaps::new_all(20.))
-        .corner_radius(rounded(14.))
+        .corner_radius(rounded(16.))
         .background(colors::page_elevated())
         .border(border_all_color(1., colors::component_border()))
         .child(
@@ -550,28 +472,6 @@ fn confirm_move(
 
 inventory::submit! {
     SearchItem {
-        id: "launcher.discord_rpc",
-        icon: IconType::Link03,
-        title: "oneclient.settings.launcher.discord_rpc.title",
-        description: "oneclient.settings.launcher.discord_rpc.description",
-        keywords: &["discord", "rpc", "rich presence"],
-        route: Route::SettingsLauncher {},
-    }
-}
-
-inventory::submit! {
-    SearchItem {
-        id: "launcher.cloud_sync",
-        icon: IconType::DownloadCloud02,
-        title: "oneclient.settings.launcher.cloud_sync.title",
-        description: "oneclient.settings.launcher.cloud_sync.description",
-        keywords: &["cloud", "sync", "backup", "devices", "computers"],
-        route: Route::SettingsLauncher {},
-    }
-}
-
-inventory::submit! {
-    SearchItem {
         id: "launcher.folder",
         icon: IconType::Folder,
         title: "oneclient.settings.launcher.data_folder.title",
@@ -594,33 +494,11 @@ inventory::submit! {
 
 inventory::submit! {
     SearchItem {
-        id: "launcher.crash_reporting",
-        icon: IconType::AlertTriangle,
-        title: "oneclient.settings.launcher.crash_reporting.title",
-        description: "oneclient.settings.launcher.crash_reporting.description",
-        keywords: &["crash", "report", "sentry", "telemetry", "errors"],
-        route: Route::SettingsLauncher {},
-    }
-}
-
-inventory::submit! {
-    SearchItem {
         id: "launcher.start_maximized",
         icon: IconType::Maximize01,
         title: "oneclient.settings.launcher.start_maximized.title",
         description: "oneclient.settings.launcher.start_maximized.description",
         keywords: &["maximized", "window", "fullscreen", "startup"],
-        route: Route::SettingsLauncher {},
-    }
-}
-
-inventory::submit! {
-    SearchItem {
-        id: "launcher.terms",
-        icon: IconType::File02,
-        title: "oneclient.settings.launcher.terms.title",
-        description: "oneclient.layout.search.launcher.terms.description",
-        keywords: &["terms", "privacy", "tos", "policy", "consent"],
         route: Route::SettingsLauncher {},
     }
 }

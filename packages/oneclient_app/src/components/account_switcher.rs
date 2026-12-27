@@ -7,7 +7,7 @@ use oneclient_auth::MinecraftAccount;
 
 use crate::{
     Route,
-    components::{Avatar, Button, Icon, IconType, OverlayPopup},
+    components::{Avatar, Button, Icon, IconType, OverlayPopup, check_mark},
     hooks::{
         SetDefaultAccountKeys, try_accounts, try_default_account, use_account_switcher_open,
         use_accounts, use_current_account, use_dispatch, use_set_default_account,
@@ -30,7 +30,7 @@ impl Component for AccountSwitcher {
         }
 
         OverlayPopup::new()
-            .position(Position::new_global().top(72.).right(40.))
+            .position(Position::new_global().top(68.).right(20.))
             .on_close(move |()| dispatch.close_account_switcher())
             .child(AccountPanel)
             .into_element()
@@ -254,13 +254,7 @@ impl Component for AccountRow {
                         )
                     }),
             )
-            .maybe(active, |el| {
-                el.child(
-                    Icon::new(IconType::CheckCircle)
-                        .size(18.)
-                        .color(colors::success()),
-                )
-            })
+            .maybe_child(active.then(|| check_mark(true)))
     }
 }
 

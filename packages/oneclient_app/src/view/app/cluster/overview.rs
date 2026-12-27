@@ -2,9 +2,8 @@ use freya::prelude::*;
 
 use crate::components::ScrollArea;
 use crate::hooks::{try_cluster_analytics, use_cluster_analytics};
-use crate::i18n::{t, tf};
+use crate::i18n::t;
 use crate::layout::cluster_content;
-use crate::theme::{colors, text_size};
 use crate::ui::centered_note;
 use crate::view::app::{analytics_body, analytics_placeholder};
 
@@ -22,9 +21,9 @@ impl Component for ClusterOverview {
 
         let query = use_cluster_analytics(cluster_id);
 
-        let Some(cluster) = use_cluster(cluster_id) else {
+        if use_cluster(cluster_id).is_none() {
             return cluster_content().child(cluster_not_found()).into_element();
-        };
+        }
 
         let analytics = try_cluster_analytics(&query);
 
@@ -42,35 +41,8 @@ impl Component for ClusterOverview {
                     .width(Size::fill())
                     .height(Size::fill())
                     .scrollbar_gutter(true)
-                    .child(
-                        rect()
-                            .vertical()
-                            .width(Size::fill())
-                            .spacing(24.)
-                            .child(overview_header(&cluster.name))
-                            .child(body),
-                    ),
+                    .child(body),
             )
             .into_element()
     }
-}
-
-fn overview_header(name: &str) -> Element {
-    rect()
-        .vertical()
-        .spacing(2.)
-        .child(
-            label()
-                .text(t("oneclient.cluster.overview.title"))
-                .font_size(text_size(20.))
-                .font_weight(FontWeight::SEMI_BOLD)
-                .color(colors::fg_primary()),
-        )
-        .child(
-            label()
-                .text(tf("oneclient.cluster.overview.subtitle", &[&name]))
-                .font_size(text_size(12.))
-                .color(colors::fg_secondary()),
-        )
-        .into_element()
 }

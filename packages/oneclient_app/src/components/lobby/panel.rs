@@ -9,11 +9,11 @@ use super::{
     LobbyState, act, can_invite, is_full, is_leader, online_count, refresh, sorted_members,
     successor, use_lobby, use_my_uuid, use_player_name,
 };
+use crate::chat::ChatRoster;
 use crate::components::cluster_menu::open_menu_at;
 use crate::components::{
     Avatar, Button, ContextMenu, Icon, IconType, OVERLAY_MAX_LEVEL, ScrollArea,
 };
-use crate::chat::ChatRoster;
 use crate::hooks::{use_chat_roster, use_dispatch};
 use crate::i18n::{t, tf};
 use crate::theme::{colors, rounded, text_size};
@@ -33,7 +33,11 @@ impl Component for PartyTab {
         let state = use_lobby();
         let mut dialog = use_state(|| None::<Dialog>);
 
-        let party_key = state.read().party.as_ref().map(|party| (party.id, party.leader));
+        let party_key = state
+            .read()
+            .party
+            .as_ref()
+            .map(|party| (party.id, party.leader));
         let mut shown_party = use_state(|| party_key);
         if *shown_party.peek() != party_key {
             shown_party.set(party_key);
@@ -63,7 +67,6 @@ fn section_label(text: impl Into<String>) -> Label {
     label()
         .text(text.into())
         .font_size(text_size(11.))
-        .letter_spacing(0.8)
         .font_weight(FontWeight::SEMI_BOLD)
         .color(colors::fg_secondary())
 }
@@ -166,7 +169,6 @@ impl Component for NoLobby {
                             .height(Size::px(52.))
                             .corner_radius(rounded(14.))
                             .background(colors::component_bg())
-                            .border(border_all_color(1., colors::component_border()))
                             .center()
                             .child(
                                 Icon::new(IconType::Users01)
@@ -183,14 +185,9 @@ impl Component for NoLobby {
                     )
                     .child(
                         label()
-                            .text(
-                                snapshot
-                                    .error
-                                    .clone()
-                                    .unwrap_or_else(|| {
-                                        t("oneclient.components.lobby.empty.body").to_string()
-                                    }),
-                            )
+                            .text(snapshot.error.clone().unwrap_or_else(|| {
+                                t("oneclient.components.lobby.empty.body").to_string()
+                            }))
                             .width(Size::fill())
                             .max_lines(3)
                             .text_align(TextAlign::Center)

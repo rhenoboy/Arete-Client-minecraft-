@@ -5,16 +5,14 @@ use freya::router::RouterContext;
 
 use oneclient_core::settings::data_dir::{self, DataDirCheck};
 
-use crate::components::{IconType, onedrive_warning};
+use crate::components::{ChoiceRow, onedrive_warning};
 use crate::hooks::{use_dispatch, use_launcher, use_onboarding_selection};
 use crate::i18n::t;
 use crate::routes::Route;
 use crate::state::AppChannel;
 use crate::theme::{colors, text_size};
 use crate::ui::note;
-use crate::view::onboarding::{
-    choice_row, onboarding_illustration, onboarding_nav_action, onboarding_page, step_heading,
-};
+use crate::view::onboarding::{StepPicture, onboarding_nav_action, onboarding_page, step_heading};
 
 #[derive(PartialEq)]
 pub struct OnboardingLocation;
@@ -36,12 +34,12 @@ impl Component for OnboardingLocation {
         let settled = answered && launcher.ready;
 
         if !*selection.picks_location.read() && settled {
-            let _ = RouterContext::get().replace(Route::OnboardingTerms {});
+            let _ = RouterContext::get().replace(Route::OnboardingDetect {});
             return rect().into_element();
         }
 
         if *waiting.read() && launcher.ready {
-            let _ = RouterContext::get().replace(Route::OnboardingTerms {});
+            let _ = RouterContext::get().replace(Route::OnboardingDetect {});
             return rect().into_element();
         }
 
@@ -60,7 +58,7 @@ impl Component for OnboardingLocation {
             }
 
             if settled {
-                let _ = RouterContext::get().replace(Route::OnboardingTerms {});
+                let _ = RouterContext::get().replace(Route::OnboardingDetect {});
                 return;
             }
 
@@ -132,12 +130,10 @@ impl Component for OnboardingLocation {
             };
 
             content
-                .child(choice_row(
-                    t("oneclient.onboarding.location.your_folder"),
-                    &folder,
-                    true,
-                    |()| {},
-                ))
+                .child(
+                    ChoiceRow::new(t("oneclient.onboarding.location.your_folder"), false)
+                        .detail(folder),
+                )
                 .child(
                     label()
                         .text(t("oneclient.onboarding.location.answered"))
@@ -151,27 +147,29 @@ impl Component for OnboardingLocation {
                     .vertical()
                     .width(Size::fill())
                     .spacing(10.)
-                    .child(choice_row(
-                        t("oneclient.onboarding.location.this_pc"),
-                        &default_dir,
-                        chosen.is_none(),
-                        move |()| {
+                    .child(
+                        ChoiceRow::new(
+                            t("oneclient.onboarding.location.this_pc"),
+                            chosen.is_none(),
+                        )
+                        .detail(default_dir.clone())
+                        .on_press(move |()| {
                             picked.set(None);
                             warning.set(None);
                             error.set(None);
-                        },
-                    ))
-                    .child(choice_row(
-                        t("oneclient.onboarding.location.another_drive"),
-                        &chosen
-                            .as_ref()
-                            .map(|path| path.display().to_string())
-                            .unwrap_or_else(|| {
-                                t("oneclient.onboarding.location.pick_folder").to_string()
-                            }),
-                        chosen.is_some(),
-                        move |()| browse(picked, warning, error, onedrive),
-                    )),
+                        }),
+                    )
+                    .child(
+                        ChoiceRow::new(
+                            t("oneclient.onboarding.location.another_drive"),
+                            chosen.is_some(),
+                        )
+                        .detail(chosen.as_ref().map_or_else(
+                            || t("oneclient.onboarding.location.pick_folder").to_string(),
+                            |path| path.display().to_string(),
+                        ))
+                        .on_press(move |()| browse(picked, warning, error, onedrive)),
+                    ),
             )
         };
 
@@ -220,7 +218,7 @@ impl Component for OnboardingLocation {
         };
 
         onboarding_page(
-            onboarding_illustration(IconType::OnboardingFolder),
+            StepPicture::new("backgrounds/village.jpg"),
             content.into_element(),
             onboarding_nav_action(
                 Some(Route::OnboardingWelcome {}),

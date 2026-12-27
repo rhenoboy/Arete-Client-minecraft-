@@ -2,8 +2,7 @@ use freya::prelude::*;
 
 use crate::components::{Button, Icon, IconType, TooltipPlacement};
 use crate::i18n::t;
-use crate::theme::{colors, rounded, text_size};
-use crate::ui::border_all_color;
+use crate::theme::{colors, pill, text_size};
 
 fn page_window(current: usize, total: usize, window: usize) -> (usize, usize) {
     if total <= window {
@@ -58,7 +57,7 @@ impl Component for Pagination {
                 let mut page = page;
                 let enabled = available && interactive;
                 Button::new()
-                    .secondary()
+                    .ghost()
                     .icon()
                     .enabled(enabled)
                     .tooltip(tooltip)
@@ -81,9 +80,8 @@ impl Component for Pagination {
                     .center()
                     .width(Size::px(32.))
                     .height(Size::px(32.))
-                    .corner_radius(rounded(8.))
-                    .background(colors::component_bg_pressed())
-                    .border(border_all_color(1., colors::brand()))
+                    .corner_radius(pill())
+                    .background(colors::ghost_overlay_pressed())
                     .child(
                         label()
                             .text(format!("{}", target + 1))
@@ -95,7 +93,7 @@ impl Component for Pagination {
             }
 
             Button::new()
-                .secondary()
+                .ghost()
                 .width(Size::px(32.))
                 .height(Size::px(32.))
                 .padding(Gaps::new_symmetric(6., 0.))
@@ -133,7 +131,7 @@ impl Component for Pagination {
             .width(Size::fill())
             .main_align(Alignment::Center)
             .cross_align(Alignment::Center)
-            .spacing(6.)
+            .spacing(2.)
             .child(icon_btn(
                 0,
                 current > 0,

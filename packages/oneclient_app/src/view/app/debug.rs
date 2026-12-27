@@ -25,7 +25,7 @@ use crate::notifications::{
     NotificationSpec, OptionalModsGroup,
 };
 use crate::routes::Route;
-use crate::theme::{self, colors, rounded, text_size};
+use crate::theme::{self, colors, rounded, text_size, title_font};
 use crate::ui::border_all_color;
 
 type SqlResult = Option<Result<ConsoleQueryResult, String>>;
@@ -57,6 +57,7 @@ impl Component for Debug {
                                 label()
                                     .text("Debug")
                                     .font_size(text_size(32.))
+                                    .font_family(title_font())
                                     .font_weight(FontWeight::BOLD)
                                     .color(colors::fg_primary()),
                             )
@@ -104,8 +105,8 @@ impl Component for Debug {
                     ))
                     .child(divider())
                     .child(section(
-                        "Connectivity Status Bar",
-                        vec![StatusBarSimulator.into_element()],
+                        "Connection Status",
+                        vec![StatusSimulator.into_element()],
                     ))
                     .child(divider())
                     .child(section(
@@ -1042,18 +1043,25 @@ impl Component for LauncherUpdateSimulator {
     }
 }
 
-/// Pins `oneclient_net::status` so the connectivity banner can be seen without unplugging anything
+/// Pins `oneclient_net::status` so its chip in the top bar can be seen without unplugging anything
 #[derive(PartialEq)]
-struct StatusBarSimulator;
+struct StatusSimulator;
 
-const STATUS_PRESETS: [(&str, IconType, ServiceStatus); 4] = [
+const STATUS_PRESETS: [(&str, IconType, ServiceStatus); 3] = [
+    (
+        "All good",
+        IconType::Check,
+        ServiceStatus {
+            online: true,
+            mc_auth_up: true,
+        },
+    ),
     (
         "No internet",
         IconType::Globe01,
         ServiceStatus {
             online: false,
             mc_auth_up: false,
-            polyfrost_up: false,
         },
     ),
     (
@@ -1062,30 +1070,11 @@ const STATUS_PRESETS: [(&str, IconType, ServiceStatus); 4] = [
         ServiceStatus {
             online: true,
             mc_auth_up: false,
-            polyfrost_up: true,
-        },
-    ),
-    (
-        "Polyfrost down",
-        IconType::AlertCircle,
-        ServiceStatus {
-            online: true,
-            mc_auth_up: true,
-            polyfrost_up: false,
-        },
-    ),
-    (
-        "Both services down",
-        IconType::AlertTriangle,
-        ServiceStatus {
-            online: true,
-            mc_auth_up: false,
-            polyfrost_up: false,
         },
     ),
 ];
 
-impl Component for StatusBarSimulator {
+impl Component for StatusSimulator {
     fn render(&self) -> impl IntoElement {
         let mut pinned = use_state(status::forced);
 
@@ -1115,7 +1104,7 @@ impl Component for StatusBarSimulator {
             .spacing(10.)
             .child(
                 label()
-                    .text("Forces what the connectivity prober reports, so the real status bar renders its banner. Dismissing a banner is remembered until the issue clears.")
+                    .text("Forces what the connectivity prober reports, so the real chip in the top bar shows it.")
                     .font_size(text_size(13.))
                     .color(colors::fg_secondary()),
             )

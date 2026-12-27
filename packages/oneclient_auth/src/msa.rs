@@ -29,6 +29,7 @@ const AUTH_STEPS: u64 = 5;
 
 #[tracing::instrument(level = "debug", skip_all)]
 pub async fn begin_device_login(client: &Client) -> Result<DeviceCodeLogin, MinecraftAuthError> {
+    require_client_id(MICROSOFT_CLIENT_ID)?;
     request_device_code(client).await
 }
 
@@ -99,8 +100,28 @@ pub struct PendingBrowserLogin {
     page_copy: LoginPageCopy,
 }
 
+/// Whether this build has a Microsoft app id, without one nobody can sign in
+pub const fn sign_in_available() -> bool {
+    !MICROSOFT_CLIENT_ID.is_empty()
+}
+
+fn require_client_id(id: &str) -> Result<(), MinecraftAuthError> {
+    if id.is_empty() {
+        return Err(MinecraftAuthError::MissingClientId);
+    }
+    Ok(())
+}
+
 #[tracing::instrument(level = "debug", skip_all)]
 pub async fn begin_browser_login(
+    page_copy: LoginPageCopy,
+) -> Result<(BrowserLogin, PendingBrowserLogin), MinecraftAuthError> {
+    require_client_id(MICROSOFT_CLIENT_ID)?;
+    listen_for_browser_login(page_copy).await
+}
+
+/// The part of [`begin_browser_login`] that works without an app id
+pub(crate) async fn listen_for_browser_login(
     page_copy: LoginPageCopy,
 ) -> Result<(BrowserLogin, PendingBrowserLogin), MinecraftAuthError> {
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -258,7 +279,7 @@ fn redirect_page_html(page: RedirectPage, copy: &LoginPageCopy) -> String {
         r##"<!doctype html><html><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OneClient</title>
+<title>Arete Client</title>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
 :root{{--accent:{accent}}}

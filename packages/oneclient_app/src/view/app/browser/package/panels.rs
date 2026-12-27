@@ -11,7 +11,6 @@ use crate::components::{
 use crate::hooks::{ClusterAction, VERSIONS_PAGE_SIZE};
 use crate::i18n::{t, tf};
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::border_all_color;
 use crate::utils::format_size;
 
 pub(super) fn loading_body() -> impl IntoElement {
@@ -83,8 +82,7 @@ impl Component for MarkdownPanel {
             .width(Size::fill())
             .padding(Gaps::new_all(20.))
             .corner_radius(rounded(12.))
-            .background(colors::page_elevated())
-            .border(border_all_color(1., colors::component_border()))
+            .background(colors::panel())
             .child(
                 Markdown::new(self.body.clone())
                     .width(Size::fill())
@@ -186,7 +184,6 @@ fn version_pager(current: usize, total_pages: usize, page: State<usize>) -> impl
             .height(Size::px(32.))
             .corner_radius(rounded(8.))
             .background(colors::component_bg())
-            .border(border_all_color(1., colors::component_border()))
             .maybe(enabled, |el| {
                 el.cursor(CursorIcon::Pointer)
                     .on_press(move |_| page.set(target))
@@ -272,8 +269,7 @@ fn version_row(
         .content(Content::Flex)
         .padding(Gaps::new_all(12.))
         .corner_radius(rounded(10.))
-        .background(colors::page_elevated())
-        .border(border_all_color(1., colors::component_border()))
+        .background(colors::panel())
         .child(release_badge(v.release_type))
         .child(
             rect()

@@ -57,7 +57,6 @@ pub fn warning_list(rows: impl IntoIterator<Item = (String, Option<String>)>) ->
         .padding(Gaps::new_all(10.))
         .corner_radius(rounded(8.))
         .background(colors::component_bg())
-        .border(border_all_color(1., colors::component_border()))
         .children(rows.into_iter().map(|(name, note)| list_row(name, note)))
 }
 

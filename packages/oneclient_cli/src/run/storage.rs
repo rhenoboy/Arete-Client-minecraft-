@@ -116,14 +116,14 @@ pub(super) async fn run(
             let leftovers = report.legacy_cluster_content.bytes + report.unused_natives.bytes;
             lines.push(String::new());
             lines.push(format!(
-                "{} {} in unused downloads, {} in leftovers, free them with `oneclient storage clean`",
+                "{} {} in unused downloads, {} in leftovers, free them with `arete storage clean`",
                 dim("Reclaimable:"),
                 bytes(report.unreferenced_cache.bytes),
                 bytes(leftovers)
             ));
             if let Some(old) = oneclient_core::relocate::leftovers(state).await {
                 lines.push(format!(
-                    "{} {} in the old data folder {}, remove it with `oneclient storage discard-old`",
+                    "{} {} in the old data folder {}, remove it with `arete storage discard-old`",
                     dim("Old folder:"),
                     bytes(old.bytes),
                     accent(old.path.display())
@@ -150,7 +150,9 @@ pub(super) async fn run(
         }
         StorageCommand::Move { dir, .. } => {
             if host == Host::Gui {
-                bail!("move the data folder from OneClient's launcher settings, or close it first");
+                bail!(
+                    "move the data folder from Arete Client's launcher settings, or close it first"
+                );
             }
             let plan = match dir {
                 Some(dir) => oneclient_core::relocate::plan(state, &dir).await,
@@ -189,7 +191,7 @@ pub(super) async fn run(
                 )));
             }
             out.line(dim(
-                "The old folder stays until you run `oneclient storage discard-old`",
+                "The old folder stays until you run `arete storage discard-old`",
             ));
             Ok(())
         }
@@ -270,7 +272,7 @@ fn recovery(command: RecoveryCommand, out: &Output) -> anyhow::Result<()> {
         RecoveryCommand::Reset { .. } => {
             let replaced = oneclient_db::backup::reset(&database)?;
             out.line(format!(
-                "{} The database starts over the next time OneClient opens",
+                "{} The database starts over the next time Arete Client opens",
                 good("✓")
             ));
             if let Some(replaced) = replaced {

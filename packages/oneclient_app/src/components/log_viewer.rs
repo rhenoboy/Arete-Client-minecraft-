@@ -244,7 +244,7 @@ impl Component for LogViewer {
             .width(Size::fill())
             .height(Size::fill())
             .overflow(Overflow::Clip)
-            .background(colors::page_elevated())
+            .background(colors::panel())
             .corner_radius(rounded(12.))
             .maybe_child(
                 (!self.title.is_empty() || self.actions.is_some())
@@ -349,7 +349,11 @@ impl Component for AutoScrollFab {
             .position(Position::new_absolute().bottom(16.).right(22.))
             // Above the ScrollArea thumbs (Layer 999) so it paints and takes pointer events on top
             .layer(Layer::Relative(1000))
-            .child(if on { button.primary() } else { button.secondary() })
+            .child(if on {
+                button.primary()
+            } else {
+                button.secondary()
+            })
     }
 }
 

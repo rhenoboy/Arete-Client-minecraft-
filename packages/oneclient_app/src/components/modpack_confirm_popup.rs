@@ -446,7 +446,6 @@ fn dialog(
                                         .padding(Gaps::new_all(12.))
                                         .corner_radius(rounded(10.))
                                         .background(colors::component_bg())
-                                        .border(border_all_color(1., colors::component_border()))
                                         .children(facts),
                                 )
                                 .children(
@@ -574,7 +573,6 @@ fn shared_section(preview: &SharedPreview) -> Element {
                 .padding(Gaps::new_all(12.))
                 .corner_radius(rounded(10.))
                 .background(colors::component_bg())
-                .border(border_all_color(1., colors::component_border()))
                 .child(
                     label()
                         .text(t("oneclient.components.modpack_confirm.shared.inside"))
@@ -606,7 +604,6 @@ fn existing_section(pack: &ExistingPackView, existing: State<ExistingPack>) -> i
         .padding(Gaps::new_all(12.))
         .corner_radius(rounded(10.))
         .background(colors::component_bg())
-        .border(border_all_color(1., colors::component_border()))
         .child(
             label()
                 .text(if pack.version.trim().is_empty() {
@@ -797,7 +794,6 @@ impl Component for FlaggedCard {
             .padding(Gaps::new_all(12.))
             .corner_radius(rounded(10.))
             .background(colors::component_bg())
-            .border(border_all_color(1., colors::component_border()))
             .child(
                 rect()
                     .horizontal()

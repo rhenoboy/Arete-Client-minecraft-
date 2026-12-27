@@ -3,7 +3,7 @@ use freya::prelude::*;
 
 use super::model::{LoaderChoice, VersionRow};
 use crate::AppAssets;
-use crate::components::{AssetImage, Icon, IconType, pill};
+use crate::components::{AssetImage, Icon, IconType, check_mark, pill};
 use crate::theme::{colors, rounded, text_size};
 use crate::ui::border_all_color;
 
@@ -15,11 +15,6 @@ pub const BUNDLE_COLUMNS: usize = 3;
 pub const BUNDLE_CARD_H: f32 = 132.;
 pub const LOADER_COLUMNS: usize = 2;
 pub const LOADER_CARD_H: f32 = 124.;
-
-const MARKER_SIZE: f32 = 18.;
-const MARKER_MARK: f32 = 12.;
-const MARKER_DOT: f32 = 7.;
-const MARKER_RADIUS: f32 = 5.;
 
 #[derive(PartialEq)]
 pub struct SelectCard {
@@ -42,16 +37,6 @@ impl Component for SelectCard {
         let focus = use_focus(a11y_id);
         let focused = focus().is_focused();
 
-        let ring = if focus() == Focus::Keyboard {
-            colors::fg_primary()
-        } else if self.selected {
-            colors::brand()
-        } else if hovered || focused {
-            colors::component_border_hover()
-        } else {
-            colors::component_border()
-        };
-
         rect()
             .key(self.id.clone())
             .width(Size::fill())
@@ -59,12 +44,10 @@ impl Component for SelectCard {
             .padding(self.padding)
             .corner_radius(rounded(CARD_RADIUS))
             .overflow(Overflow::Clip)
-            .background(if hovered || focused {
-                colors::component_bg_hover()
-            } else {
-                colors::component_bg()
+            .background(colors::choice_bg(selected, hovered || focused))
+            .maybe(focus() == Focus::Keyboard, |el| {
+                el.border(border_all_color(2., colors::fg_primary()))
             })
-            .border(border_all_color(1., ring))
             .a11y_id(a11y_id)
             .a11y_focusable(true)
             .a11y_role(AccessibilityRole::Button)
@@ -114,50 +97,10 @@ pub fn loader_mark(choice: LoaderChoice, selected: bool, size: f32) -> Option<El
                     .text(choice.short())
                     .font_size(text_size(9.))
                     .font_weight(FontWeight::SEMI_BOLD)
-                    .letter_spacing(0.4)
                     .color(color),
             )
             .into_element(),
     )
-}
-
-pub fn marker(selected: bool, checkbox: bool) -> Element {
-    let radius = if checkbox { MARKER_RADIUS } else { 999. };
-
-    rect()
-        .width(Size::px(MARKER_SIZE))
-        .height(Size::px(MARKER_SIZE))
-        .center()
-        .corner_radius(rounded(radius))
-        .background(if selected {
-            colors::brand()
-        } else {
-            colors::page_elevated()
-        })
-        .border(border_all_color(
-            1.,
-            if selected {
-                colors::brand()
-            } else {
-                colors::control_border()
-            },
-        ))
-        .maybe_child(selected.then(|| {
-            if checkbox {
-                Icon::new(IconType::Check)
-                    .size(MARKER_MARK)
-                    .color(colors::on_brand())
-                    .into_element()
-            } else {
-                rect()
-                    .width(Size::px(MARKER_DOT))
-                    .height(Size::px(MARKER_DOT))
-                    .corner_radius(rounded(999.))
-                    .background(colors::on_brand())
-                    .into_element()
-            }
-        }))
-        .into_element()
 }
 
 pub struct WideCard {
@@ -248,7 +191,6 @@ pub struct CellCard {
     pub meta: Option<String>,
     pub corner: Option<Element>,
     pub selected: bool,
-    pub checkbox: bool,
     pub on_press: EventHandler<()>,
 }
 
@@ -260,7 +202,6 @@ pub fn cell_card(card: CellCard) -> Element {
         meta,
         corner,
         selected,
-        checkbox,
         on_press,
     } = card;
 
@@ -282,7 +223,7 @@ pub fn cell_card(card: CellCard) -> Element {
                         .content(Content::Flex)
                         .cross_align(Alignment::Center)
                         .spacing(10.)
-                        .child(marker(selected, checkbox))
+                        .child(check_mark(selected))
                         .child(
                             label()
                                 .text(title)
@@ -338,7 +279,7 @@ pub fn version_row(
         .content(Content::Flex)
         .cross_align(Alignment::Center)
         .spacing(14.)
-        .child(marker(selected, false))
+        .child(check_mark(selected))
         .child(
             label()
                 .text(row.id.clone())

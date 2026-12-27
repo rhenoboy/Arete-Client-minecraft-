@@ -29,6 +29,10 @@ pub use dependencies::{
     DependencyResolution, ModInstallTarget, ModLookup, ResolvedDependency, artifact_mod_id,
     find_mod_for_cluster, pick_version, resolve_required, resolves_dependencies,
 };
+pub use dependents::{
+    DependentPackage, DisableImpact, DisablePlan, DisableRoot, apply_disable, disable_impact,
+    ensure_cluster_dependencies, plan_disable,
+};
 pub use error::{PackageError, PackageResult};
 pub use file_identity::{FileIdentity, curseforge_fingerprint};
 pub use local_manifest::{
@@ -39,10 +43,6 @@ pub use metadata_cache::{
     CachedPackageMeta, cached_project_detail, fetch_package_meta, get_version_cached,
     read_cached_package_meta,
 };
-pub use dependents::{
-    DependentPackage, DisableImpact, DisablePlan, DisableRoot, apply_disable, disable_impact,
-    ensure_cluster_dependencies, plan_disable,
-};
 pub use oneclient_common::domain::{ContentType, GameLoader, HashAlgorithm, ProviderId};
 pub use provider::{PackageProvider, PackageProviderRegistry};
 pub use store::{LiveSync, LocalImportReport, PackageStore};
@@ -52,7 +52,6 @@ pub use updates::{
     cached_browser_package_updates, check_browser_package_updates, refresh_browser_package_updates,
     refresh_browser_package_updates_for, skip_browser_package_update,
 };
-
 
 // Dependency resolution and content writes from any launcher entry point can
 // overlap. Undo needs both to settle before it checks and removes links.

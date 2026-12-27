@@ -18,7 +18,7 @@ use crate::hooks::{ClusterAction, PackageCheck, Selection, use_cluster_mutation,
 use crate::i18n::{t, tf};
 use crate::launcher::off_ui;
 use crate::routes::Route;
-use crate::theme::{colors, rounded, rounded_px, text_size};
+use crate::theme::{colors, pill, rounded, rounded_px, text_size};
 use crate::ui::border_all_color;
 use crate::{Actions, utils};
 
@@ -418,7 +418,7 @@ pub(super) fn toolbar_bar(
     });
 
     let mut top_corners = CornerRadius::new_all(0.);
-    top_corners.fill_top(rounded_px(12.));
+    top_corners.fill_top(rounded_px(14.));
 
     let measured = *toolbar_width.read();
     let stacked = measured > 0. && measured < TOOLBAR_STACK_W;
@@ -547,9 +547,9 @@ pub(super) fn toolbar_bar(
         .vertical()
         .width(Size::fill())
         .overflow(Overflow::Clip)
-        .padding(Gaps::new_symmetric(8., 12.))
+        .padding(12.)
         .corner_radius(top_corners)
-        .background(colors::page_elevated())
+        .background(colors::panel())
         .on_sized(move |event: Event<SizedEventData>| {
             let next = event.data().area.width();
             if (*toolbar_width.peek() - next).abs() > 0.5 {
@@ -623,26 +623,21 @@ impl Component for CategoryChip {
         let background = if selected {
             colors::brand()
         } else if *hovered.read() {
-            colors::component_bg_hover()
+            colors::ghost_overlay_hover()
         } else {
-            colors::component_bg()
+            colors::ghost_overlay()
         };
 
         rect()
             .horizontal()
             .height(Size::px(32.))
             .center()
-            .padding(Gaps::new_symmetric(0., 12.))
-            .corner_radius(rounded(8.))
+            .padding(Gaps::new_symmetric(0., 14.))
+            .corner_radius(pill())
             .background(background)
-            .border(crate::ui::border_all_color(
-                1.,
-                if selected || focused {
-                    colors::brand()
-                } else {
-                    colors::component_border()
-                },
-            ))
+            .maybe(focused, |el| {
+                el.border(crate::ui::border_all_color(1.5, colors::fg_primary()))
+            })
             .cursor(CursorIcon::Pointer)
             .a11y_id(a11y_id)
             .a11y_focusable(true)
@@ -724,10 +719,9 @@ pub(crate) fn notice_bar(text: String) -> Element {
         .content(Content::Flex)
         .spacing(10.)
         .margin(Gaps::new(0., 0., 8., 0.))
-        .padding(Gaps::new_symmetric(9., 12.))
-        .corner_radius(rounded(10.))
-        .background(colors::brand().with_a(30))
-        .border(crate::ui::border_all_color(1., colors::brand().with_a(90)))
+        .padding(Gaps::new_symmetric(9., 14.))
+        .corner_radius(rounded(9.))
+        .background(colors::brand().with_a(34))
         .child(
             Icon::new(IconType::InfoCircle)
                 .size(16.)
@@ -1069,7 +1063,9 @@ impl Component for ContentBox {
             let mut request = crate::hooks::COPIES_REQUEST
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            let Some((_, wanted)) = request.as_ref().filter(|(cluster, _)| *cluster == cluster_id)
+            let Some((_, wanted)) = request
+                .as_ref()
+                .filter(|(cluster, _)| *cluster == cluster_id)
             else {
                 return;
             };
@@ -1226,7 +1222,7 @@ impl Component for ContentBox {
                                 .max_width(Size::window_percent(90.))
                                 .spacing(CARD_SPACING)
                                 .padding(Gaps::new_all(20.))
-                                .corner_radius(rounded(14.))
+                                .corner_radius(rounded(16.))
                                 .background(colors::page_elevated())
                                 .border(border_all_color(1., colors::component_border()))
                                 .on_pointer_press(|e: Event<PointerEventData>| e.stop_propagation())
@@ -1340,7 +1336,7 @@ impl Component for ContentBox {
         });
 
         let mut bottom_corners = CornerRadius::new_all(0.);
-        bottom_corners.fill_bottom(rounded_px(12.));
+        bottom_corners.fill_bottom(rounded_px(14.));
 
         // File drops are handled window-wide by the app shell so this box does not claim them
         rect()
@@ -1349,7 +1345,7 @@ impl Component for ContentBox {
             .height(Size::flex(1.0))
             .padding(Gaps::new(0., 12., 12., 12.))
             .corner_radius(bottom_corners)
-            .background(colors::page_elevated())
+            .background(colors::panel())
             .overflow(Overflow::Clip)
             .content(Content::Flex)
             .children(self.notices.iter().map(|text| notice_bar(text.clone())))

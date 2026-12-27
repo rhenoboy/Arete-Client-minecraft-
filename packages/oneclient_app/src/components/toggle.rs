@@ -8,7 +8,7 @@ use freya::{
 
 use crate::{
     i18n::t,
-    theme::{colors, rounded, text_size},
+    theme::{colors, pill, text_size},
     ui,
 };
 
@@ -99,11 +99,7 @@ impl Component for Switch {
 
         let knob_align = if on { Alignment::End } else { Alignment::Start };
 
-        let track_border = if focus().is_focused() && !disabled {
-            colors::fg_primary()
-        } else {
-            colors::control_border()
-        };
+        let focused = focus().is_focused() && !disabled;
 
         let background = use_switch_transition(value, |on| {
             if on {
@@ -155,7 +151,7 @@ impl Component for Switch {
                 rect()
                     .width(Size::px(WIDTH))
                     .height(Size::px(22.))
-                    .corner_radius(rounded(11.))
+                    .corner_radius(pill())
                     .padding(Gaps::new_all(3.))
                     .main_align(knob_align)
                     .cross_align(Alignment::Center)
@@ -164,12 +160,14 @@ impl Component for Switch {
                     } else {
                         background.read().value()
                     })
-                    .border(ui::border_all_color(1., track_border))
+                    .maybe(focused, |el| {
+                        el.border(ui::border_all_color(1., colors::fg_primary()))
+                    })
                     .child(
                         rect()
                             .width(Size::px(HANDLE_SIZE))
                             .height(Size::px(HANDLE_SIZE))
-                            .corner_radius(rounded(8.))
+                            .corner_radius(pill())
                             .background(if disabled {
                                 colors::fg_secondary()
                             } else if on {

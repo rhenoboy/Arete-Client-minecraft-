@@ -25,7 +25,7 @@ fn env_overrides() -> Vec<(String, String)> {
 }
 
 /// Any `settings.json` key can be overridden with `ONECLIENT_SETTING_<KEY>`
-pub const ENV_PREFIX: &str = "ONECLIENT_SETTING_";
+pub const ENV_PREFIX: &str = "ARETE_SETTING_";
 
 /// Values are read as JSON and fall back to a plain string, so
 /// `ONECLIENT_SETTING_THEME=light` and `ONECLIENT_SETTING_MAX_CONCURRENT_REQUESTS=10` both work
@@ -304,12 +304,12 @@ mod tests {
 
     #[test]
     fn one_bad_field_does_not_cost_the_user_their_library() {
-        let raw = r#"{"max_concurrent_requests":"25","theme":42,"log_debug":true,"data_dir":"D:\\OneClient"}"#;
+        let raw = r#"{"max_concurrent_requests":"25","theme":42,"log_debug":true,"data_dir":"D:\\Arete Client"}"#;
         let settings = salvage(raw);
 
         assert_eq!(
             settings.data_dir,
-            Some(std::path::PathBuf::from("D:\\OneClient")),
+            Some(std::path::PathBuf::from("D:\\Arete Client")),
             "the location has to survive whatever else is wrong with the file"
         );
         assert!(settings.log_debug);

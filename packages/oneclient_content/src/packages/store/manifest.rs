@@ -3,10 +3,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-pub const MANIFEST_NAME: &str = ".oneclient-materialized.json";
-pub const MODS_MANIFEST_NAME: &str = ".oneclient-mods.json";
-pub const GLOBAL_MANIFEST_NAME: &str = ".oneclient-global.json";
-pub const SHARED_PACKS_MANIFEST_NAME: &str = ".oneclient-shared-packs.json";
+pub const MANIFEST_NAME: &str = ".arete-materialized.json";
+pub const MODS_MANIFEST_NAME: &str = ".arete-mods.json";
+pub const GLOBAL_MANIFEST_NAME: &str = ".arete-global.json";
+pub const SHARED_PACKS_MANIFEST_NAME: &str = ".arete-shared-packs.json";
 
 const MANIFEST_VERSION: u32 = 1;
 

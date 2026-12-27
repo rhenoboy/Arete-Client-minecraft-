@@ -1,3 +1,7 @@
+# One test needs more than the default 2 MB in an unoptimized build
+[env]
+RUST_MIN_STACK = "16777216"
+
 # Linux and Macos by default have 8MB of stack storage.
 # Windows has 1MB, it isn't enough, so it's changed to 8MB also.
 [target.x86_64-pc-windows-msvc]

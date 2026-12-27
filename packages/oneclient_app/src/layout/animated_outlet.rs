@@ -2,7 +2,7 @@ use freya::animation::*;
 use freya::prelude::*;
 use freya::router::*;
 
-use super::app_shell::{appshell_overlay, back_button, hides_overlay, navigate_back};
+use super::app_shell::{back_button, hides_overlay, navigate_back};
 use crate::Route;
 use crate::hooks::{use_overlay_claims, use_search_targets};
 use crate::keyboard_shortcuts::{AppShortcut, app_shortcut};
@@ -29,7 +29,6 @@ fn is_sidebar_route(route: &Route) -> bool {
             | Route::SettingsJava {}
             | Route::SettingsStorage {}
             | Route::SettingsApis {}
-            | Route::SettingsLanguage {}
             | Route::SettingsDeveloper {}
             | Route::SettingsChangelog {}
     )
@@ -174,7 +173,7 @@ pub struct AnimatedAppOutlet;
 impl Component for AnimatedAppOutlet {
     fn render(&self) -> impl IntoElement {
         let mut router = use_animated_router::<Route>();
-        let home_stack = crate::components::use_home_stack();
+        let stage = crate::components::use_stage();
 
         let route = use_route::<Route>();
         let at_home = matches!(&route, Route::Home {});
@@ -226,7 +225,8 @@ impl Component for AnimatedAppOutlet {
 
         let on_global_key = move |e: Event<KeyboardEventData>| {
             if e.code == Code::KeyO
-                && e.modifiers.contains(Modifiers::ctrl_or_meta() | Modifiers::SHIFT)
+                && e.modifiers
+                    .contains(Modifiers::ctrl_or_meta() | Modifiers::SHIFT)
             {
                 if let Ok(dir) = oneclient_common::paths::logs_dir() {
                     crate::platform::open_path(&dir.to_string_lossy());
@@ -316,9 +316,6 @@ impl Component for AnimatedAppOutlet {
             AnimatedRouterContext::In(_) => Enter::None,
         };
 
-        let is_home = matches!(to, Route::Home {});
-        let show_overlay = !hides_overlay(&to);
-
         let p = if anim_finished {
             1.0
         } else {
@@ -337,15 +334,28 @@ impl Component for AnimatedAppOutlet {
             }
         };
 
-        // Home's scroll stack fades the regular page backdrop in as the versions page rises
-        let overlay = if is_home {
-            let stacked = home_stack.map_or(0., |stack| *stack.progress.read());
-            (stacked > 0.001).then(|| appshell_overlay(stacked))
-        } else {
-            show_overlay.then(|| appshell_overlay(chrome_opacity))
+        // Any other page takes the place of the picture on Home
+        let covered = match (hides_overlay(&to), kind) {
+            (true, Enter::Fade) => 1. - p,
+            (true, _) => 0.,
+            (false, _) => chrome_opacity,
         };
+        use_side_effect_with_deps(&covered, move |&covered| {
+            if let Some(stage) = stage {
+                let mut state = stage.covered;
+                state.set_if_modified(covered);
+            }
+        });
 
-        let back = (!is_home).then(|| {
+        let in_menu = matches!(
+            to,
+            Route::Home {}
+                | Route::Browser {
+                    pick_cluster: true,
+                    ..
+                }
+        );
+        let back = (!in_menu).then(|| {
             rect()
                 .opacity(chrome_opacity)
                 .child(back_button(&back_title))
@@ -378,9 +388,6 @@ impl Component for AnimatedAppOutlet {
             .overflow(Overflow::Clip)
             .on_global_key_down(on_global_key)
             .on_global_pointer_up(on_global_pointer)
-            // Always occupy the slot: inserting the overlay ahead of `column` shifts its
-            // index and remounts the page, which resets Home's scroll stack mid-scroll
-            .child(overlay.map_or_else(|| rect().into_element(), IntoElement::into_element))
             .child(column)
     }
 }

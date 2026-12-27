@@ -221,7 +221,7 @@ pub async fn import_instance(
     if let Some(loader) = &instance.unsupported_loader {
         return Err(oneclient_content::ContentError::InvalidData {
             reason: format!(
-                "{} uses {loader}, which OneClient can't run. Nothing was imported.",
+                "{} uses {loader}, which Arete Client can't run. Nothing was imported.",
                 instance.name
             ),
         }
@@ -1531,18 +1531,30 @@ mod tests {
 
     #[test]
     fn only_a_newer_recorded_java_is_pinned() {
-        assert_eq!(java_plan(Some(21), Some(17), true, false), JavaPlan::Pin(21));
-        assert_eq!(java_plan(Some(17), Some(17), true, false), JavaPlan::Default);
+        assert_eq!(
+            java_plan(Some(21), Some(17), true, false),
+            JavaPlan::Pin(21)
+        );
+        assert_eq!(
+            java_plan(Some(17), Some(17), true, false),
+            JavaPlan::Default
+        );
         assert_eq!(java_plan(Some(8), Some(17), true, false), JavaPlan::Default);
         assert_eq!(java_plan(None, Some(17), true, false), JavaPlan::Default);
         assert_eq!(java_plan(Some(21), None, true, false), JavaPlan::Default);
         // Nothing to protect: a Forge 1.16.5 instance stays on Java 8
-        assert_eq!(java_plan(Some(21), Some(8), false, false), JavaPlan::Default);
+        assert_eq!(
+            java_plan(Some(21), Some(8), false, false),
+            JavaPlan::Default
+        );
     }
 
     #[test]
     fn improve_drops_the_arguments_a_pin_would_have_kept() {
-        assert_eq!(java_plan(Some(17), Some(8), true, true), JavaPlan::DropArgs(17));
+        assert_eq!(
+            java_plan(Some(17), Some(8), true, true),
+            JavaPlan::DropArgs(17)
+        );
         assert_eq!(java_plan(Some(17), Some(17), true, true), JavaPlan::Default);
         assert_eq!(java_plan(Some(17), Some(8), false, true), JavaPlan::Default);
     }

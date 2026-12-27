@@ -6,7 +6,7 @@ use freya::prelude::*;
 use crate::{
     components::{Icon, IconTint, IconType, TooltipPlacement, tooltip::use_tooltip_anchor},
     i18n::t,
-    theme::{colors, rounded, text_size},
+    theme::{colors, pill, text_size},
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -90,7 +90,7 @@ impl Button {
         layout.cross_alignment = Alignment::Center;
         layout.main_alignment = Alignment::Center;
         layout.direction = Direction::Horizontal;
-        layout.spacing.0 = 4.;
+        layout.spacing.0 = 6.;
 
         style.background = Fill::Color(colors.background);
         if let Some(border_color) = colors.border {
@@ -171,6 +171,11 @@ impl Button {
         self
     }
 
+    pub fn font_family(mut self, family: impl Into<Cow<'static, str>>) -> Self {
+        self.text_style.font_families.push(family.into());
+        self
+    }
+
     pub fn font_weight(mut self, weight: FontWeight) -> Self {
         self.text_style.font_weight = Some(weight);
         self
@@ -238,6 +243,12 @@ impl Button {
 
     pub fn tooltip_placement(mut self, placement: TooltipPlacement) -> Self {
         self.tooltip_placement = placement;
+        self
+    }
+
+    /// Room between the icon and the text
+    pub fn spacing(mut self, spacing: f32) -> Self {
+        self.layout.spacing.0 = spacing;
         self
     }
 
@@ -401,15 +412,15 @@ fn variant_colors(variant: ButtonVariant) -> ButtonColors {
             focus_border: None,
         },
         ButtonVariant::Secondary => ButtonColors {
-            background: colors::component_bg(),
-            hover_background: colors::component_bg_hover(),
-            pressed_background: colors::component_bg_pressed(),
-            disabled_background: colors::component_bg_disabled(),
+            background: colors::ghost_overlay_hover(),
+            hover_background: colors::ghost_overlay_pressed(),
+            pressed_background: colors::ghost_overlay_strong(),
+            disabled_background: colors::ghost_overlay(),
             foreground: colors::fg_primary(),
             disabled_foreground: colors::fg_primary_disabled(),
-            border: Some(colors::component_border()),
-            hover_border: Some(colors::component_border_hover()),
-            pressed_border: Some(colors::component_border_pressed()),
+            border: None,
+            hover_border: None,
+            pressed_border: None,
             focus_border: Some(colors::brand()),
         },
         ButtonVariant::Danger => ButtonColors {
@@ -442,33 +453,27 @@ fn variant_colors(variant: ButtonVariant) -> ButtonColors {
 fn size_layout(size: ButtonSize) -> (Gaps, CornerRadius, f32, Size, Size) {
     match size {
         ButtonSize::Small => (
-            Gaps::new_symmetric(4., 8.),
-            rounded(6.),
+            Gaps::new_symmetric(5., 12.),
+            pill(),
             12.,
             Size::auto(),
             Size::auto(),
         ),
         ButtonSize::Medium => (
-            Gaps::new_symmetric(6., 12.),
-            rounded(8.),
+            Gaps::new_symmetric(7., 16.),
+            pill(),
             14.,
             Size::auto(),
             Size::auto(),
         ),
         ButtonSize::Large => (
-            Gaps::new_symmetric(8., 32.),
-            rounded(10.),
+            Gaps::new_symmetric(9., 32.),
+            pill(),
             18.,
             Size::auto(),
             Size::auto(),
         ),
-        ButtonSize::Icon => (
-            Gaps::new_all(6.),
-            rounded(8.),
-            14.,
-            Size::px(32.),
-            Size::px(32.),
-        ),
+        ButtonSize::Icon => (Gaps::new_all(6.), pill(), 14., Size::px(32.), Size::px(32.)),
     }
 }
 
@@ -478,7 +483,7 @@ pub fn link_button() -> Button {
         .child(
             Icon::new(IconType::LinkExternal01)
                 .size(14.)
-                .color(colors::fg_primary()),
+                .color(colors::on_brand()),
         )
         .child(label().text(t("oneclient.common.open")))
 }

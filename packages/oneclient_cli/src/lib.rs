@@ -17,7 +17,6 @@ use serde::{Deserialize, Serialize};
 
 pub use cli::CliCommand;
 pub use output::{Output, Reply};
-pub use run::about::TermsCommand;
 pub use run::account::AccountCommand;
 pub use run::bisect::BisectCommand;
 pub use run::bundle::BundleCommand;
@@ -36,10 +35,10 @@ pub use run::{Host, run};
 
 #[derive(Debug, Default, Clone, Parser)]
 #[command(
-    name = "oneclient",
+    name = "arete",
     version,
-    about = "Control OneClient from the command line",
-    after_help = "Commands run inside OneClient when it is open, and on their own otherwise."
+    about = "Control Arete Client from the command line",
+    after_help = "Commands run inside Arete Client when it is open, and on their own otherwise."
 )]
 pub struct Cli {
     /// Launch a cluster by its folder name
@@ -50,7 +49,7 @@ pub struct Cli {
     #[arg(long, value_name = "CODE", allow_hyphen_values = true)]
     pub share: Option<String>,
 
-    /// A oneclient://launch/<folder> or oneclient://share/<code> link
+    /// An arete://launch/<folder> or arete://share/<code> link
     #[arg(value_name = "URL", hide = true)]
     pub url: Option<String>,
 
@@ -65,7 +64,7 @@ pub struct Cli {
 impl Cli {
     pub fn parse_lenient(args: impl IntoIterator<Item = String>) -> Self {
         let mut after_flag = false;
-        let args = std::iter::once("oneclient".to_string()).chain(args.into_iter().filter(|arg| {
+        let args = std::iter::once("arete".to_string()).chain(args.into_iter().filter(|arg| {
             let keep = after_flag
                 || !arg.starts_with('-')
                 || matches!(arg.split('=').next(), Some("--launch" | "--share"));
@@ -128,8 +127,8 @@ impl Cli {
             if depth >= 2 {
                 let usage = built.clone().render_usage().to_string();
                 cmd = cmd.override_usage(usage.trim_start_matches("Usage: ").replacen(
-                    "oneclient cluster ",
-                    "oneclient cluster <CLUSTER> ",
+                    "arete cluster ",
+                    "arete cluster <CLUSTER> ",
                     1,
                 ));
             }
@@ -207,8 +206,6 @@ pub enum Command {
     Storage(StorageCommand),
     /// Restore or reset a damaged database
     Recovery(RecoveryCommand),
-    /// Read, accept or decline the terms of service
-    Terms { action: Option<TermsCommand> },
     /// Show what changed in the latest OneClient release
     Changelog {
         /// Every release instead of only the latest
@@ -317,9 +314,6 @@ impl Command {
                 | Self::Update
                 | Self::Focus
                 | Self::Quit
-                | Self::Terms {
-                    action: None | Some(TermsCommand::Show)
-                }
                 | Self::Import(ImportCommand::Detect { .. })
                 | Self::Cluster(
                     ClusterCommand::List { .. }
@@ -622,31 +616,25 @@ mod tests {
                 .to_string()
         };
         assert!(
-            usage(&["oneclient", "cluster", "X", "bisect", "start", "--help"])
-                .contains("oneclient cluster <CLUSTER> bisect start")
+            usage(&["arete", "cluster", "X", "bisect", "start", "--help"])
+                .contains("arete cluster <CLUSTER> bisect start")
         );
         assert!(
             usage(&[
-                "oneclient",
-                "cluster",
-                "X",
-                "world",
-                "datapack",
-                "add",
-                "--bogus"
+                "arete", "cluster", "X", "world", "datapack", "add", "--bogus"
             ])
-            .contains("oneclient cluster <CLUSTER> world datapack add")
+            .contains("arete cluster <CLUSTER> world datapack add")
         );
         assert!(
-            usage(&["oneclient", "cluster", "--help"])
-                .contains("oneclient cluster [OPTIONS] <CLUSTER> <COMMAND>")
+            usage(&["arete", "cluster", "--help"])
+                .contains("arete cluster [OPTIONS] <CLUSTER> <COMMAND>")
         );
     }
 
     #[test]
     fn only_changes_ask_the_app_to_refresh() {
         let command = |args: &[&str]| {
-            Cli::try_parse_from(std::iter::once("oneclient").chain(args.iter().copied()))
+            Cli::try_parse_from(std::iter::once("arete").chain(args.iter().copied()))
                 .unwrap()
                 .command
                 .unwrap()
@@ -659,13 +647,12 @@ mod tests {
         assert!(command(&["cluster", "a", "package", "outdated", "--check"]).mutates());
         assert!(command(&["cluster", "a", "rm"]).mutates());
         assert!(command(&["cluster", "a", "renderer", "vulkan"]).mutates());
-        assert!(command(&["terms", "accept"]).mutates());
     }
 
     #[test]
     fn importing_from_minecraft_needs_no_files_and_takes_none() {
         let strict = |args: &[&str]| {
-            Cli::try_parse_from(std::iter::once("oneclient").chain(args.iter().copied()))
+            Cli::try_parse_from(std::iter::once("arete").chain(args.iter().copied()))
         };
 
         let from_minecraft = strict(&[

@@ -19,7 +19,7 @@ const KEPT_DIRS: [&str; 4] = ["saves", "screenshots", "logs", "crash-reports"];
 
 const GLOBAL_TYPES: [ContentType; 2] = [ContentType::ResourcePack, ContentType::Shader];
 
-const OVERRIDE_LOCK: &str = ".oneclient/bundle_overrides.json";
+const OVERRIDE_LOCK: &str = ".arete/bundle_overrides.json";
 
 static RESETTING: Mutex<BTreeSet<i64>> = Mutex::new(BTreeSet::new());
 

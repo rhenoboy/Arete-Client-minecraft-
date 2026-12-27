@@ -1,14 +1,17 @@
 use freya::prelude::*;
 
-use crate::components::{Button, Icon, IconType, OverlayPopup, ScrollArea, Spinner};
+use crate::components::{
+    Button, DIALOG_RADIUS, Icon, IconType, OverlayPopup, ScrollArea, Spinner, dialog_picture,
+};
 use crate::i18n::t;
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, rounded, text_size, title_font};
 use crate::ui::border_all_color;
 
 pub const DIALOG_WIDTH: f32 = 1020.;
 pub const DIALOG_HEIGHT: f32 = 660.;
 pub const RAIL_WIDTH: f32 = 368.;
 pub const PANE_PADDING: f32 = 24.;
+const FOOTER_BUTTON_HEIGHT: f32 = 42.;
 
 pub struct Shell {
     pub rail: Element,
@@ -62,11 +65,11 @@ pub fn shell(parts: Shell) -> Element {
                         .max_width(Size::window_percent(94.))
                         .max_height(Size::window_percent(92.))
                         .content(Content::Flex)
-                        .corner_radius(rounded(16.))
+                        .corner_radius(rounded(DIALOG_RADIUS))
                         .overflow(Overflow::Clip)
                         .background(colors::page_elevated())
                         .border(border_all_color(1., colors::component_border()))
-                        .child(rail)
+                        .child(dialog_picture(rail))
                         .child(
                             rect()
                                 .vertical()
@@ -129,7 +132,7 @@ fn header(
         .content(Content::Flex)
         .cross_align(Alignment::Start)
         .spacing(16.)
-        .padding(Gaps::new(22., PANE_PADDING, 16., PANE_PADDING))
+        .padding(Gaps::new(26., PANE_PADDING, 18., PANE_PADDING))
         .child(
             rect()
                 .vertical()
@@ -140,14 +143,14 @@ fn header(
                         .text(eyebrow)
                         .font_size(text_size(11.))
                         .font_weight(FontWeight::MEDIUM)
-                        .letter_spacing(1.6)
                         .color(colors::fg_secondary())
                 }))
                 .child(
                     label()
                         .text(title)
-                        .font_size(text_size(20.))
-                        .font_weight(FontWeight::SEMI_BOLD)
+                        .font_size(text_size(25.))
+                        .font_family(title_font())
+                        .font_weight(FontWeight::BOLD)
                         .color(colors::fg_primary()),
                 )
                 .child(
@@ -184,17 +187,7 @@ fn footer(
         .content(Content::Flex)
         .cross_align(Alignment::Center)
         .spacing(20.)
-        .padding(Gaps::new(16., PANE_PADDING, 16., PANE_PADDING))
-        .border(
-            Border::new()
-                .fill(colors::component_border())
-                .width(BorderWidth {
-                    top: 1.,
-                    right: 0.,
-                    bottom: 0.,
-                    left: 0.,
-                }),
-        )
+        .padding(Gaps::new(14., 20., 20., PANE_PADDING))
         .child(
             label()
                 .text(note)
@@ -212,12 +205,16 @@ fn footer(
                 .child(
                     Button::new()
                         .ghost()
+                        .height(Size::px(FOOTER_BUTTON_HEIGHT))
                         .on_press(move |_| on_secondary.call(()))
                         .text(secondary_label),
                 )
                 .child(
                     Button::new()
                         .primary()
+                        .height(Size::px(FOOTER_BUTTON_HEIGHT))
+                        .padding(Gaps::new_symmetric(0., 26.))
+                        .font_weight(FontWeight::SEMI_BOLD)
                         .enabled(primary_enabled)
                         .on_press(move |_| {
                             if primary_enabled {

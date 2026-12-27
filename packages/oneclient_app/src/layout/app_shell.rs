@@ -1,20 +1,20 @@
-use bytes::Bytes;
-use freya::animation::*;
-use freya::engine::prelude::{Paint, SamplingOptions, SkData, SkImage, SkRect};
+use std::time::{Duration, Instant};
+
 use freya::prelude::*;
 use freya::query::QueryStateData;
 use freya::router::*;
-use skia_safe::canvas::SrcRectConstraint;
-use skia_safe::sampling_options::CubicResampler;
 
 use crate::Route;
 use crate::components::Button;
 use crate::components::{
     ART_PREVIEW_EDGE, AppNavbar, CodeBlock, CrashDialog, DynamicArt, FileDropOverlay, Icon,
-    IconType, OverlayPopup, accept_drop, copy_button, use_provide_home_stack, use_provide_lobby,
+    IconType, OverlayPopup, PageGlow, ParallaxArt, Picture, Steps, accept_drop, bundled_art,
+    copy_button, use_home_stack, use_picture, use_provide_home_stack, use_provide_lobby,
+    use_provide_stage, use_stage,
 };
 use crate::i18n::{t, tf};
 use crate::layout::AnimatedAppOutlet;
+use crate::motion::use_animations_enabled;
 use crate::use_settings_snapshot;
 use oneclient_core::clusters::Cluster;
 use oneclient_core::images::BACKGROUND_IMAGE_EDGE;
@@ -28,13 +28,11 @@ use crate::hooks::{
     use_provide_browser_compat, use_provide_browser_state, use_provide_browser_type,
     use_provide_datapack_world, use_splash, use_upload_log,
 };
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{self, colors, rounded, text_size};
 use crate::utils::home_cluster;
 use oneclient_events::LaunchStage;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::rc::Rc;
-use tokio::sync::Notify;
 
 #[derive(PartialEq)]
 pub struct AppShell;
@@ -45,6 +43,7 @@ impl Component for AppShell {
         use_provide_active_cluster(ActiveClusterState(active_cluster));
         use_provide_lobby();
         use_provide_home_stack();
+        use_provide_stage();
 
         let browser_compat = use_state(|| BROWSER_COMPAT_DEFAULT);
         use_provide_browser_compat(BrowserCompatState(browser_compat));
@@ -222,36 +221,7 @@ impl Component for LaunchErrorDialog {
     }
 }
 
-pub(crate) fn appshell_overlay(alpha: f32) -> Rect {
-    let alpha = alpha.clamp(0., 1.);
-    let scale = |a: u8| (f32::from(a) * alpha).round() as u8;
-    let top = if colors::is_light() { 215 } else { 100 };
-
-    rect()
-        .width(Size::fill())
-        .height(Size::fill())
-        .position(Position::new_absolute())
-        .interactive(false)
-        .layer(Layer::Relative(2))
-        .child(
-            rect()
-                .height(Size::px(200.))
-                .width(Size::fill())
-                .background(
-                    LinearGradient::new()
-                        .stop((colors::shade().with_a(scale(top)), 0.))
-                        .stop((colors::page().with_a(scale(255)), 95.0)),
-                ),
-        )
-        .child(
-            rect()
-                .height(Size::fill())
-                .width(Size::fill())
-                .background(colors::page().with_a(scale(255))),
-        )
-}
-
-pub const HOME_BACKGROUND_ASSET: &str = "backgrounds/CavesAndCliffs.jpg";
+pub const HOME_BACKGROUND_ASSET: &str = "backgrounds/Home.jpg";
 
 fn home_art(cluster: Option<&Cluster>) -> DynamicArt {
     cluster
@@ -321,285 +291,147 @@ impl Component for AppHomeBackground {
             }
         });
 
-        let (art, art_dep) = {
+        let (art, cluster_id) = {
             let reader = clusters_query.read();
             let state = reader.state();
             let clusters = state.ok().map_or(&[][..], Vec::as_slice);
             let chosen = home_cluster(clusters, *active_id.read());
-            let dep = chosen.map(|c| c.id);
-            (home_art(chosen), dep)
+            (home_art(chosen), chosen.map(|c| c.id))
         };
+        let Shown {
+            now, before, fade, ..
+        } = use_shown_art(&art, cluster_id);
 
-        let (_, art_bytes) = art.use_bytes();
-
-        let fade = use_animation_with_dependencies(&art_dep, |conf, _| {
-            conf.on_creation(OnCreation::Run);
-            conf.on_change(OnChange::Rerun);
-            AnimNum::new(0., 1.)
-                .time(520)
-                .ease(Ease::Out)
-                .function(Function::Cubic)
+        let stage = use_stage();
+        let home_stack = use_home_stack();
+        let (scroll, progress) = home_stack.map_or((0., 0.), |stack| {
+            (*stack.scroll.read(), *stack.progress.read())
         });
-        let fade_opacity = fade.get().value();
-
-        ParallaxArt {
-            art_bytes,
-            fade_opacity,
-            parallax_enabled,
-        }
-        .into_element()
-    }
-}
-
-#[derive(PartialEq, Clone)]
-pub struct ParallaxArt {
-    pub art_bytes: Bytes,
-    pub fade_opacity: f32,
-    pub parallax_enabled: bool,
-}
-
-impl Component for ParallaxArt {
-    fn render(&self) -> impl IntoElement {
-        let mut size = use_state(|| (0f32, 0f32));
-        let mut target = use_state(|| (0f32, 0f32));
-        let mut current = use_state(|| (0f32, 0f32));
-
-        let target_changed = use_hook(|| Rc::new(Notify::new()));
-        let wake_animation = target_changed.clone();
-        let mut anim_task = use_state(|| None::<OwnedTaskHandle>);
-        use_side_effect_with_deps(&self.parallax_enabled, move |enabled| {
-            if *enabled {
-                let target_changed = target_changed.clone();
-                let handle = spawn(async move {
-                    let window = Platform::get().current_window();
-
-                    const FRAME: std::time::Duration = std::time::Duration::from_millis(33);
-                    const STEP: f32 = 0.12;
-                    const SETTLE: f32 = 0.002;
-
-                    loop {
-                        let (tx, ty) = *target.peek();
-                        let (cx, cy) = *current.peek();
-
-                        let is_moving = (tx - cx).abs() > SETTLE || (ty - cy).abs() > SETTLE;
-                        if !is_moving {
-                            target_changed.notified().await;
-                            continue;
-                        }
-
-                        current.set((cx + (tx - cx) * STEP, cy + (ty - cy) * STEP));
-                        window.request_redraw();
-                        tokio::time::sleep(FRAME).await;
-                    }
-                });
-                anim_task.set(Some(handle.owned()));
-            } else {
-                anim_task.set(None);
-                target.set((0.0, 0.0));
-                current.set((0.0, 0.0));
-            }
-        });
-
-        let mut img_cache = use_state(|| None::<(usize, SkImage)>);
-        let src_ptr = self.art_bytes.as_ptr() as usize;
-        let cached = img_cache.peek().clone();
-        let image = match cached {
-            Some((ptr, img)) if ptr == src_ptr => Some(img),
-            _ => {
-                let decoded = decode_background_image(&self.art_bytes);
-                if let Some(img) = &decoded {
-                    img_cache.set(Some((src_ptr, img.clone())));
-                }
-                decoded
-            }
+        // Home scrolls away together with its picture, which is gone once the versions are there
+        let visible = (1. - stage.map_or(0., |stage| *stage.covered.read()))
+            * (1. - ((progress - 0.5) / 0.45).clamp(0., 1.));
+        let steps = Steps {
+            top_left: stage.map(|stage| *stage.menu.read()),
+            bottom_right: stage.map(|stage| *stage.dock.read()),
+            outer: theme::soft_px(theme::STAGE_ROUNDING_PX),
+            inner: theme::soft_px(theme::STAGE_ROUNDING_PX - 4.),
         };
-
-        let parallax_enabled = self.parallax_enabled;
-        let fade_opacity = self.fade_opacity;
-
-        let render_cb = RenderCallback::new(move |ctx: &mut FillRenderContext| {
-            let RenderTarget::Background { canvas, .. } = &ctx.target else {
-                return;
-            };
-            let Some(image) = &image else {
-                return;
-            };
-            let (w, h) = (ctx.size.width, ctx.size.height);
-            if w <= 0.0 || h <= 0.0 {
-                return;
-            }
-            let iw = image.width() as f32;
-            let ih = image.height() as f32;
-            if iw <= 0.0 || ih <= 0.0 {
-                return;
-            }
-
-            let (cx, cy) = if parallax_enabled {
-                current()
-            } else {
-                (0.0, 0.0)
-            };
-
-            let canvas_aspect = w / h;
-            let img_aspect = iw / ih;
-            let (mut crop_w, mut crop_h) = if img_aspect > canvas_aspect {
-                (ih * canvas_aspect, ih)
-            } else {
-                (iw, iw / canvas_aspect)
-            };
-
-            const SCALE: f32 = 1.10;
-            crop_w /= SCALE;
-            crop_h /= SCALE;
-
-            const STRENGTH: f32 = 0.01;
-            let pan_x = cx * w * 0.5 * STRENGTH * (crop_w / w);
-            let pan_y = cy * h * 0.5 * STRENGTH * (crop_h / h);
-            let ccx = iw * 0.5 - pan_x;
-            let ccy = ih * 0.5 - pan_y;
-
-            let src = SkRect::new(
-                ccx - crop_w * 0.5,
-                ccy - crop_h * 0.5,
-                ccx + crop_w * 0.5,
-                ccy + crop_h * 0.5,
-            );
-            let dst = SkRect::new(0.0, 0.0, w, h);
-
-            let mut paint = Paint::default();
-            paint.set_anti_alias(true);
-            let sampling = SamplingOptions::from(CubicResampler::mitchell());
-            canvas.draw_image_rect_with_sampling_options(
-                image,
-                Some((&src, SrcRectConstraint::Strict)),
-                dst,
-                sampling,
-                &paint,
-            );
-        });
 
         rect()
-            .width(Size::fill())
-            .height(Size::fill())
-            .overflow(Overflow::Clip)
+            .expanded()
             .position(Position::new_absolute())
-            .background(colors::art_backdrop())
             .interactive(false)
-            .on_sized(move |e: Event<SizedEventData>| {
-                let (sw, sh) = (e.area.width(), e.area.height());
-                let (pw, ph) = *size.peek();
-                if (pw - sw).abs() > 0.5 || (ph - sh).abs() > 0.5 {
-                    size.set((sw, sh));
-                }
+            .child(PageGlow {
+                picture: now.clone(),
+                before: before.clone(),
+                fade,
             })
-            .maybe(parallax_enabled, |el| {
-                el.on_capture_global_pointer_move(move |e: Event<PointerEventData>| {
-                    let (sw, sh) = *size.peek();
-                    if sw > 0.0 && sh > 0.0 {
-                        let loc = e.global_location();
-                        target.set((
-                            (loc.x as f32 / sw) * 2.0 - 1.0,
-                            (loc.y as f32 / sh) * 2.0 - 1.0,
-                        ));
-                        wake_animation.notify_one();
-                    }
-                })
-            })
-            .child(
+            .maybe_child((visible > 0.001).then(|| {
                 rect()
                     .expanded()
                     .position(Position::new_absolute())
-                    .layer(Layer::Relative(1))
-                    .child(gradient_overlay_radial()),
-            )
-            .child(
-                rect()
-                    .width(Size::fill())
-                    .height(Size::fill())
-                    .position(Position::new_absolute())
-                    .layer(Layer::Relative(0))
-                    .opacity(fade_opacity)
-                    .child(
-                        rect()
-                            .key(src_ptr as u64)
-                            .width(Size::fill())
-                            .height(Size::fill())
-                            .background(render_cb),
-                    ),
-            )
+                    .padding(theme::STAGE_MARGIN_PX)
+                    .offset_y(-scroll)
+                    .opacity(visible)
+                    .child(ParallaxArt {
+                        picture: now,
+                        before,
+                        fade,
+                        parallax_enabled,
+                        shade: true,
+                        steps,
+                    })
+                    .into_element()
+            }))
     }
 }
 
-fn decode_background_image(bytes: &Bytes) -> Option<SkImage> {
-    let data = unsafe { SkData::new_bytes(bytes) };
-    let img = SkImage::from_encoded(data)?;
-    Some(img.make_raster_image(None, None).unwrap_or(img))
+/// The picture on screen, and the one it is replacing
+#[derive(Clone, Default)]
+struct Shown {
+    now: Option<Picture>,
+    before: Option<Picture>,
+    fade: f32,
+    /// Where `now` came from, whatever its size
+    source: String,
 }
 
-const VIGNETTE_SPOTLIGHT_SHADER: &str = r#"
-uniform float2 iResolution;
+/// How long to wait for the picture of a version before showing the default one
+const ART_PATIENCE: Duration = Duration::from_millis(1500);
+const ART_FADE: Duration = Duration::from_millis(420);
 
-half4 main(float2 fragCoord) {
-    float2 uv = fragCoord / iResolution;
+/// Blends from picture to picture. The one before stays until the next one is really there
+fn use_shown_art(art: &DynamicArt, cluster_id: Option<ClusterId>) -> Shown {
+    let ticker = use_hook(RenderingTicker::get);
+    let animations = use_animations_enabled();
+    let mut shown = use_state(Shown::default);
+    let mut fading = use_state(|| None::<OwnedTaskHandle>);
 
-    float2 center = float2(0.80, 0.45);
-    float2 distVec = uv - center;
-
-    float2 dir = normalize(distVec + float2(0.00001));
-
-    float leftScale = 1.8;
-    float rightScale = 4.5;
-    float scaleX = mix(leftScale, rightScale, smoothstep(-1.0, 1.0, dir.x));
-
-    float topScale = 2.2;
-    float bottomScale = 2.2;
-    float scaleY = mix(topScale, bottomScale, smoothstep(-1.0, 1.0, dir.y));
-
-    distVec.x *= scaleX;
-    distVec.y *= scaleY;
-
-    float dist = length(distVec);
-
-    float vignette = smoothstep(0.0, 1.2, dist);
-    vignette = pow(vignette, 1.3);
-
-    float maxDarkness = 0.8;
-    float alpha = vignette * maxDarkness;
-
-    return half4(0.0, 0.0, 0.0, alpha);
-}
-"#;
-
-fn gradient_overlay_radial() -> impl IntoElement {
-    let effect = use_hook(|| {
-        freya::engine::prelude::RuntimeEffect::make_for_shader(VIGNETTE_SPOTLIGHT_SHADER, None)
-            .expect("Failed to compile vignette shader")
+    let mut waited_for = use_state(|| None::<Option<ClusterId>>);
+    let mut waiting = use_state(|| None::<OwnedTaskHandle>);
+    use_side_effect_with_deps(&cluster_id, move |&cluster_id| {
+        let patience = spawn(async move {
+            tokio::time::sleep(ART_PATIENCE).await;
+            waited_for.set(Some(cluster_id));
+        });
+        waiting.set(Some(patience.owned()));
     });
 
-    rect()
-        .width(Size::fill())
-        .height(Size::fill())
-        .position(Position::new_absolute())
-        .background(ShaderFill::new(
-            VIGNETTE_SPOTLIGHT_SHADER,
-            effect,
-            move |effect, bounds| {
-                let w = bounds.width();
-                let h = bounds.height();
+    let loaded = art.use_loaded_bytes();
+    let gave_up = *waited_for.read() == Some(cluster_id);
+    let wanted = loaded.or_else(|| {
+        (gave_up || shown.peek().now.is_none()).then(|| (String::new(), bundled_art()))
+    });
+    let picture = use_picture(wanted.as_ref().map(|(_, bytes)| bytes));
+    let source = wanted.map(|(key, _)| {
+        // The key starts with the size, and a sharper version of the same picture isn't a new one
+        key.split_once('|')
+            .map_or(key.clone(), |(_, url)| url.to_string())
+    });
 
-                #[rustfmt::skip]
-                let uniforms: [f32; 2] = [w, h];
+    let next = source.zip(picture);
+    use_side_effect_with_deps(&(next, animations), move |(next, animations)| {
+        let Some((source, picture)) = next.clone() else {
+            return;
+        };
+        let current = shown.peek().clone();
+        if current.source == source || current.now.is_none() || !animations {
+            let same = current.source == source;
+            shown.set(Shown {
+                now: Some(picture),
+                before: current.before.filter(|_| same),
+                fade: if same { current.fade } else { 1. },
+                source,
+            });
+            return;
+        }
 
-                let bytes = unsafe {
-                    std::slice::from_raw_parts(
-                        uniforms.as_ptr() as *const u8,
-                        std::mem::size_of_val(&uniforms),
-                    )
-                };
+        shown.set(Shown {
+            now: Some(picture),
+            before: current.now,
+            fade: 0.,
+            source,
+        });
+        let ticker = ticker.clone();
+        let fade = spawn(async move {
+            let window = Platform::get().current_window();
+            let started = Instant::now();
+            loop {
+                window.request_redraw();
+                ticker.tick().await;
+                let at = (started.elapsed().as_secs_f32() / ART_FADE.as_secs_f32()).min(1.);
+                let mut shown = shown.write();
+                shown.fade = 1. - (1. - at).powi(3);
+                if at >= 1. {
+                    shown.before = None;
+                    break;
+                }
+            }
+        });
+        fading.set(Some(fade.owned()));
+    });
 
-                effect.make_shader(freya::engine::prelude::Data::new_copy(bytes), &[], None)
-            },
-        ))
+    shown.read().clone()
 }
 
 pub(crate) fn navigate_back(at_home: bool) {
@@ -619,7 +451,7 @@ pub(crate) fn back_button(destination: &str) -> impl IntoElement {
             // Only rendered off home so the history-empty fallback is reachable
             navigate_back(false);
         })
-        .margin(Gaps::new(0., 0., 0., 32.))
+        .margin(Gaps::new(0., 0., 6., 20.))
         .child(Icon::new(IconType::ArrowLeft).size(12.))
         .text(tf("oneclient.layout.back_to", &[&destination]))
 }

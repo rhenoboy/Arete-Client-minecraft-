@@ -14,14 +14,14 @@ use crate::hooks::{
 };
 use crate::i18n::{t, tf};
 use crate::routes::Route;
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, pill, rounded, text_size};
 use crate::ui::border_all_color;
 use crate::view::app::browser::{cluster_version, use_version_filter};
 
 type InstalledMap = HashMap<(ProviderId, String), Installed>;
 
 /// Height of the install control, matched by the installed pill that replaces it
-const INSTALL_BUTTON_H: f32 = 28.;
+const INSTALL_BUTTON_H: f32 = 30.;
 
 #[derive(Clone, PartialEq)]
 struct CardInstalled {
@@ -156,16 +156,11 @@ impl Component for PackageCard {
             .vertical()
             .width(Size::flex(1.0))
             .height(Size::px(CARD_H))
-            .corner_radius(rounded(8.))
+            .corner_radius(rounded(12.))
             .background(colors::component_bg())
-            .border(border_all_color(
-                1.,
-                if focused {
-                    colors::brand()
-                } else {
-                    colors::component_border()
-                },
-            ))
+            .maybe(focused, |el| {
+                el.border(border_all_color(1.5, colors::brand()))
+            })
             .overflow(Overflow::Clip)
             .a11y_id(a11y_id)
             .a11y_focusable(true)
@@ -187,7 +182,7 @@ impl Component for PackageCard {
                     .position(
                         Position::new_absolute()
                             .top(BANNER_H - CARD_ICON + CARD_ICON_OVERHANG)
-                            .left(14.),
+                            .left(16.),
                     )
                     .layer(Layer::Relative(7))
                     .child(Thumbnail::new(icon_url, CARD_ICON).radius(6.)),
@@ -197,7 +192,7 @@ impl Component for PackageCard {
                     .vertical()
                     .width(Size::fill())
                     .height(Size::flex(1.0))
-                    .padding(Gaps::new(CARD_ICON_OVERHANG + 6., 14., 12., 14.))
+                    .padding(Gaps::new(CARD_ICON_OVERHANG + 8., 16., 14., 16.))
                     .main_align(Alignment::SpaceBetween)
                     .child(
                         rect()
@@ -228,7 +223,7 @@ impl Component for PackageCard {
                                                     &abbreviate_number(self.item.downloads),
                                                 ],
                                             ))
-                                            .font_size(text_size(10.))
+                                            .font_size(text_size(11.))
                                             .max_lines(1)
                                             .color(colors::fg_primary().with_a(140)),
                                     )
@@ -237,8 +232,8 @@ impl Component for PackageCard {
                             .child(
                                 label()
                                     .text(self.item.summary.clone())
-                                    .font_size(text_size(11.))
-                                    .line_height(1.45)
+                                    .font_size(text_size(12.))
+                                    .line_height(1.4)
                                     .max_lines(2)
                                     .width(Size::fill())
                                     .color(colors::fg_primary().with_a(184)),
@@ -304,16 +299,11 @@ impl Component for ListRow {
             .cross_align(Alignment::Center)
             .spacing(12.)
             .padding(Gaps::new_all(16.))
-            .corner_radius(rounded(8.))
+            .corner_radius(rounded(12.))
             .background(colors::component_bg())
-            .border(border_all_color(
-                1.,
-                if focused {
-                    colors::brand()
-                } else {
-                    colors::component_border()
-                },
-            ))
+            .maybe(focused, |el| {
+                el.border(border_all_color(1.5, colors::brand()))
+            })
             .overflow(Overflow::Clip)
             .content(Content::Flex)
             .a11y_id(a11y_id)
@@ -351,7 +341,7 @@ impl Component for ListRow {
                                         "oneclient.browser.index.card.author",
                                         &[&item.author],
                                     ))
-                                    .font_size(text_size(10.))
+                                    .font_size(text_size(11.))
                                     .max_lines(1)
                                     .color(colors::fg_primary().with_a(140)),
                             )
@@ -482,10 +472,9 @@ impl Component for InstallButton {
                 .cross_align(Alignment::Center)
                 .height(Size::px(INSTALL_BUTTON_H))
                 .spacing(6.)
-                .padding(Gaps::new_symmetric(0., 10.))
-                .corner_radius(rounded(6.))
-                .background(colors::component_bg())
-                .border(border_all_color(1., colors::component_border()))
+                .padding(Gaps::new_symmetric(0., 12.))
+                .corner_radius(pill())
+                .background(colors::ghost_overlay())
                 .child(Icon::new(IconType::CheckCircle).size(12.).color(color))
                 .child(
                     label()
@@ -509,7 +498,7 @@ impl Component for InstallButton {
                     .primary()
                     .small()
                     .height(Size::px(INSTALL_BUTTON_H))
-                    .padding(Gaps::new_symmetric(0., 11.))
+                    .padding(Gaps::new_symmetric(0., 13.))
                     .enabled(latest.is_some() && !installing && !waiting)
                     .on_press({
                         let project_id = project_id.clone();
@@ -559,8 +548,7 @@ impl Component for InstallButton {
                         } else {
                             IconType::Plus
                         })
-                        .size(12.)
-                        .color(colors::fg_primary()),
+                        .size(12.),
                     )
                     .child(
                         label()
@@ -578,8 +566,7 @@ impl Component for InstallButton {
                             })
                             .font_size(text_size(11.))
                             .font_weight(FontWeight::SEMI_BOLD)
-                            .max_lines(1)
-                            .color(colors::fg_primary()),
+                            .max_lines(1),
                     ),
             )
             .maybe_child(world_prompt.read().is_some().then_some(WorldInstallPrompt {

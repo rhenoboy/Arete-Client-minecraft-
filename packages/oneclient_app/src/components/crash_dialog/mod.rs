@@ -5,18 +5,18 @@ use freya::prelude::*;
 use freya::router::*;
 
 use oneclient_cluster::logs::cluster_output_log;
-use oneclient_common::constants::DISCORD_URL;
+use oneclient_common::constants::SUPPORT_URL;
 use oneclient_events::{CrashFix, CrashRemedy, GameCrash};
 
 use crate::Route;
 use crate::components::upload_mclogs::UploadToMclogs;
 use crate::components::{Button, Icon, IconType, OVERLAY_BASE_LEVEL, OverlayPopup, ScrollArea};
 use crate::hooks::{use_cluster, use_dispatch, use_link_confirm, use_log_action, use_upload_log};
-use crate::view::app::cluster::logs::{Confirm, confirm_overlay};
 use crate::i18n::{t, tf};
 use crate::theme;
 use crate::theme::{colors, rounded, text_size};
 use crate::utils::format_durations;
+use crate::view::app::cluster::logs::{Confirm, confirm_overlay};
 
 mod markup;
 mod mods;
@@ -105,13 +105,9 @@ impl Component for CrashDialog {
                             .child(actions(&crash, dispatch, log_path.clone(), upload_confirm)),
                     ),
             )
-            .maybe_child(
-                (*upload_confirm.read())
-                    .zip(log_path)
-                    .map(|(kind, path)| {
-                        confirm_overlay(kind, upload_confirm, action, upload, path).into_element()
-                    }),
-            )
+            .maybe_child((*upload_confirm.read()).zip(log_path).map(|(kind, path)| {
+                confirm_overlay(kind, upload_confirm, action, upload, path).into_element()
+            }))
     }
 }
 
@@ -296,7 +292,6 @@ fn card() -> Rect {
         .padding(Gaps::new_all(CARD_PADDING))
         .corner_radius(rounded(8.))
         .background(colors::component_bg())
-        .border(crate::ui::border_all_color(1., colors::component_border()))
 }
 
 fn clip_box(height: f32) -> Rect {
@@ -478,7 +473,6 @@ fn discord_card(mut confirm: State<Option<String>>) -> impl IntoElement {
         .padding(Gaps::new_all(14.))
         .corner_radius(rounded(10.))
         .background(colors::brand().with_a(46))
-        .border(crate::ui::border_all_color(1., colors::brand().with_a(120)))
         .child(
             Icon::new(IconType::MessageTextSquare01)
                 .size(22.)
@@ -510,7 +504,7 @@ fn discord_card(mut confirm: State<Option<String>>) -> impl IntoElement {
         .child(
             Button::new()
                 .primary()
-                .on_press(move |_| confirm.set(Some(DISCORD_URL.to_string())))
+                .on_press(move |_| confirm.set(Some(SUPPORT_URL.to_string())))
                 .child(Icon::new(IconType::LinkExternal01).size(14.))
                 .text(t("oneclient.components.crash_dialog.discord.join")),
         )

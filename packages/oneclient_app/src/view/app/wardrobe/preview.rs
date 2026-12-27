@@ -26,16 +26,14 @@ use crate::ui::border_all_color;
 fn panel_box() -> Rect {
     rect()
         .corner_radius(rounded(12.))
-        .background(colors::page_elevated())
-        .border(border_all_color(1., colors::component_border()))
+        .background(colors::panel())
         .overflow(Overflow::Clip)
 }
 
 fn wardrobe_panel() -> Rect {
     rect()
         .corner_radius(rounded(16.))
-        .background(colors::page_elevated())
-        .border(border_all_color(1., colors::component_border()))
+        .background(colors::panel())
 }
 
 fn centered(text: &str) -> Element {
@@ -251,7 +249,6 @@ impl Component for OutfitSwitcher {
                     .padding(Gaps::new_symmetric(0., 10.))
                     .corner_radius(rounded(8.))
                     .background(colors::component_bg())
-                    .border(border_all_color(1., colors::component_border()))
                     .child(
                         label()
                             .text(text)
@@ -380,7 +377,6 @@ impl Component for PreviewPanel {
                     .spacing(8.)
                     .corner_radius(rounded(12.))
                     .background(colors::component_bg())
-                    .border(border_all_color(1., colors::component_border()))
                     .child(
                         label()
                             .text(t("oneclient.wardrobe.preview.variants"))
@@ -444,7 +440,6 @@ impl Component for PreviewPanel {
                     .cross_align(Alignment::Center)
                     .corner_radius(rounded(12.))
                     .background(colors::component_bg())
-                    .border(border_all_color(1., colors::component_border()))
                     .child(
                         label()
                             .text(t("oneclient.wardrobe.preview.particle_color"))
@@ -1244,7 +1239,6 @@ impl Component for StoreDetailPanel {
                             .padding(Gaps::new_symmetric(3., 8.))
                             .corner_radius(rounded(5.))
                             .background(colors::component_bg())
-                            .border(border_all_color(1., colors::component_border()))
                             .child(
                                 label()
                                     .text(tag)
@@ -1839,7 +1833,10 @@ mod tests {
 
     #[test]
     fn other_picks_face_front() {
-        assert!(!faces_back(Some(&Selection::Shop(1)), Some(api::CosmeticType::Hat)));
+        assert!(!faces_back(
+            Some(&Selection::Shop(1)),
+            Some(api::CosmeticType::Hat)
+        ));
         assert!(!faces_back(Some(&Selection::Skin(1)), None));
         assert!(!faces_back(Some(&Selection::Emote(1)), None));
     }

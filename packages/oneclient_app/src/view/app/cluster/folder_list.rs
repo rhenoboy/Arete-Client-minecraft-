@@ -65,15 +65,15 @@ pub(super) fn matches_search(needle: &str, fields: &[&str]) -> bool {
 
 pub(super) fn toolbar_panel(leading: Option<Element>, controls: Vec<Element>) -> Element {
     let mut top_corners = CornerRadius::new_all(0.);
-    top_corners.fill_top(rounded_px(12.));
+    top_corners.fill_top(rounded_px(14.));
 
     rect()
         .vertical()
         .width(Size::fill())
         .overflow(Overflow::Clip)
-        .padding(Gaps::new_symmetric(8., 12.))
+        .padding(12.)
         .corner_radius(top_corners)
-        .background(colors::page_elevated())
+        .background(colors::panel())
         .child(
             rect()
                 .horizontal()
@@ -163,7 +163,7 @@ pub(super) fn content_box(
     });
 
     let mut bottom_corners = CornerRadius::new_all(0.);
-    bottom_corners.fill_bottom(rounded_px(12.));
+    bottom_corners.fill_bottom(rounded_px(14.));
 
     let empty = if count == 0 { empty } else { None };
 
@@ -173,7 +173,7 @@ pub(super) fn content_box(
         .height(Size::flex(1.0))
         .padding(Gaps::new(0., 12., 12., 12.))
         .corner_radius(bottom_corners)
-        .background(colors::page_elevated())
+        .background(colors::panel())
         .overflow(Overflow::Clip)
         .content(Content::Flex)
         .children(notices.into_iter().map(notice_bar))
@@ -251,8 +251,8 @@ impl Component for FolderCard {
                 .cross_align(Alignment::Center)
                 .spacing(12.)
                 .padding(Gaps::new_all(10.))
-                .corner_radius(rounded(8.))
-                .background(colors::card())
+                .corner_radius(rounded(10.))
+                .background(colors::component_bg())
                 .content(Content::Flex)
                 .on_secondary_down(on_secondary(on_context.clone()))
                 .child(self.list_info(icon))
@@ -306,20 +306,12 @@ impl Component for FolderCard {
                     .height(Size::fill())
                     .spacing(9.)
                     .padding(Gaps::new_all(14.))
-                    .corner_radius(rounded(6.))
+                    .corner_radius(rounded(10.))
                     .background(if hovering {
                         colors::component_bg_hover()
                     } else {
                         colors::component_bg()
                     })
-                    .border(border_all_color(
-                        1.,
-                        if hovering {
-                            colors::component_border_hover()
-                        } else {
-                            colors::component_border()
-                        },
-                    ))
                     .overflow(Overflow::Clip)
                     .content(Content::Flex)
                     .on_pointer_enter(move |_| hovered.set(true))
@@ -470,7 +462,7 @@ pub(crate) fn dialog(
                         .max_width(Size::window_percent(90.))
                         .spacing(14.)
                         .padding(Gaps::new_all(20.))
-                        .corner_radius(rounded(14.))
+                        .corner_radius(rounded(16.))
                         .background(colors::card())
                         .border(border_all_color(1., colors::component_border()))
                         .child(

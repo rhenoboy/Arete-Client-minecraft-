@@ -6,7 +6,6 @@ mod apis;
 mod changelog;
 mod developer;
 mod java;
-mod language;
 mod launcher;
 mod minecraft;
 mod storage;
@@ -20,7 +19,6 @@ pub use appearance::SettingsAppearance;
 pub use changelog::SettingsChangelog;
 pub use developer::SettingsDeveloper;
 pub use java::SettingsJava;
-pub use language::SettingsLanguage;
 pub use launcher::SettingsLauncher;
 pub use minecraft::SettingsMinecraft;
 pub use storage::SettingsStorage;
@@ -30,7 +28,6 @@ use crate::{
     components::{Button, Icon, IconType},
     i18n::t,
     theme::{colors, rounded, text_size},
-    ui::border_all_color,
 };
 
 pub fn settings_page() -> Rect {
@@ -106,10 +103,7 @@ fn settings_row_inner(
         .background(if danger {
             colors::danger().with_a(26)
         } else {
-            colors::page_elevated()
-        })
-        .maybe(danger, |el| {
-            el.border(border_all_color(1., colors::danger().with_a(128)))
+            colors::panel()
         })
         .child(Icon::new(icon).maybe(danger, |icon| icon.color(colors::danger())))
         .child(

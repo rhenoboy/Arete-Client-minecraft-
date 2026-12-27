@@ -661,7 +661,10 @@ mod tests {
         use MigrationDirection::{From, Into};
         let inbound = [cluster(2)];
         let outbound = [cluster(3)];
-        assert_eq!(opening_direction(&inbound, &outbound, From, Some(3)), Some(From));
+        assert_eq!(
+            opening_direction(&inbound, &outbound, From, Some(3)),
+            Some(From)
+        );
         assert_eq!(opening_direction(&inbound, &outbound, From, Some(9)), None);
         assert_eq!(opening_direction(&inbound, &[], From, Some(3)), None);
         assert_eq!(opening_direction(&inbound, &[], From, None), Some(Into));
@@ -783,29 +786,23 @@ mod tests {
     #[test]
     fn the_button_disables_on_the_claim_alone() {
         let mut game = GameState::default();
-        assert_eq!(
-            launch_button_state(&game, 1, false, false),
-            ("Launch", true)
-        );
+        assert_eq!(launch_button_state(&game, 1, false, false), ("Play", true));
 
         game.begin_launch(1);
         assert_eq!(
             launch_button_state(&game, 1, false, false),
-            ("Launching", false)
+            ("Starting", false)
         );
 
         // Held past a failure which parks the stage at `Exited`
         game.stages.insert(1, LaunchStage::Exited);
         assert_eq!(
             launch_button_state(&game, 1, false, false),
-            ("Launching", false)
+            ("Starting", false)
         );
 
         game.finish_launch(1);
-        assert_eq!(
-            launch_button_state(&game, 1, false, false),
-            ("Launch", true)
-        );
+        assert_eq!(launch_button_state(&game, 1, false, false), ("Play", true));
     }
 
     #[test]

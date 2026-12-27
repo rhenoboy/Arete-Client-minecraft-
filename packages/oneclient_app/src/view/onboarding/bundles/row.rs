@@ -1,15 +1,16 @@
 use freya::prelude::*;
 use oneclient_content::packages::ProviderId;
 
-use crate::components::{Icon, IconType, github_badge, provider_badge};
+use crate::components::{Icon, IconType, check_mark, github_badge, provider_badge};
 use crate::hooks::{loaded_image, use_cached_image};
 use crate::i18n::tf;
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::{ImageFallbackExt, border_all_color};
+use crate::ui::ImageFallbackExt;
 use crate::utils::format_size;
 
 pub(super) const CARD_GRID_H: f32 = 164.;
-pub(super) const GRID_GAP: f32 = 10.;
+pub(super) const GRID_GAP: f32 = 12.;
+const CARD_RADIUS: f32 = 12.;
 
 #[derive(PartialEq)]
 pub(super) struct OnboardingModCard {
@@ -41,12 +42,7 @@ impl Component for OnboardingModCard {
             None => icon_box(self.placeholder_icon()).into_element(),
         };
 
-        let (bg, border, alpha) = if self.enabled {
-            (colors::brand().with_a(38), colors::brand(), 255)
-        } else {
-            (colors::card(), colors::component_border(), 140)
-        };
-
+        let mut hovering = use_state(|| false);
         let on_toggle = self.on_toggle.clone();
         let size = self.size;
 
@@ -70,7 +66,7 @@ impl Component for OnboardingModCard {
                             .max_lines(1)
                             .text_overflow(TextOverflow::Ellipsis)
                             .width(Size::fill())
-                            .color(colors::fg_primary().with_a(alpha)),
+                            .color(colors::fg_primary()),
                     )
                     .maybe(!self.author.is_empty(), |el| {
                         el.child(
@@ -79,11 +75,11 @@ impl Component for OnboardingModCard {
                                     "oneclient.onboarding.bundles.mod.author",
                                     &[&self.author],
                                 ))
-                                .font_size(text_size(10.))
+                                .font_size(text_size(11.))
                                 .max_lines(1)
                                 .text_overflow(TextOverflow::Ellipsis)
                                 .width(Size::fill())
-                                .color(colors::fg_secondary().with_a(alpha)),
+                                .color(colors::fg_secondary()),
                         )
                     })
                     .child(if self.github_hosted {
@@ -91,16 +87,17 @@ impl Component for OnboardingModCard {
                     } else {
                         provider_badge(self.provider)
                     }),
-            );
+            )
+            .child(check_mark(self.enabled));
 
         let description = (!self.description.is_empty()).then(|| {
             label()
                 .text(self.description.clone())
-                .font_size(text_size(11.))
+                .font_size(text_size(12.))
                 .max_lines(3)
                 .text_overflow(TextOverflow::Ellipsis)
                 .width(Size::fill())
-                .color(colors::fg_secondary().with_a(alpha))
+                .color(colors::fg_secondary())
                 .into_element()
         });
 
@@ -109,13 +106,14 @@ impl Component for OnboardingModCard {
             .width(Size::fill())
             .height(Size::fill())
             .spacing(8.)
-            .padding(Gaps::new_all(12.))
-            .corner_radius(rounded(8.))
-            .background(bg)
-            .border(border_all_color(1.5, border))
+            .padding(Gaps::new_all(16.))
+            .corner_radius(rounded(CARD_RADIUS))
+            .background(colors::choice_bg(self.enabled, *hovering.read()))
             .content(Content::Flex)
             .a11y_role(AccessibilityRole::Button)
             .cursor(CursorIcon::Pointer)
+            .on_pointer_enter(move |_| hovering.set(true))
+            .on_pointer_leave(move |_| hovering.set(false))
             .on_press(move |_| on_toggle.call(()))
             .child(header)
             .child(
@@ -136,7 +134,7 @@ impl Component for OnboardingModCard {
                         label()
                             .text(format_size(size))
                             .font_size(text_size(11.))
-                            .color(colors::fg_secondary().with_a(alpha))
+                            .color(colors::fg_secondary())
                             .into_element()
                     })),
             )

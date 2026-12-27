@@ -11,7 +11,7 @@ use crate::hooks::{
 use crate::i18n::{t, tf};
 use crate::layout::SearchItem;
 use crate::state::StorageScanProgress;
-use crate::theme::{colors, rounded, text_size};
+use crate::theme::{colors, rounded, text_size, title_font};
 
 /// Rows narrower than this would render as a sliver so they get a floor
 const MIN_BAR_FRACTION: f32 = 0.015;
@@ -114,7 +114,7 @@ fn hero(report: &StorageReport, refresh: Element) -> impl IntoElement {
         .spacing(16.)
         .padding(Gaps::new_symmetric(20., 16.))
         .corner_radius(rounded(12.))
-        .background(colors::page_elevated())
+        .background(colors::panel())
         .child(
             rect()
                 .vertical()
@@ -124,6 +124,7 @@ fn hero(report: &StorageReport, refresh: Element) -> impl IntoElement {
                     label()
                         .text(format_bytes(report.total_bytes))
                         .font_size(text_size(28.))
+                        .font_family(title_font())
                         .font_weight(FontWeight::BOLD)
                         .color(colors::fg_primary()),
                 )
@@ -177,7 +178,7 @@ fn scan_card(scan: Option<&StorageScanProgress>) -> impl IntoElement {
         .spacing(10.)
         .padding(Gaps::new_symmetric(16., 16.))
         .corner_radius(rounded(12.))
-        .background(colors::page_elevated())
+        .background(colors::panel())
         .child(header)
         .child(proportion_bar(fraction, colors::brand()))
         .into_element()
@@ -219,7 +220,7 @@ impl Component for ReclaimRow {
             .spacing(16.)
             .padding(Gaps::new_symmetric(12., 16.))
             .corner_radius(rounded(12.))
-            .background(colors::page_elevated())
+            .background(colors::panel())
             .maybe(self.empty, |el| el.opacity(colors::disabled_opacity()))
             .child(Icon::new(self.icon))
             .child(
@@ -261,7 +262,7 @@ fn usage_row(entry: &StorageEntry, largest: u64, bar: Color) -> impl IntoElement
         .spacing(16.)
         .padding(Gaps::new_symmetric(12., 16.))
         .corner_radius(rounded(12.))
-        .background(colors::page_elevated())
+        .background(colors::panel())
         .child(
             rect()
                 .vertical()
@@ -395,7 +396,7 @@ fn empty_note(text: &'static str) -> impl IntoElement {
         .width(Size::fill())
         .padding(Gaps::new_symmetric(14., 16.))
         .corner_radius(rounded(12.))
-        .background(colors::page_elevated())
+        .background(colors::panel())
         .child(
             label()
                 .text(text)
