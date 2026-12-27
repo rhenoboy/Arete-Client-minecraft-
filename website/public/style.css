@@ -101,9 +101,9 @@ dd, .note { color: var(--soft); }
 .ride.back.on .track { flex-direction: row-reverse; padding-right: calc(6vw + var(--bend)); padding-left: calc(6vw + var(--bend) / 2); }
 .gallery { align-items: center; gap: 5vw; padding: 5rem 6vw 2rem; }
 .gallery header { flex: none; }
-.gallery h2 { font-size: clamp(3.6rem, 8.4vw, 13rem); }
+.gallery h2 { font-size: clamp(3.4rem, min(7vw, 16svh), 13rem); }
 .gallery header p { margin-top: 1.6rem; max-width: 34ch; font-size: 1.6rem; line-height: 1.4; }
-.ride.on .gallery header { width: 44vw; }
+.ride.on .gallery header { width: 56vw; }
 figure { flex: none; }
 figure img { width: auto; height: 58svh; border-radius: 1.4rem; }
 .ride.on figure:nth-of-type(odd) { translate: 0 -3svh; }
@@ -200,6 +200,7 @@ footer { --fade: var(--wine); display: grid; grid-template-columns: auto 1fr 1fr
   .worlds { --x: 32%; --size: 23vw; }
   .say, .end .say { left: 1.2rem; right: 1.2rem; bottom: calc(var(--blend) + 1.2rem); max-width: none; translate: none; }
   .paper { padding: 4rem 1.7rem; }
+  .gallery h2 { font-size: 11.4vw; }
   .paper dl > div { display: block; }
   .over { left: 1.2rem; right: 1.2rem; top: 5.6rem; }
   .controls { display: grid; grid-template-columns: 1fr 1fr; width: calc(100% - 2.4rem); bottom: calc(var(--blend) + 1.2rem); white-space: normal; }
