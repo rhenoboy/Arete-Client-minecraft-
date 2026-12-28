@@ -222,6 +222,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       }
       if (p[2] === 'messages') {
         // Newest first, like the real one, and empty without the right to read them
+        if (method === 'GET' && p[3]) return [200, world.messages.find((m) => m.id === p[3])];
         if (method === 'GET') {
           const may = world.app.flags & (1 << 19);
           const all = world.messages.filter((m) => m.channel_id === p[1]).reverse();

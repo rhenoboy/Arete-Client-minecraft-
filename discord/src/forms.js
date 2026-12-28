@@ -167,7 +167,7 @@ export const readIdeas = (messages, botId) => messages.filter((m) => m.author.id
     const parts = m.components[0].components;
     const votes = parts.flatMap((p) => p.components ?? []).find((c) => c.custom_id === 'idea-vote')?.label.match(/\d+$/)?.[0] ?? '0';
     const end = parts.findIndex((p) => p.content?.startsWith('**Status**'));
-    return { time: Date.parse(m.timestamp), votes, words: parts.slice(0, end).filter((p) => p.type === 10).map((p) => p.content).join('\n') };
+    return { id: m.id, state: parts[end]?.content.replace('**Status**', '').trim(), time: Date.parse(m.timestamp), votes, words: parts.slice(0, end).filter((p) => p.type === 10).map((p) => p.content).join('\n') };
   }).reverse();
 
 const changed = (part, id, now) => (part.id === id ? now : part.components ? { ...part, components: part.components.map((one) => changed(one, id, now)) } : part);
@@ -181,14 +181,25 @@ export function changeState({ message: old }, kind, state) {
 /** The card with the new number of votes. */
 export const changeVotes = ({ message: old }, amount) => ({ flags: old.flags, components: [changed(old.components[0], VOTE, voteButton(amount))] });
 
-export async function tellState(discord, { message: old, guild_id: guildId }, kind, state) {
+export async function tellState(discord, { message: old, guild_id: guildId }, kind, state, words) {
   const { by, name, states } = KINDS[kind];
   // A thread has the same number as the message it is under
   const user = JSON.stringify(old.components).match(new RegExp(`${by} <@(\\d+)>`))?.[1];
   if (!user) return;
   const { color, tell, ends } = states[state];
-  await discord.send(old.id, message(color, text(`<@${user}> ${tell}`)), { users: [user] });
+  await discord.send(old.id, message(color, text(`<@${user}> ${words ?? tell}`)), { users: [user] });
   if (ends) await discord.patch(`/channels/${old.id}`, { archived: true }, `${name} in ${guildId}`);
+}
+
+/** The bot answers an idea in its thread with these words, and sets the state. Twice the same does nothing. */
+export async function answerIdea(discord, { channelId, id, guildId, botId, state, words }) {
+  const old = await discord.get(`/channels/${channelId}/messages/${id}`);
+  if (old.author.id !== botId || !JSON.stringify(old.components ?? []).includes(`${KINDS.idea.by} <@`)) throw new Error('That is not an idea');
+  const said = await discord.get(`/channels/${id}/messages?limit=100`);
+  if (said.some((m) => m.author.id === botId && m.components?.[0]?.components?.[0]?.content?.endsWith(`> ${words}`))) return 'It was there already';
+  await discord.patch(`/channels/${channelId}/messages/${id}`, { ...changeState({ message: old }, 'idea', state), content: null, embeds: [], allowed_mentions: { parse: [] } });
+  await tellState(discord, { message: old, guild_id: guildId }, 'idea', state, words);
+  return 'Answered';
 }
 
 export const QUICK = message(
