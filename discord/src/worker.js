@@ -8,7 +8,7 @@ import {
 } from './forms.js';
 import { count, guard } from './guard.js';
 import {
-  BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, GITHUB, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, message, text,
+  BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, VIDEO, message, text,
 } from './layout.js';
 import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
 import { buildServer, findChannels, needsBuild, orderOfRoles, sameName } from './setup.js';
@@ -224,7 +224,7 @@ async function tick(env, minute) {
       console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) })));
       return;
     }
-    const { trap, log } = findChannels(channels);
+    const { trap, log, announcements } = findChannels(channels);
     const live = await askLive(env, '/look', {
       guildId: id, ownerId: guild.owner_id, trapId: trap?.id, logId: log?.id, teamId: guild.roles.find((r) => r.name === ROLES.team.name)?.id,
       earlyId: guild.roles.find((r) => sameName(r.name, EARLY))?.id, playing: await playing(env), downloads: downloads(releases),
@@ -235,6 +235,11 @@ async function tick(env, minute) {
     const moved = await launchEvents(discord, { guild, app: application, files: filesFrom(env), live: (path, body) => askLive(env, path, body), out: env.OUT ?? OUT })
       .catch((error) => console.error(`Event: ${error.message}`));
     for (const what of moved ?? []) console.log(what);
+    if (minute % 5 === 3 && VIDEO && announcements && !(env.OUT ?? OUT) && Date.now() < Date.parse(LAUNCH ?? 0)) {
+      const { id: posted, error } = await askLive(env, '/video', { channelId: announcements.id }) ?? {};
+      if (posted) console.log(`The video is in announcements: ${posted}`);
+      if (error) console.error(`Video: ${error}`);
+    }
     if (minute % 5 === 2) await tellCommands(discord, env, application).catch((error) => console.error(`Commands: ${error.message}`));
     if (minute % 5 === 1) await sortRoles(discord, env, { guild, app: application }).catch((error) => console.error(`Order of the roles: ${error.message}`));
     if (minute % 60 === 7) await renewEvents(discord, { guildId: id, botId: application.id }).catch((error) => console.error(`Events: ${error.message}`));

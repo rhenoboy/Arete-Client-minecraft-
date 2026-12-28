@@ -23,8 +23,8 @@ export const HERE = {
   title: 'Arete is out',
   text: 'A clean and fast Minecraft launcher, with the performance mods already in place. Free, for Windows. Download it on the website.',
 };
-// A video in public/ for the welcome channel, shown as long as Arete is not out
-const VIDEO = null;
+// A video in public/ that the bot posts once in announcements, as long as Arete is not out. 10 MB at most
+export const VIDEO = 'coming-soon.mp4';
 
 export const GREY = 2; // a button that is not the main one
 
@@ -179,20 +179,28 @@ export const link = (label, url) => ({ type: 2, style: 5, label, url });
 const beside = (content, accessory) => ({ type: 9, components: [text(content)], accessory });
 export const message = (color, ...components) => ({ flags: V2, components: [{ type: 17, accent_color: color, components }] });
 
+export const videoMessage = () => message(
+  GOLD,
+  text('## Arete is coming soon\nThe ART of a Minecraft client.'),
+  { type: 12, items: [{ media: { url: `attachment://${VIDEO}` }, description: 'A short film about Arete, with real Minecraft worlds' }] },
+  text(`**It comes out <t:${Date.parse(LAUNCH) / 1000}:R>**\n<t:${Date.parse(LAUNCH) / 1000}:F>. Free, for Windows.`),
+  row(link('See the website', WEBSITE)),
+  text('-# @everyone'),
+);
+
 export const bannerFile = (key) => `banner-${key}.gif`;
 
 // The first message of a channel. `icons` and `channels` are ids by name, `roles` too.
 export const PANELS = {
   welcome: {
     color: COLORS.brown,
-    parts: ({ channels, origin }) => {
+    parts: ({ channels }) => {
       const to = (key, what) => `<#${channels[key]}>  ${what}`;
       return [
         text(OUT
           ? '### A clean and fast Minecraft launcher\nPick a version and press Play. The performance mods are already in place.'
           : '### Arete is coming soon\nA clean and fast Minecraft launcher, with the performance mods already in place. It is not out yet. '
             + (LAUNCH ? `It comes out <t:${Date.parse(LAUNCH) / 1000}:R>, on <t:${Date.parse(LAUNCH) / 1000}:F>.` : 'You hear it here first.')),
-        ...(!OUT && VIDEO ? [{ type: 12, items: [{ media: { url: `${origin}/${VIDEO}?look=${LOOK}` } }] }] : []),
         line,
         text([
           to('rules', 'Read these first'),

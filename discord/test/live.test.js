@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -96,6 +97,22 @@ test('the profile shows only real numbers', async (t) => {
   live.env.OUT = false;
   await look();
   assert.equal(texts().at(-1), 'Coming soon');
+});
+
+test('the video is posted once, and again only when Discord refused it', async (t) => {
+  const { live, world } = await start(t);
+  live.env.ASSETS = { fetch: async (url) => new Response(readFileSync(new URL(`../public${new URL(url).pathname}`, import.meta.url))) };
+  const ask = async () => (await live.fetch(new Request('https://live/video', { method: 'POST', body: '{"channelId":"1"}' }))).json();
+  live.env.DISCORD_TOKEN = 'bad';
+  assert.match((await ask()).error, /401/);
+  live.env.DISCORD_TOKEN = 'good';
+  assert.ok((await ask()).id);
+  assert.deepEqual(await ask(), {});
+  assert.equal(world.messages.length, 1);
+  assert.ok(world.uploads[0].bytes.length < 10 * 1024 * 1024, 'Discord takes 10 MB');
+  assert.deepEqual(world.messages[0].allowed_mentions, { parse: ['everyone'] });
+  assert.match(JSON.stringify(world.messages[0].components), /attachment:.*coming-soon\.mp4.*See the website/);
+  assert.deepEqual(world.refused, []);
 });
 
 test('it remembers what was made once', async (t) => {
