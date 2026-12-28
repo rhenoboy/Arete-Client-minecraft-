@@ -20,6 +20,7 @@
     "names": {
       "net.minecraft.client.gui.GuiPipeline;": "com.mojang.blaze3d.pipeline.RenderPipeline;",
       "GuiPipeline.TEXTURED": "net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED",
+      "com.mojang.blaze3d.Blaze3D.openPath(": "net.minecraft.util.Util.getPlatform().openPath(",
       "GuiPipeline ": "RenderPipeline ",
       "com.mojang.renderpearl.api.textures": "com.mojang.blaze3d.textures",
       "Lnet/minecraft/client/gui/GuiPipeline;": "Lcom/mojang/blaze3d/pipeline/RenderPipeline;"
@@ -31,6 +32,7 @@
     "names": {
       "net.minecraft.client.gui.GuiPipeline;": "com.mojang.blaze3d.pipeline.RenderPipeline;",
       "GuiPipeline.TEXTURED": "net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED",
+      "com.mojang.blaze3d.Blaze3D.openPath(": "net.minecraft.util.Util.getPlatform().openPath(",
       "GuiPipeline ": "RenderPipeline ",
       "mc.gui.setScreen(": "mc.setScreen(",
       "mc.gui.setOverlay(": "mc.setOverlay(",

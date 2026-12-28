@@ -19,6 +19,7 @@
     "LevelLoadingScreenMixin",
     "LoadingOverlayMixin",
     "OwnNameMixin",
+    "OwnSkinMixin",
     "PauseScreenAccess",
     "PlayerListMixin",
     "ScreenMixin",

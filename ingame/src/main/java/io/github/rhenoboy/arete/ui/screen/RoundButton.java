@@ -74,6 +74,12 @@ public class RoundButton extends AbstractButton {
         return this;
     }
 
+    /** Whether it is there at all, and whether it can be pressed. */
+    public void show(boolean there, boolean works) {
+        this.visible = there;
+        this.active = works;
+    }
+
     /** How wide the button wants to be for its label. */
     public float wants() {
         float text = Canvas.textWidth(this.getMessage().getString(), this.size(), this.face(), Canvas.unitNow());

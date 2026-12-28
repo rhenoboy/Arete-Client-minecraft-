@@ -21,6 +21,8 @@ public final class Doll {
     public final Map<Slot, Piece> pieces = new EnumMap<>(Slot.class);
     /** What it does over and over, or null. */
     public Emote emote;
+    /** Another skin than your own, or null. */
+    public Skins.Skin other;
     /** Where the emote starts, so that not everybody does the same at the same time. */
     private final long start = System.nanoTime();
     private final float age = (float) (Math.random() * 1000);
@@ -30,7 +32,7 @@ public final class Doll {
         if (skin == null) {
             skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
         }
-        return skin.get();
+        return Skins.own(skin.get());
     }
 
     /**
@@ -42,7 +44,7 @@ public final class Doll {
         double time = (System.nanoTime() - this.start) / 1e9;
         AvatarRenderState state = new AvatarRenderState();
         state.entityType = EntityTypes.PLAYER;
-        state.skin = skin();
+        state.skin = this.other != null && this.other.look() != null ? this.other.look() : skin();
         state.boundingBoxWidth = 0.6f;
         state.boundingBoxHeight = HIGH;
         state.eyeHeight = 1.62f;

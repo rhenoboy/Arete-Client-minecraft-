@@ -8,13 +8,16 @@ import io.github.rhenoboy.arete.ui.party.Social;
 import io.github.rhenoboy.arete.ui.screen.Backdrop;
 import io.github.rhenoboy.arete.ui.screen.RoundButton;
 import io.github.rhenoboy.arete.ui.screen.RoundButton.Style;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 /** Everything you can wear, on yourself. */
 public class WardrobeScreen extends Screen {
@@ -32,7 +35,11 @@ public class WardrobeScreen extends Screen {
     /** From the last choice to the next, so that the screen opens where you were. */
     private static Tab tab = Tab.CAPE;
 
+    /** The skin that is on the stage and not on you yet. */
+    private static Skins.Skin chosen;
+
     private enum Tab {
+        SKIN(null, 0xFF5FA87A, 24, 128, 4),
         CAPE(Slot.CAPE, 0xFF5F8FD8, 152, 128, 4),
         WINGS(Slot.WINGS, 0xFFD88FB4, 160, 84, 0),
         HEAD(Slot.HEAD, 0xFFE0A84A, 22, 215, 92),
@@ -81,6 +88,10 @@ public class WardrobeScreen extends Screen {
     private float gridH;
     private float stageX;
     private float stageH;
+    private int ticks;
+    private RoundButton off;
+    private RoundButton wear;
+    private RoundButton arms;
 
     public WardrobeScreen(Screen parent) {
         super(Words.of("arete.wardrobe"));
@@ -108,15 +119,31 @@ public class WardrobeScreen extends Screen {
         }
         this.addRenderableWidget(RoundButton.icon(Style.SOFT, "close", Words.of("gui.done"), this::onClose)
             .place(this.x + this.w - CLOSE, this.y, CLOSE, CLOSE));
-        this.addRenderableWidget(RoundButton.text(Style.SOFT, null, Words.of("arete.wardrobe.off"), Mine::takeOff)
-            .place(this.stageX + 16, this.gridY + this.stageH - 60, STAGE - 32, 44));
+        float low = this.gridY + this.stageH - 60;
+        this.off = this.addRenderableWidget(RoundButton.text(Style.SOFT, null, Words.of("arete.wardrobe.off"), Mine::takeOff)
+            .place(this.stageX + 16, low, STAGE - 32, 44));
+        this.wear = this.addRenderableWidget(RoundButton.text(Style.GOLD, null, Words.of("arete.wardrobe.skin.wear"), () -> Skins.wear(chosen))
+            .place(this.stageX + 16, low, STAGE - 32, 44));
+        this.arms = this.addRenderableWidget(RoundButton.text(Style.SOFT, null, Words.of("arete.wardrobe.skin.wide"), () -> {
+            chosen.slim ^= true;
+            Skins.quiet();
+        }).place(this.stageX + 70, low - 48, STAGE - 140, 38));
         this.fillCards();
     }
 
     private void fillCards() {
         this.cards.forEach(this::removeWidget);
         this.cards.clear();
-        if (tab.slot == null) {
+        if (tab == Tab.SKIN) {
+            List<Skins.Skin> skins = Skins.list();
+            if (!skins.contains(chosen)) {
+                chosen = null;
+            }
+            for (Skins.Skin skin : skins) {
+                this.cards.add(this.addWidget(new Card(skin)));
+            }
+            this.cards.add(this.addWidget(new Card((Skins.Skin) null)));
+        } else if (tab.slot == null) {
             for (Emote emote : Emote.values()) {
                 this.cards.add(this.addWidget(new Card(null, emote)));
             }
@@ -130,6 +157,32 @@ public class WardrobeScreen extends Screen {
         this.scrollTo = Math.clamp(this.scrollTo, 0, this.most);
         this.scroll = Math.clamp(this.scroll, 0, this.most);
         this.placeCards();
+    }
+
+    /** Notices what you put in the folder in the meantime. */
+    @Override
+    public void tick() {
+        if (tab == Tab.SKIN && ++this.ticks % 20 == 0
+            && !Skins.list().equals(this.cards.stream().map(card -> card.skin).filter(Objects::nonNull).toList())) {
+            this.fillCards();
+        }
+    }
+
+    /** Drop a skin on the window to add it. */
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        Skins.Skin added = Skins.add(files);
+        if (added != null) {
+            chosen = added;
+        }
+        this.show(Tab.SKIN);
+    }
+
+    private void show(Tab next) {
+        tab = next;
+        this.scroll = this.scrollTo = 0;
+        this.doll.emote = null;
+        this.fillCards();
     }
 
     private int columns() {
@@ -216,20 +269,30 @@ public class WardrobeScreen extends Screen {
             this.scroll = Math.abs(left) < 0.3f ? this.scrollTo : this.scroll + left * (1 - (float) Math.exp(-step * 18));
             this.placeCards();
         }
+        boolean skins = tab == Tab.SKIN;
+        boolean some = skins && chosen != null;
+        this.off.show(!skins, true);
+        this.wear.show(some, some && Skins.status() != Skins.Status.SENDING && !Skins.wears(chosen));
+        this.arms.show(some, true);
+        if (some) {
+            this.arms.setMessage(Words.of("arete.wardrobe.skin." + (chosen.slim ? "slim" : "wide")));
+        }
         try (Canvas canvas = Canvas.open(graphics)) {
             canvas.panel(this.x, this.y, this.w, this.h, ROUND, STEP, Look.PAGE);
             canvas.icon("logo", this.x + PAD + 27, this.y + 43, 34, Look.GOLD);
             canvas.text("arete", this.x + PAD + 54, this.y + 43, 24, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
             canvas.text(this.title.getString(), this.gridX, this.y + 44, 28, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
-            if (tab == Tab.EMOTES) {
-                canvas.text(Words.get("arete.wardrobe.emotes.how", EmoteWheel.KEY.getTranslatedKeyMessage()), this.stageX + STAGE - STEP - 4,
+            if (tab == Tab.EMOTES || tab == Tab.SKIN) {
+                canvas.text(tab == Tab.SKIN ? Words.get("arete.wardrobe.skin.how")
+                    : Words.get("arete.wardrobe.emotes.how", EmoteWheel.KEY.getTranslatedKeyMessage()), this.stageX + STAGE - STEP - 4,
                     this.y + 46, 14, Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.RIGHT);
             }
             canvas.round(this.stageX, this.gridY, STAGE, this.stageH, 26, Look.mix(Look.CARD, tab.color, 0.1f));
             canvas.glow(this.stageX, this.gridY, STAGE, this.stageH, Look.fade(tab.color, 0.45f));
             float floor = this.gridY + this.stageH * 0.5f + this.stageHigh() / 2 + 6;
             canvas.glow(this.stageX + 50, floor - 22, STAGE - 100, 44, 0xCC000000);
-            canvas.text(Words.get(Social.shares() ? "arete.wardrobe.shared" : "arete.wardrobe.alone"), this.stageX + STAGE / 2, this.gridY + 26, 13,
+            canvas.text(Words.get(tab == Tab.SKIN ? "arete.wardrobe.skin." + Skins.status().name().toLowerCase(Locale.ROOT)
+                : Social.shares() ? "arete.wardrobe.shared" : "arete.wardrobe.alone"), this.stageX + STAGE / 2, this.gridY + 26, 13,
                 Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.CENTER);
             canvas.clip(this.gridX - 5, this.gridY - 5, this.gridW + 10, this.gridH + 5);
         }
@@ -245,6 +308,7 @@ public class WardrobeScreen extends Screen {
         graphics.disableScissor();
         this.doll.pieces.clear();
         this.doll.pieces.putAll(Mine.wear().pieces());
+        this.doll.other = skins ? chosen : null;
         this.doll.draw(graphics, this.stageX, this.gridY, STAGE, this.stageH - 64, this.stageHigh(), this.turn, 32);
         for (var child : this.children()) {
             if (child instanceof Renderable thing && !(child instanceof Card)) {
@@ -265,6 +329,8 @@ public class WardrobeScreen extends Screen {
     private final class Card extends RoundButton {
         private final Piece piece;
         private final Emote emote;
+        /** Null for the card that opens the folder. */
+        private final Skins.Skin skin;
         private final Doll shows = new Doll();
 
         Card(Piece piece, Emote emote) {
@@ -278,10 +344,33 @@ public class WardrobeScreen extends Screen {
                 });
             this.piece = piece;
             this.emote = emote;
+            this.skin = null;
             this.shows.emote = emote;
             if (piece != null) {
                 this.shows.pieces.put(piece.slot, piece);
             }
+        }
+
+        Card(Skins.Skin skin) {
+            super(Style.BARE, null, skin != null ? Component.literal(skin.name) : Words.of("arete.wardrobe.skin.add"), () -> false, () -> {
+                if (skin != null) {
+                    chosen = skin;
+                    Skins.quiet();
+                } else {
+                    Skins.openFolder();
+                }
+            });
+            this.piece = null;
+            this.emote = null;
+            this.skin = skin;
+            this.shows.other = skin;
+        }
+
+        private boolean isOn() {
+            if (this.piece != null) {
+                return Mine.wear().in(this.piece.slot) == this.piece;
+            }
+            return this.emote != null ? WardrobeScreen.this.doll.emote == this.emote : this.skin != null && chosen == this.skin;
         }
 
         boolean isShown() {
@@ -296,7 +385,7 @@ public class WardrobeScreen extends Screen {
 
         @Override
         protected void draw(Canvas canvas) {
-            boolean on = this.piece != null ? Mine.wear().in(this.piece.slot) == this.piece : WardrobeScreen.this.doll.emote == this.emote;
+            boolean on = this.isOn();
             float high = HIGH - NAME;
             if (on || this.isFocused() && WardrobeScreen.this.minecraft.getLastInputType().isKeyboard()) {
                 canvas.round(this.left - 4, this.top - 4, this.wide + 8, HIGH + 8, 26, on ? Look.GOLD : Look.TEXT);
@@ -311,6 +400,10 @@ public class WardrobeScreen extends Screen {
                 canvas.pill(this.left + this.wide - 32, this.top + high + NAME / 2 - 10, 20, 20, Look.GOLD);
                 canvas.icon("check", this.left + this.wide - 22, this.top + high + NAME / 2, 12, Look.INK);
             }
+            if (this.piece == null && this.emote == null && this.skin == null) {
+                canvas.icon("plus", this.left + this.wide / 2, this.top + high / 2, 34, Look.mix(Look.TEXT_SOFT, Look.TEXT, this.glow));
+                return;
+            }
             // Doll measures in points of the whole screen, and Minecraft in its own GUI pixels
             canvas.graphics.pose().pushMatrix();
             canvas.graphics.pose().identity();
@@ -324,12 +417,7 @@ public class WardrobeScreen extends Screen {
         private final Tab each;
 
         TabButton(Tab each) {
-            super(Style.BARE, each.id(), Words.of("arete.wardrobe." + each.id()), () -> false, () -> {
-                tab = each;
-                WardrobeScreen.this.scroll = WardrobeScreen.this.scrollTo = 0;
-                WardrobeScreen.this.doll.emote = null;
-                WardrobeScreen.this.fillCards();
-            });
+            super(Style.BARE, each.id(), Words.of("arete.wardrobe." + each.id()), () -> false, () -> WardrobeScreen.this.show(each));
             this.each = each;
         }
 
