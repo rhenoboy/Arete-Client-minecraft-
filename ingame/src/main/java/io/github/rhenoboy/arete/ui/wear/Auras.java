@@ -111,17 +111,17 @@ final class Auras {
     /** A ring of golden fire around your feet, with sparks that go up. */
     static void flames(Frame frame) {
         float age = frame.age();
-        int[] fire = {Model.color("white*"), Model.color("fire*"), Model.color("fire_mid*"), Model.color("fire_low*")};
+        int[] fire = {Model.color("fire*"), Model.color("fire_mid*"), Model.color("fire_mid*"), Model.color("fire_low*")};
         bits(frame, true, (stack, to, glow) -> {
-            for (int i = 0; i < 150; i++) {
+            for (int i = 0; i < 210; i++) {
                 boolean spark = i % 10 == 0;
                 float life = spark ? 46 : 16 + 12 * luck(i, 1), t = (age / life + luck(i, 2)) % 1;
                 float angle = luck(i, 3) * TURN + age * 0.045f + (spark ? t * 2.4f : t * 0.5f);
                 float swell = 1 + 0.25f * sin(angle * 3 - age * 0.12);
                 float radius = 13.5f + 2.6f * (luck(i, 4) - 0.5f) * 2 + (spark ? 1 : -2.2f * t);
-                float y = FEET - 0.8f - (spark ? 30 * t : 8 * t * t * swell + 2 * t);
-                float size = spark ? 0.9f * (1 - t) : 2.3f * (1 - t) * swell * (0.6f + 0.6f * luck(i, 5));
-                int color = fire[Math.min(3, (int) (t * 3.2f + luck(i, 6) * 0.9f))];
+                float y = FEET - 0.8f - (spark ? 30 * t : 9 * t * t * swell + 3 * t);
+                float size = spark ? 0.9f * (1 - t) : 1.7f * (1 - t) * swell * (0.6f + 0.6f * luck(i, 5));
+                int color = fire[Math.min(3, (int) (t * 2.6f + luck(i, 6) * 1.3f))];
                 bit(stack, to, radius * cos(angle), y, radius * sin(angle), new Quaternionf().rotationY(-angle + t * 2), size, size, size,
                     color, glow ? 0.75f * (1 - t) : -1, Frame.FULL_LIGHT);
             }
