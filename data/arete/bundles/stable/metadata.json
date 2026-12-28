@@ -100,7 +100,7 @@
       "fabric": [
         {
           "path": "/arete/bundles/stable/arete-26.3-fabric.mrpack",
-          "sha1": "657437b7f5dea348111a83ee754e21b2372fcb30"
+          "sha1": "ae2b95ea0c8659503dc9ecd18287fcca51a5be9c"
         },
         {
           "path": "/arete/bundles/stable/performance-26.3-fabric.mrpack",
