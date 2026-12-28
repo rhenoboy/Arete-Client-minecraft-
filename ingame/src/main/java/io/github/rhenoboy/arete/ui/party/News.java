@@ -40,6 +40,16 @@ public final class News implements Toast {
         }
     }
 
+    /** The leader went to a server while you play somewhere else. */
+    static void server(UUID leader) {
+        show(leader, "server", true);
+    }
+
+    /** Voice only needs your Discord now. */
+    static void voice() {
+        show(Social.self(), "voice", true);
+    }
+
     static void compare(State before, State now) {
         List<State.Invite> invited = before == null ? List.of() : before.invites();
         now.invites().stream().filter(invite -> !invited.contains(invite)).forEach(invite -> show(invite.by(), "invites", true));

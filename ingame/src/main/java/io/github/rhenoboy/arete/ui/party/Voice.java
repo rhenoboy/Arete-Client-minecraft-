@@ -5,10 +5,14 @@ import io.github.rhenoboy.arete.voice.Main;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -23,7 +27,11 @@ import net.minecraft.client.Minecraft;
 public final class Voice {
     /** Arete Client at Discord. This number is public. */
     private static final String APP = "1586756993584996414";
-    private static final Path LIBRARY = library();
+    /** Discord's library inside our own mod file. Discord wants it to come with Arete and never by itself. */
+    private static final URL INSIDE = Voice.class.getResource("/arete/voice/discord_partner_sdk.dll");
+    /** The library when it is already on this computer. */
+    private static final Path GIVEN = given();
+    private static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows") && System.getProperty("os.arch").equals("amd64");
     private static final long AGAIN = 30_000;
 
     public enum Account {
@@ -42,6 +50,7 @@ public final class Voice {
     private static Call call = Call.OFF;
     private static String secret;
     private static boolean linkFirst;
+    private static boolean asked;
     private static boolean muted;
     private static boolean deaf;
     private static long started;
@@ -50,15 +59,37 @@ public final class Voice {
     private Voice() {
     }
 
-    /** Discord's library, or null when it is not on this computer. */
-    private static Path library() {
+    private static Path given() {
         Path file = Path.of(System.getProperty("arete.voice.sdk", home().resolve("discord_partner_sdk.dll").toString()));
         return Files.isRegularFile(file) ? file : null;
     }
 
     /** Whether voice can work at all in this game. */
     public static boolean exists() {
-        return LIBRARY != null;
+        return GIVEN != null || INSIDE != null && WINDOWS;
+    }
+
+    /** Where the library is. Takes it out of the mod file when it is not there yet or from another version. */
+    private static Path library() throws IOException {
+        if (INSIDE == null || !WINDOWS || !System.getProperty("arete.voice.sdk", "").isEmpty()) {
+            return GIVEN;
+        }
+        byte[] bytes;
+        try (InputStream in = INSIDE.openStream()) {
+            bytes = in.readAllBytes();
+        }
+        Path file = home().resolve("discord_partner_sdk.dll");
+        if (!Files.isRegularFile(file) || !Arrays.equals(bytes, Files.readAllBytes(file))) {
+            Files.createDirectories(home());
+            Path fresh = Files.createTempFile(home(), "sdk", ".tmp");
+            try {
+                Files.write(fresh, bytes);
+                Files.move(fresh, file, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(fresh);
+            }
+        }
+        return file;
     }
 
     public static Account account() {
@@ -146,7 +177,7 @@ public final class Voice {
                 ProcessHandle.current().info().command().orElseGet(() -> Path.of(System.getProperty("java.home"), "bin", "java").toString()),
                 "-Xmx64m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "--enable-native-access=ALL-UNNAMED",
                 "-cp", String.join(File.pathSeparator, ourFiles()), Main.class.getName(),
-                LIBRARY.toString(), APP, token.toString())
+                library().toString(), APP, token.toString())
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             program = fresh;
             Thread reader = new Thread(() -> listen(fresh), "Arete voice");
@@ -205,6 +236,9 @@ public final class Voice {
                     if (account == Account.UNLINKED) {
                         order("link");
                     }
+                } else if (account == Account.UNLINKED && !asked) {
+                    asked = true;
+                    News.voice();
                 }
             }
             case "call" -> {

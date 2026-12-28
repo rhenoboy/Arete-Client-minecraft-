@@ -52,3 +52,9 @@ Raise `VERSION` for every change that goes to players. The mod list on `main` is
 The code is GPL-3.0-only, like the launcher. The letters are Google Sans Flex (SIL Open Font License, copied from the
 launcher together with its licence), the places in `scenes` are pictures made in the game itself for this mod, and
 `icons.py` makes the icons from the launcher's.
+
+## Voice
+
+The party talks through Discord's Social SDK. Discord only allows its library as a part of the finished app, so it is not in
+this repository and must never be added to it. Set `ARETE_DISCORD_SDK` to the folder with `discord_partner_sdk.dll` before a
+build, and it goes into the mod file. A build without it works too, but has no voice.

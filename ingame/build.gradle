@@ -100,6 +100,14 @@ subprojects {
             into 'assets/arete/scene'
         }
         from(rootProject.file('../LICENSE'))
+        // Discord's library for the voice call, see README.md. Without it the mod works, but without voice
+        def discord = System.getenv('ARETE_DISCORD_SDK')
+        if (discord) {
+            from(discord) {
+                include 'discord_partner_sdk.dll', 'THIRD-PARTY-NOTICES*'
+                into 'arete/voice'
+            }
+        }
     }
 
     tasks.withType(AbstractArchiveTask).configureEach {

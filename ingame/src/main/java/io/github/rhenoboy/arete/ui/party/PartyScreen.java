@@ -6,10 +6,13 @@ import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
+import io.github.rhenoboy.arete.ui.screen.Player;
 import io.github.rhenoboy.arete.ui.screen.RoundButton;
 import io.github.rhenoboy.arete.ui.screen.RoundButton.Style;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.client.KeyMapping;
@@ -32,6 +35,9 @@ public class PartyScreen extends Screen {
     private static final float FIELD = 52;
     private static final float INVITE = 76;
     private static final int COLUMNS = 4;
+    /** Under the feet: the name and what somebody is. */
+    private static final float NAME = 50;
+    private static final float LINE = 48;
     private static final long SURE = 4000;
 
     /** What the player did last and why it did not work, or that it did. */
@@ -54,7 +60,12 @@ public class PartyScreen extends Screen {
     private float right;
     private float rightWide;
     private float membersTop;
+    private float membersBottom;
+    private int members;
+    /** Everybody in the party stands there with their own skin. */
+    private final Map<UUID, Player> bodies = new HashMap<>();
     private float addWide;
+    private float goWide;
 
     private enum Kind {
         ASKED_YOU, HERE, AWAY, YOU_ASKED
@@ -209,18 +220,28 @@ public class PartyScreen extends Screen {
             this.icon(Style.GOLD, "check", "arete.party.join", () -> Social.join(invite.party()), end - 12 - 2 * BUTTON - 8, middle);
             y += INVITE + 8;
         }
-        this.membersTop = y;
         State.Party party = state.party();
         if (party == null) {
             return;
         }
+        if (this.saysServer(party)) {
+            if (Together.canGo(party)) {
+                RoundButton go = RoundButton.text(Style.GOLD, null, Words.of("arete.party.along"), () -> Together.go(party.server()));
+                this.goWide = go.wants();
+                this.addRenderableWidget(go.place(end - this.goWide, y, this.goWide, 40));
+            }
+            y += LINE;
+        }
+        this.membersTop = y;
+        this.membersBottom = (Voice.exists() ? this.voiceTop() : this.bottom - INSIDE - 48) - 12;
+        this.members = party.members().size() + party.invited().size();
         if (party.leader().equals(Social.self())) {
             for (int i = 0; i < party.members().size() + party.invited().size(); i++) {
                 UUID player = i < party.members().size() ? party.members().get(i).player() : party.invited().get(i - party.members().size());
                 if (!player.equals(Social.self())) {
                     RoundButton kick = new OnCard("close", Words.of(i < party.members().size() ? "arete.party.kick" : "arete.party.take_back"),
                         this.act(() -> Social.kick(player)));
-                    this.addRenderableWidget(kick.place(this.memberX(i) + 16, this.memberY(i) - 32, 26, 26));
+                    this.addRenderableWidget(kick.place(this.memberX(i) + Math.min(this.tall() * 0.27f, this.column() / 2 - 26), this.memberY(i) - this.tall(), 26, 26));
                 }
             }
         }
@@ -259,13 +280,34 @@ public class PartyScreen extends Screen {
         return state.invites().subList(0, Math.min(2, state.invites().size()));
     }
 
-    private float memberX(int member) {
-        float column = (this.rightWide - 2 * INSIDE) / COLUMNS;
-        return this.right + INSIDE + (member % COLUMNS + 0.5f) * column;
+    /** Whether there is a line about the server. The leader reads there what the party does. */
+    private boolean saysServer(State.Party party) {
+        return party.server() != null && (!party.server().isEmpty() || party.leader().equals(Social.self()));
     }
 
+    private int lines() {
+        return Math.max(1, (this.members + COLUMNS - 1) / COLUMNS);
+    }
+
+    private float column() {
+        int most = Math.min(COLUMNS, Math.max(1, this.members));
+        return Math.min(150, (this.rightWide - 2 * INSIDE) / most);
+    }
+
+    /** The middle of somebody. Every line stands in the middle. */
+    private float memberX(int member) {
+        int inLine = Math.min(COLUMNS, this.members - member / COLUMNS * COLUMNS);
+        return this.right + this.rightWide / 2 + (member % COLUMNS - (inLine - 1) / 2f) * this.column();
+    }
+
+    /** The floor that somebody stands on. */
     private float memberY(int member) {
-        return this.membersTop + 38 + member / COLUMNS * 108;
+        float line = (this.membersBottom - this.membersTop) / this.lines();
+        return this.membersTop + (member / COLUMNS + 0.5f) * line + (this.tall() - NAME) / 2 + 6;
+    }
+
+    private float tall() {
+        return Math.clamp((this.membersBottom - this.membersTop) / this.lines() - NAME - 16, 40, Math.min(190, this.column() * 1.5f));
     }
 
     private void add() {
@@ -326,6 +368,7 @@ public class PartyScreen extends Screen {
     //#if 26.4
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
+        float mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
     //#else
     //$ @Override
     //$ public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
@@ -345,6 +388,18 @@ public class PartyScreen extends Screen {
                 canvas.round(this.right, this.top, this.rightWide, this.bottom - this.top, Look.ROUND, Look.PAGE);
                 this.drawFriends(canvas, state);
                 this.drawParty(canvas, state);
+            }
+        }
+        if (this.showsParty()) {
+            State.Party party = Social.state().party();
+            for (int i = 0; i < this.members; i++) {
+                UUID player = memberOf(party, i);
+                this.bodies.computeIfAbsent(player, id -> player.equals(Social.self()) ? new Player(this.minecraft)
+                    : new Player(this.minecraft, () -> Names.look(player)))
+                    .draw(graphics, this.memberX(i), this.memberY(i), this.tall(), mouseX / Canvas.guiUnit(), mouseY / Canvas.guiUnit());
+            }
+            try (Canvas canvas = Canvas.open(graphics)) {
+                this.drawMembers(canvas, party);
             }
         }
         for (var child : this.children()) {
@@ -453,6 +508,35 @@ public class PartyScreen extends Screen {
         if (Voice.exists()) {
             this.drawVoice(canvas);
         }
+        if (this.saysServer(party)) {
+            float room = this.rightWide - 2 * INSIDE - 16 - (Together.canGo(party) ? this.goWide + 8 : 0);
+            String line = party.server().isEmpty() ? Words.get("arete.party.lead") : Words.get("arete.party.playing", party.server());
+            canvas.text(canvas.fit(line, 14, Letters.SEMI, room), this.right + INSIDE + 8, y + 20, 14, Letters.SEMI, Look.TEXT_SOFT,
+                Canvas.Align.LEFT);
+        }
+        if (!this.showsParty()) {
+            return;
+        }
+        for (int i = 0; i < this.members; i++) {
+            float wide = this.tall() * 0.62f, high = this.tall() * 0.12f;
+            canvas.pill(this.memberX(i) - wide / 2, this.memberY(i) - high / 2, wide, high,
+                Voice.isSpeaking(memberOf(party, i)) ? Look.GOLD : Look.CARD);
+        }
+    }
+
+    /** False for the one moment between a change and the new places. */
+    private boolean showsParty() {
+        State state = Social.state();
+        return state != null && state.party() != null && Social.status() != Social.Status.ELSEWHERE && this.shown == changes();
+    }
+
+    /** First who is in the party, then who is invited. */
+    private static UUID memberOf(State.Party party, int place) {
+        int in = party.members().size();
+        return place < in ? party.members().get(place).player() : party.invited().get(place - in);
+    }
+
+    private void drawMembers(Canvas canvas, State.Party party) {
         for (int i = 0; i < party.members().size(); i++) {
             State.Friend member = party.members().get(i);
             this.drawMember(canvas, i, member.player(), member.here(),
@@ -484,19 +568,20 @@ public class PartyScreen extends Screen {
 
     private void drawMember(Canvas canvas, int place, UUID player, boolean here, String about) {
         float x = this.memberX(place), y = this.memberY(place);
-        if (Voice.isSpeaking(player)) {
-            canvas.pill(x - 33, y - 33, 66, 66, Look.GOLD);
-            canvas.pill(x - 30, y - 30, 60, 60, Look.PAGE);
+        float tall = this.tall();
+        if (!here) {
+            float wide = Math.min(tall * 0.8f, this.column());
+            canvas.rect(x - wide / 2, y - tall * 1.08f, wide, tall * 1.16f, Look.fade(Look.PAGE, 0.6f));
         }
-        Faces.draw(canvas, player, x, y, 56, Look.PAGE, here ? 1 : 0.4f);
         if (Voice.isIn(player) && Voice.isMuted(player)) {
-            canvas.pill(x + 8, y + 8, 24, 24, Look.PAGE);
-            canvas.icon("mic_off", x + 20, y + 20, 14, Look.TEXT_SOFT);
+            float mute = Math.min(tall * 0.27f, this.column() / 2 - 24);
+            canvas.pill(x + mute, y - 28, 24, 24, Look.CARD_HOVER);
+            canvas.icon("mic_off", x + mute + 12, y - 16, 14, Look.TEXT);
         }
-        String name = canvas.fit(Names.name(player), 13, Letters.SEMI, (this.rightWide - 2 * INSIDE) / COLUMNS - 8);
-        canvas.text(name, x, y + 42, 13, Letters.SEMI, here ? Look.TEXT : Look.TEXT_SOFT, Canvas.Align.CENTER);
+        String name = canvas.fit(Names.name(player), 13, Letters.SEMI, this.column() - 8);
+        canvas.text(name, x, y + 24, 13, Letters.SEMI, here ? Look.TEXT : Look.TEXT_SOFT, Canvas.Align.CENTER);
         if (about != null) {
-            canvas.text(Words.get("arete.party." + about), x, y + 58, 11, Letters.SEMI, Look.TEXT_DIM, Canvas.Align.CENTER);
+            canvas.text(Words.get("arete.party." + about), x, y + 40, 11, Letters.SEMI, Look.TEXT_DIM, Canvas.Align.CENTER);
         }
     }
 

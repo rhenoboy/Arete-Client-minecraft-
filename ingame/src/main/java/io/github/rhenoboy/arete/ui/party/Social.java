@@ -82,6 +82,7 @@ public final class Social {
             return;
         }
         Voice.tick();
+        Together.tick();
         if (!on()) {
             forget();
             return;
@@ -170,6 +171,11 @@ public final class Social {
 
     public static void leave() {
         say("leave", "party", "");
+    }
+
+    /** The leader tells the party on which server they play. */
+    static void server(String address) {
+        say("server", "address", address);
     }
 
     private static void say(String what, String key, String value) {
