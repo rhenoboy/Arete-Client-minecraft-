@@ -70,6 +70,8 @@ export const EXTRA_ROLES = [
   { name: 'Bug hunter', color: 0xe0584f, second: 0xff9e7a, icon: 'role-bughunter.png' },
   { name: EARLY, color: 0x2fb8a6, second: 0xa5ebcb, icon: 'role-early.png' },
 ];
+// For who has good ideas and wears the tag of the server (writer.js)
+export const WRITER = { name: 'Shakespeare', tag: 'ART' };
 // Discord makes this one itself for people who boost, in pink
 export const BOOSTER_ROLE = { name: 'Server Booster', color: 0xaebbd0, second: 0xf4f7fc, icon: 'role-booster.png' };
 // From high to low. Someone with more roles gets the color and the icon of the highest one

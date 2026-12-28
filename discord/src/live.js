@@ -2,12 +2,14 @@
 // catches spam bots at once, and counts what the statistics in the admin panel show.
 // The Worker calls it every minute, which also brings it back when the connection was lost.
 import { Discord, allowIntents, ownerOf } from './discord.js';
+import { Helper } from './ask.js';
 import { Builds } from './builds.js';
 import { welcomeEarly } from './early.js';
 import { filesFrom } from './files.js';
 import { guard, punish } from './guard.js';
 import { OUT, VIDEO, videoMessage } from './layout.js';
 import { closeTicket } from './tickets.js';
+import { Tags } from './writer.js';
 
 const DAY = 86_400_000;
 const KEEP = 30; // days
@@ -33,6 +35,8 @@ export class Live {
     this.voice = new Map();
     this.said = new Map();
     this.joins = [];
+    this.tags = new Tags(this);
+    this.helper = new Helper(this);
     this.ready = false;
   }
 
@@ -85,6 +89,9 @@ export class Live {
       if (done) this.setFact(`made ${name}`, 1);
       return Response.json({ made: Boolean(this.fact(`made ${name}`)) });
     }
+    // Who wears the tag of the server, and who applied for the role that goes with it
+    if (pathname === '/tags') return Response.json(this.tags.count());
+    if (pathname === '/writer') return this.place ? Response.json(this.tags.answer(await request.json())) : new Response('Not ready', { status: 503 });
     if (pathname !== '/look') return new Response('Not found', { status: 404 });
     this.place = await request.json();
     if (this.place.downloads !== undefined) this.setFact('downloads', this.place.downloads);
@@ -96,6 +103,10 @@ export class Live {
     if (!this.socket) await this.connect().catch((error) => console.error(`Live: ${error.message}`));
     if (this.ready) {
       this.setFact('connected', Date.now());
+      if (Date.now() - (this.readTags ?? 0) > 3_600_000) {
+        this.readTags = Date.now();
+        this.tags.readAll().catch((error) => console.error(`Tags: ${error.message}`));
+      }
       if (this.shown !== this.line()) this.send(3, this.presence());
     }
     return Response.json({ ...this.now(), lostFor: Date.now() - (this.fact('connected') ?? 0) });
@@ -276,8 +287,13 @@ export class Live {
       if (d.channel_id && d.channel_id !== this.afk) this.voice.set(d.user_id, { channel: d.channel_id, since: Date.now() });
       else this.voice.delete(d.user_id);
     } else if (type === 'MESSAGE_CREATE') this.message(d);
-    else if (type === 'GUILD_MEMBER_UPDATE') this.early(d);
-    else if (type === 'GUILD_MEMBER_REMOVE') this.forget(`early ${d.user.id}`);
+    else if (type === 'GUILD_MEMBER_UPDATE') {
+      this.early(d);
+      this.tags.see(d.user, d.roles);
+    } else if (type === 'GUILD_MEMBER_REMOVE') {
+      this.forget(`early ${d.user.id}`);
+      this.tags.left(d.user.id);
+    }
   }
 
   // Once for everyone who gets the role, whoever gave it
@@ -316,6 +332,11 @@ export class Live {
     const emoji = {};
     for (const sign of m.content.match(EMOJI) ?? []) emoji[sign] = (emoji[sign] ?? 0) + 1;
     for (const [sign, amount] of Object.entries(emoji).slice(0, 10)) this.add(id, 'emoji', sign, amount);
+
+    if (m.channel_id === this.place.askId) {
+      const asked = this.sql.exec('SELECT amount FROM stats WHERE day = ? AND user = ? AND kind = ?', today(), id, 'ask').toArray()[0]?.amount ?? 0;
+      this.helper.hear(m, asked).catch((error) => console.error(`AI helper: ${error.message}`));
+    }
 
     if (id === this.place.ownerId || m.member?.roles.includes(this.place.teamId)) return;
     const now = Date.now();

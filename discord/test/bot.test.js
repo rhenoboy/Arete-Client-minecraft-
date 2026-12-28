@@ -1018,3 +1018,58 @@ test('new ideas can be read with the key, without who sent them, and only once',
   assert.equal(await read(`secret/seen/${words.match(/LAST: (\d+)/)[1]}`), 'OK');
   assert.equal(await read('secret'), 'NOTHING NEW');
 });
+
+test('someone applies for Shakespeare, the AI gives an opinion and the team decides', async () => {
+  const { world, env, build, press, discord, settle, role, channel } = await start();
+  await build();
+  world.members[HELPER].push(role('Team').id);
+  const asked = [];
+  let state = { since: 0, from: 0 };
+  env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async (url, { body } = {}) => {
+    asked.push(JSON.parse(body).action);
+    return Response.json(state);
+  } }) };
+  assert.match(await press('writer-new', PLAYER, '1'), /First wear the tag/);
+  state = { since: Date.now(), from: Date.now() + 1000 };
+  assert.match(await press('writer-new', PLAYER, '1'), /You can apply/);
+  state = { since: 1000, from: 0, ready: true };
+  const form = await discord.press('writer-new', PLAYER, '1');
+  assert.equal(form.type, 9);
+  assert.ok(form.data.components.every((c) => c.label.length <= 45 && c.component.placeholder.length <= 100));
+  env.AI = { run: async () => ({ choices: [{ message: { content: 'unsure\nThe idea is short.' } }] }) };
+  const card = async () => {
+    await discord.submit('writer-send', PLAYER, { idea: 'i'.repeat(1200), why: 'w'.repeat(700), you: 'y'.repeat(600) });
+    assert.match(await settle(), /Sent/);
+    return world.messages.filter((m) => m.channel_id === channel('team-chat').id).at(-1);
+  };
+  const first = await card();
+  assert.match(JSON.stringify(first.components), /The AI: not sure.*The idea is short.*writer-yes:1001/);
+  assert.deepEqual(first.allowed_mentions, { parse: [], roles: [role('Team').id] });
+  env.AI = undefined;
+  assert.match(JSON.stringify((await card()).components), /no opinion now/);
+
+  assert.match(await press(`writer-yes:${PLAYER}`, PLAYER, '1', { message: first }), /Only the team/);
+  assert.match(await press(`writer-yes:${HELPER}`, HELPER, '1', { message: first }), /Someone else/);
+  const choose = async (what) => {
+    assert.equal((await discord.press(`writer-${what}:${PLAYER}`, HELPER, '1', { message: first })).type, 6);
+    await settle();
+    return JSON.stringify(world.replies.at(-1).components);
+  };
+  state = { since: 1000 };
+  assert.match(await choose('yes'), /decided already/);
+  state = { asked: true };
+  assert.match(await choose('yes'), /took the tag off/);
+  state = { since: 1000, asked: true };
+  assert.match(await choose('yes'), /did not work.*writer-yes/, 'without the role it can be pressed again');
+  assert.equal(asked.at(-1), 'back');
+  world.roles.push({ id: '90', name: 'Shakespeare', permissions: '0', position: 1 });
+  const yes = await choose('yes');
+  assert.match(yes, /\*\*Yes\*\*, says <@1002>/);
+  assert.doesNotMatch(yes, /writer-yes/);
+  assert.ok(world.members[PLAYER].includes('90'));
+  assert.match(JSON.stringify(world.messages.at(-1).components), /You are Shakespeare now/);
+  await choose('no');
+  assert.equal(asked.at(-1), 'no');
+  assert.match(JSON.stringify(world.messages.at(-1).components), /Not this time/);
+  assert.deepEqual(world.refused, []);
+});

@@ -1,6 +1,6 @@
 import { admin } from './admin.js';
 import { Discord, isFromDiscord, ownerOf } from './discord.js';
-import { think } from './ask.js';
+import { judge, think } from './ask.js';
 import { askForMercy, earlyAnswer, earlyPage } from './early.js';
 import { filesFrom } from './files.js';
 import { launchEvents, renewEvents } from './events.js';
@@ -9,11 +9,12 @@ import {
 } from './forms.js';
 import { count, guard } from './guard.js';
 import {
-  BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, VIDEO, message, text,
+  BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, VIDEO, WRITER, message, text,
 } from './layout.js';
 import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
 import { buildServer, findChannels, needsBuild, orderOfRoles, sameName } from './setup.js';
 import { askToClose, closeTicket, openTicket, ticketOf } from './tickets.js';
+import { apply, decide, notYet, writerForm } from './writer.js';
 
 export { Live } from './live.js';
 
@@ -142,6 +143,8 @@ async function interact(request, env, ctx) {
   }
   if (interaction.type === 5 && action === 'bug-send' && AREAS[value]) return work(() => sendBug(discord, { interaction, area: value, answer }));
   if (interaction.type === 5 && action === 'idea-send' && PLACES[value]) return work(() => sendIdea(discord, { interaction, area: value, answer }));
+  const live = (path, given) => askLive(env, path, given);
+  if (interaction.type === 5 && action === 'writer-send') return work(() => apply(discord, { interaction, live, env, answer }));
   if (interaction.type !== 3) return quiet('I don\'t know that one.');
 
   if (action === 'ping') {
@@ -157,6 +160,18 @@ async function interact(request, env, ctx) {
     const votes = await askLive(env, '/vote', { idea: interaction.message.id, user: user.id });
     if (!votes) return quiet('I can\'t count your vote now. Try again in a minute.');
     return json({ type: 7, data: { ...changeVotes(interaction, votes.amount), allowed_mentions: { parse: [] } } });
+  }
+  if (action === 'writer-new') {
+    const state = await live('/writer', { user, action: 'ask' });
+    if (!state) return quiet('That did not work. Try again in a few minutes.');
+    const why = notYet(state);
+    return why ? quiet(why) : json(writerForm);
+  }
+  if (action === 'writer-yes' || action === 'writer-no') {
+    const { no, work: decided } = decide(discord, { interaction, app: application, live, edit: answer });
+    if (no) return quiet(no);
+    ctx.waitUntil(decided().catch((error) => console.error(`${WRITER.name}: ${error.message}`)));
+    return json({ type: 6 });
   }
   const kind = action?.match(/^(bug|idea)-state$/)?.[1];
   if (kind && isState(kind, value)) {
@@ -233,10 +248,11 @@ async function tick(env, minute) {
       console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) })));
       return;
     }
-    const { trap, log, announcements } = findChannels(channels);
+    const { trap, log, announcements, ask } = findChannels(channels);
     const live = await askLive(env, '/look', {
       guildId: id, ownerId: guild.owner_id, trapId: trap?.id, logId: log?.id, teamId: guild.roles.find((r) => r.name === ROLES.team.name)?.id,
-      earlyId: guild.roles.find((r) => sameName(r.name, EARLY))?.id, playing: await playing(env), downloads: downloads(releases),
+      earlyId: guild.roles.find((r) => sameName(r.name, EARLY))?.id, askId: ask?.id, writerId: guild.roles.find((r) => sameName(r.name, WRITER.name))?.id, tags: guild.features.includes('GUILD_TAGS'),
+      playing: await playing(env), downloads: downloads(releases),
     });
     // The live connection does this at once. Without it, once a minute has to do
     if (!live?.connected) await guard(discord, { guild, channels, app: application });
@@ -291,6 +307,10 @@ async function ideas({ pathname, searchParams }, env) {
   if (action === 'ask') {
     return Response.json(await think(env.AI, { question: searchParams.get('q') ?? '', out: env.OUT ?? OUT }).catch((error) => ({ error: error.message })), { headers: { 'cache-control': 'no-store' } });
   }
+  if (action === 'judge') {
+    return Response.json(await judge(env.AI, Object.fromEntries(['idea', 'why', 'you'].map((name) => [name, searchParams.get(name) ?? '']))).catch((error) => ({ error: error.message })), { headers: { 'cache-control': 'no-store' } });
+  }
+  if (action === 'tags') return Response.json(await askLive(env, '/tags'));
   try {
     const { seen } = await askLive(env, '/ideas', {}) ?? {};
     if (seen === undefined) return say('FAILED: the live connection does not answer', 503);
