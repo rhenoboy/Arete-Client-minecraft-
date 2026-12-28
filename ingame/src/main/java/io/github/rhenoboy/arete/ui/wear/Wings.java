@@ -31,16 +31,18 @@ final class Wings implements Piece.Drawer {
     private final float open;
     private final float curl;
     private final boolean calm;
+    private final boolean clear;
     private List<Face> faces;
 
-    /** open: how far the wings point back when you stand still. curl: how much the ends bend. calm: beats slowly. */
-    Wings(String name, float open, float curl, boolean calm) {
+    /** open: how far the wings point back when you stand still. curl: how much the ends bend. calm: beats slowly. clear: you can see through it. */
+    Wings(String name, float open, float curl, boolean calm, boolean clear) {
         this.name = name;
         this.texture = Frame.texture("wings/" + name);
         this.glow = Frame.texture("wings/" + name + "_glow");
         this.open = open;
         this.curl = curl;
         this.calm = calm;
+        this.clear = clear;
     }
 
     @Override
@@ -49,7 +51,8 @@ final class Wings implements Piece.Drawer {
         frame.model().body.translateAndRotate(frame.stack());
         boolean cape = frame.look().pieces.containsKey(Slot.CAPE);
         frame.stack().translate(0, 3.5f / 16, (2.3f + (cape ? 0.9f : 0) + (frame.state().chestEquipment.isEmpty() ? 0 : 0.9f)) / 16);
-        frame.paint(RenderTypes.entityCutout(this.texture), (pose, to) -> this.both(pose, to, bent, frame.light(), null));
+        frame.paint(this.clear ? RenderTypes.entityTranslucent(this.texture) : RenderTypes.entityCutout(this.texture),
+            (pose, to) -> this.both(pose, to, bent, frame.light(), null));
         // Light runs from the body to the ends
         float[] glows = new float[SIZE];
         for (int i = 0; i < SIZE; i++) {

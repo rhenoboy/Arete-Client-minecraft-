@@ -156,16 +156,52 @@ def gilded():
         yield image, light, logo, t
 
 
+def glass():
+    """Panes of clear glass in which the light goes from one to the next."""
+    rng = np.random.default_rng(5)
+    seeds = []
+    while len(seeds) < 17:
+        spot = rng.random(2) * (W, H)
+        if all(np.hypot(*(spot - other)) > 9 for other in seeds):
+            seeds.append(spot)
+    seeds = np.array(seeds)
+    far = np.hypot(X[..., None] - seeds[:, 0], Y[..., None] - seeds[:, 1])
+    pane, near = far.argmin(-1), np.sort(far, -1)
+    lead = near[..., 1] - near[..., 0] < 1.3
+    border = (X < 1) | (X > W - 1) | (Y < 1) | (Y > H - 1)
+    turn = pane * 2.4
+    cut = (X - seeds[pane, 0]) * np.cos(turn) + (Y - seeds[pane, 1]) * np.sin(turn) > 0
+    warm = np.exp(-((X - 20) / 17) ** 2 - ((Y - 28) / 22) ** 2)[..., None]
+    cool = (Y / H)[..., None]
+    logo = mark(24, 8, 17)
+    for i in range(FRAMES):
+        t = i / FRAMES
+        image = np.array((242, 239, 251.)) * (1 - cool * .75) + np.array((178, 214, 255.)) * cool * .75
+        image = image * (1 - warm * .85) + np.array((255, 156, 198.)) * warm * .85
+        # Each pane lights up in its turn, and a streak runs over all of them
+        shine_ = (.5 + .5 * np.sin(TURN * (t + pane * .37))) ** 3 * .55 + cut * .22
+        streak = np.clip(1 - np.abs(((X + Y * .7) / 85 - t) % 1 - .5) / .06, 0, 1)
+        bright = np.clip(shine_ + streak * .8, 0, 1)[..., None]
+        image = image * (1 - bright) + 255 * bright
+        light, alpha = .1 + .25 * streak + .12 * shine_, .52 + .12 * cut + .14 * shine_ + .25 * streak
+        for on, glow in ((lead, .3), (border, .5)):
+            image[on], light[on], alpha[on] = 255, glow, .92
+        edge = outlined(outlined(logo) | logo) | outlined(logo)
+        image[edge], light[edge], alpha[edge] = (236, 120, 172), .15, .9
+        yield image, light, logo, t, alpha
+
+
 def save(name, frames):
     sheet = np.zeros((H * FRAMES // ACROSS, W * ACROSS, 4), np.uint8)
     glow = sheet.copy()
-    for i, (image, light, logo, t) in enumerate(frames):
+    for i, (image, light, logo, t, *clear) in enumerate(frames):
         edge = outlined(logo)
-        image[edge] = image[edge] * .3
+        image[edge] = image[edge] * (.8 if clear else .3)
         image[logo] = shine(t, logo)[logo]
         light[edge], light[logo] = 0, .55
         at = np.s_[i // ACROSS * H:(i // ACROSS + 1) * H, i % ACROSS * W:(i % ACROSS + 1) * W]
-        sheet[at] = np.dstack([image, np.full((H, W), 255)]).clip(0, 255)
+        solid = np.where(logo, 1, clear[0]) if clear else np.ones((H, W))
+        sheet[at] = np.dstack([image, solid * 255]).clip(0, 255)
         glow[at] = np.dstack([image, np.where(light > .1, light * 255, 0)]).clip(0, 255)
     OUT.mkdir(parents=True, exist_ok=True)
     Image.fromarray(sheet).save(OUT / f"{name}.png")
@@ -173,5 +209,5 @@ def save(name, frames):
 
 
 if __name__ == "__main__":
-    for draw in (aurora, tide, nebula, gilded):
+    for draw in (aurora, tide, nebula, gilded, glass):
         save(draw.__name__, draw())

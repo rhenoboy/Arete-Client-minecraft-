@@ -40,6 +40,16 @@ public final class Mine {
         save();
     }
 
+    /** Puts a whole pack on and nothing else, or takes it off when you wear all of it. */
+    public static void flip(Pack pack) {
+        boolean on = pack.isOn();
+        wear().clear();
+        if (!on) {
+            pack.pieces.forEach(wear()::put);
+        }
+        save();
+    }
+
     public static void takeOff() {
         wear().clear();
         save();

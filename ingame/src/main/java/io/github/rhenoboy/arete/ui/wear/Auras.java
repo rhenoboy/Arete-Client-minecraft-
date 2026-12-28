@@ -127,4 +127,34 @@ final class Auras {
             }
         });
     }
+
+    /** Pieces of glass that float around you and catch the light one after the other. */
+    static void shards(Frame frame) {
+        float age = frame.age();
+        int[] glass = {Model.color("glass*"), Model.color("glass_pink*"), Model.color("glass_blue*")};
+        int white = Model.color("white*"), rim = Model.color("glass_rim*");
+        for (boolean glow : new boolean[] {false, true}) {
+            frame.paint(glow ? RenderTypes.eyes(Model.PALETTE) : RenderTypes.entityTranslucent(Model.PALETTE), (pose, to) -> {
+                PoseStack stack = from(pose);
+                for (int i = 0; i < 26; i++) {
+                    float t = (age / (170 + 80 * luck(i, 1)) + luck(i, 2)) % 1;
+                    float angle = luck(i, 3) * TURN + age * 0.016f * (0.7f + 0.6f * luck(i, 4));
+                    float radius = 12 + 6 * luck(i, 5) + sin(age * 0.05 + i);
+                    float x = radius * cos(angle), y = FEET - 1 - t * 33, z = radius * sin(angle);
+                    float size = (0.7f + 0.9f * luck(i, 6)) * Math.min(1, Math.min(t, 1 - t) * 6);
+                    float shine = (float) Math.pow(Math.max(0, sin(age * 0.08 + i * 2.4)), 14);
+                    if (glow) {
+                        // A star of light where the sun hits it
+                        float big = 4.2f * shine * size;
+                        bit(stack, to, x, y, z, new Quaternionf().rotationY(-angle), 0.28f, big, big * 0.12f, white, shine, Frame.FULL_LIGHT);
+                        bit(stack, to, x, y, z, new Quaternionf().rotationY(-angle), 0.28f, big * 0.12f, big, white, shine, Frame.FULL_LIGHT);
+                        continue;
+                    }
+                    Quaternionf turn = new Quaternionf().rotationYXZ(age * 0.045f + i, age * 0.03f * (0.5f + luck(i, 7)) + i, 0.4f);
+                    bit(stack, to, x, y, z, turn, size * 0.9f, size * 2, size * 0.4f, glass[i % 3], -1, Frame.FULL_LIGHT);
+                    bit(stack, to, x, y, z, turn, size * 0.5f, size * 2.9f, size * 0.22f, rim, -1, Frame.FULL_LIGHT);
+                }
+            });
+        }
+    }
 }

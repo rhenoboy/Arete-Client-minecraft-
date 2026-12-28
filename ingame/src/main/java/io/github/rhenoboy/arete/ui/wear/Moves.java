@@ -1,6 +1,7 @@
 package io.github.rhenoboy.arete.ui.wear;
 
 import io.github.rhenoboy.arete.ui.wear.Model.Joint;
+import org.joml.Quaternionf;
 
 /** How the things made of boxes move. A joint without a name is the whole thing: there it gets its place on the player. */
 final class Moves {
@@ -112,6 +113,46 @@ final class Moves {
             int line = joint.name.charAt(3) - '0', i = joint.number();
             joint.turnX = (0.1f + 0.08f * i) * sin(swim * 0.9 - i * 0.75 + line * 1.9);
             joint.turnZ = (0.1f + 0.08f * i) * sin(swim * 0.8 - i * 0.75 + line * 2.7);
+        }
+    }
+
+    static void shards(Frame frame, Joint joint) {
+        float age = frame.age();
+        if (joint.name.isEmpty()) {
+            frame.model().head.translateAndRotate(frame.stack());
+            frame.stack().rotateAround(new Quaternionf().rotationY(age * 0.02f), 0, 0, 0);
+        } else {
+            int i = joint.number();
+            joint.y -= 0.5f * sin(age * 0.09 + i * 1.257 * 2);
+            joint.turnX = 0.12f * sin(age * 0.05 + i * 2.1);
+        }
+    }
+
+    /** They swim in a round, one on each side, and their bodies bend along. */
+    static void koi(Frame frame, Joint joint) {
+        float age = frame.age();
+        if (joint.name.isEmpty()) {
+            frame.stack().translate(0, -18.5f * Frame.PIXEL, 0);
+            return;
+        }
+        boolean second = joint.name.charAt(0) == 'b';
+        float angle = age * 0.055f + (second ? (float) Math.PI : 0), radius = 7.5f, swim = age * 0.38f + (second ? 1.7f : 0);
+        switch (joint.name.charAt(1)) {
+            case '0' -> {
+                joint.x = radius * (float) Math.cos(angle);
+                joint.z = radius * sin(angle);
+                joint.y = 2.2f * sin(angle * 2 + 0.6);
+                joint.turnY = (float) Math.PI - angle + 0.1f * sin(swim);
+                joint.turnX = 0.35f * (float) Math.cos(angle * 2 + 0.6);
+                joint.turnZ = -0.25f;
+            }
+            case 'l' -> joint.turnZ = 0.35f + 0.4f * sin(swim * 0.6);
+            case 'r' -> joint.turnZ = -0.35f - 0.4f * sin(swim * 0.6);
+            default -> {
+                int i = joint.number();
+                // Along the round, and a wave that gets bigger towards the tail
+                joint.turnY = 0.22f + (0.06f + 0.055f * i) * sin(swim - i * 0.75);
+            }
         }
     }
 }

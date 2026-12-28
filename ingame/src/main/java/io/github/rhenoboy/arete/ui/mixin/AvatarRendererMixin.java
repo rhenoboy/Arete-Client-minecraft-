@@ -9,13 +9,15 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Wings and emotes on every player. */
+/** Wings, emotes and special skins on every player. */
 @Mixin(AvatarRenderer.class)
 abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, AvatarRenderState, PlayerModel> {
     private AvatarRendererMixin(EntityRendererProvider.Context context, PlayerModel model, float shadow) {
@@ -37,5 +39,14 @@ abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, AvatarRe
         at = @At("TAIL"))
     private void arete$emote(AvatarRenderState state, PoseStack stack, float bodyRot, float scale, CallbackInfo info) {
         Emote.move(state, stack);
+    }
+
+    //#if 26.4
+    @ModifyVariable(method = {"submitRightHand", "submitLeftHand"}, at = @At("HEAD"), argsOnly = true)
+    //#else
+    //$ @ModifyVariable(method = {"renderRightHand", "renderLeftHand"}, at = @At("HEAD"), argsOnly = true)
+    //#endif
+    private Identifier arete$hand(Identifier skin) {
+        return WearLayer.hand(skin);
     }
 }

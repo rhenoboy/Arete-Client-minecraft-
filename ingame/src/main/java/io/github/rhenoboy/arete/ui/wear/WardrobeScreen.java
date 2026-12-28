@@ -33,13 +33,15 @@ public class WardrobeScreen extends Screen {
     private static final float STAGE = 300;
     private static final float TOP = 88;
     /** From the last choice to the next, so that the screen opens where you were. */
-    private static Tab tab = Tab.CAPE;
+    private static Tab tab = Tab.PACKS;
 
     /** The skin that is on the stage and not on you yet. */
     private static Skins.Skin chosen;
 
     private enum Tab {
+        PACKS(null, 0xFFD88FB4, 152, 84, 8),
         SKIN(null, 0xFF5FA87A, 24, 128, 4),
+        SPECIAL(Slot.SKIN, 0xFFB79AE0, 24, 128, 4),
         CAPE(Slot.CAPE, 0xFF5F8FD8, 152, 128, 4),
         WINGS(Slot.WINGS, 0xFFD88FB4, 160, 84, 0),
         HEAD(Slot.HEAD, 0xFFE0A84A, 22, 215, 92),
@@ -115,7 +117,7 @@ public class WardrobeScreen extends Screen {
         float railY = this.y + 84;
         for (Tab each : Tab.values()) {
             this.addRenderableWidget(new TabButton(each).place(this.x + PAD, railY, RAIL, 42));
-            railY += 46;
+            railY += Math.min(46, (this.h - 84 - 16) / Tab.values().length);
         }
         this.addRenderableWidget(RoundButton.icon(Style.SOFT, "close", Words.of("gui.done"), this::onClose)
             .place(this.x + this.w - CLOSE, this.y, CLOSE, CLOSE));
@@ -143,6 +145,10 @@ public class WardrobeScreen extends Screen {
                 this.cards.add(this.addWidget(new Card(skin)));
             }
             this.cards.add(this.addWidget(new Card((Skins.Skin) null)));
+        } else if (tab == Tab.PACKS) {
+            for (Pack pack : Pack.values()) {
+                this.cards.add(this.addWidget(new Card(pack)));
+            }
         } else if (tab.slot == null) {
             for (Emote emote : Emote.values()) {
                 this.cards.add(this.addWidget(new Card(null, emote)));
@@ -282,8 +288,8 @@ public class WardrobeScreen extends Screen {
             canvas.icon("logo", this.x + PAD + 27, this.y + 43, 34, Look.GOLD);
             canvas.text("arete", this.x + PAD + 54, this.y + 43, 24, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
             canvas.text(this.title.getString(), this.gridX, this.y + 44, 28, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
-            if (tab == Tab.EMOTES || tab == Tab.SKIN) {
-                canvas.text(tab == Tab.SKIN ? Words.get("arete.wardrobe.skin.how")
+            if (tab == Tab.EMOTES || tab == Tab.SKIN || tab == Tab.PACKS || tab == Tab.SPECIAL) {
+                canvas.text(tab != Tab.EMOTES ? Words.get("arete.wardrobe." + tab.id() + ".how")
                     : Words.get("arete.wardrobe.emotes.how", EmoteWheel.KEY.getTranslatedKeyMessage()), this.stageX + STAGE - STEP - 4,
                     this.y + 46, 14, Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.RIGHT);
             }
@@ -334,6 +340,7 @@ public class WardrobeScreen extends Screen {
     private final class Card extends RoundButton {
         private final Piece piece;
         private final Emote emote;
+        private final Pack pack;
         /** Null for the card that opens the folder. */
         private final Skins.Skin skin;
         private final Doll shows = new Doll();
@@ -349,11 +356,21 @@ public class WardrobeScreen extends Screen {
                 });
             this.piece = piece;
             this.emote = emote;
+            this.pack = null;
             this.skin = null;
             this.shows.emote = emote;
             if (piece != null) {
                 this.shows.pieces.put(piece.slot, piece);
             }
+        }
+
+        Card(Pack pack) {
+            super(Style.BARE, null, Words.of("arete.wear." + pack.id()), () -> false, () -> Mine.flip(pack));
+            this.piece = null;
+            this.emote = null;
+            this.pack = pack;
+            this.skin = null;
+            pack.pieces.forEach(piece -> this.shows.pieces.put(piece.slot, piece));
         }
 
         Card(Skins.Skin skin) {
@@ -367,11 +384,15 @@ public class WardrobeScreen extends Screen {
             });
             this.piece = null;
             this.emote = null;
+            this.pack = null;
             this.skin = skin;
             this.shows.other = skin;
         }
 
         private boolean isOn() {
+            if (this.pack != null) {
+                return this.pack.isOn();
+            }
             if (this.piece != null) {
                 return Mine.wear().in(this.piece.slot) == this.piece;
             }
@@ -405,7 +426,7 @@ public class WardrobeScreen extends Screen {
                 canvas.pill(this.left + this.wide - 32, this.top + high + NAME / 2 - 10, 20, 20, Look.GOLD);
                 canvas.icon("check", this.left + this.wide - 22, this.top + high + NAME / 2, 12, Look.INK);
             }
-            if (this.piece == null && this.emote == null && this.skin == null) {
+            if (this.piece == null && this.emote == null && this.pack == null && this.skin == null) {
                 canvas.icon("plus", this.left + this.wide / 2, this.top + high / 2, 34, Look.mix(Look.TEXT_SOFT, Look.TEXT, this.glow));
                 return;
             }

@@ -20,7 +20,11 @@ final class Cape implements Piece.Drawer {
     private final Identifier texture;
     private final Identifier glow;
 
-    Cape(String name) {
+    private final boolean clear;
+
+    /** clear: you can see through it. */
+    Cape(String name, boolean clear) {
+        this.clear = clear;
         this.texture = pattern(name);
         this.glow = pattern(name + "_glow");
     }
@@ -64,7 +68,8 @@ final class Cape implements Piece.Drawer {
             }
         }
         int now = now(age);
-        frame.paint(RenderTypes.entityCutout(this.texture), (pose, to) -> cloth(pose, to, y, z, cos, sin, now, frame.light(), false));
+        frame.paint(this.clear ? RenderTypes.entityTranslucent(this.texture) : RenderTypes.entityCutout(this.texture),
+            (pose, to) -> cloth(pose, to, y, z, cos, sin, now, frame.light(), false));
         frame.paint(RenderTypes.eyes(this.glow), (pose, to) -> cloth(pose, to, y, z, cos, sin, now, Frame.FULL_LIGHT, true));
     }
 

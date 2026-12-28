@@ -17,6 +17,7 @@
     "HumanoidModelMixin",
     "KeyMappingMixin",
     "LevelLoadingScreenMixin",
+    "LivingEntityRendererMixin",
     "LoadingOverlayMixin",
     "OwnNameMixin",
     "OwnSkinMixin",
