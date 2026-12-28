@@ -6,6 +6,8 @@ import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.screen.AretePauseScreen;
+import io.github.rhenoboy.arete.ui.music.Music;
+import io.github.rhenoboy.arete.ui.music.MusicPart;
 import io.github.rhenoboy.arete.ui.party.PartyPart;
 import io.github.rhenoboy.arete.ui.party.Social;
 import java.util.Locale;
@@ -92,6 +94,22 @@ public enum HudPart {
         @Override
         boolean empty() {
             return PartyPart.empty();
+        }
+    },
+    MUSIC(0.99f, 0.17f, MusicPart.WIDTH, MusicPart.HEIGHT) {
+        @Override
+        public boolean exists() {
+            return Music.exists();
+        }
+
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            MusicPart.draw(canvas, x, y, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            return Music.song() == null;
         }
     };
 

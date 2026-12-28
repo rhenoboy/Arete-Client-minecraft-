@@ -5,7 +5,11 @@ import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
+import io.github.rhenoboy.arete.ui.hud.HudPart;
 import io.github.rhenoboy.arete.ui.mixin.PauseScreenAccess;
+import io.github.rhenoboy.arete.ui.music.Music;
+import io.github.rhenoboy.arete.ui.music.MusicButton;
+import io.github.rhenoboy.arete.ui.music.MusicPart;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
 import java.util.ArrayList;
@@ -39,6 +43,9 @@ public class AretePauseScreen extends PauseScreen {
 
     private float topStep;
     private float bottomStep;
+    private float musicX;
+    private float musicY;
+    private List<MusicButton> music = List.of();
 
     public AretePauseScreen() {
         super(true);
@@ -90,6 +97,12 @@ public class AretePauseScreen extends PauseScreen {
             float middle = width - this.bottomStep + 14 + (i + 0.5f) * SPACE;
             this.addRenderableWidget(new Labelled(choice).place(middle - BUBBLE / 2, top + 14, BUBBLE, BUBBLE));
         }
+        if (HudPart.MUSIC.isOn()) {
+            this.musicX = width - Look.EDGE - 20 - MusicPart.Card.WIDTH;
+            this.musicY = top - 20 - MusicPart.Card.HEIGHT;
+            this.music = MusicButton.all(this.musicX, this.musicY);
+            this.music.forEach(this::addRenderableWidget);
+        }
     }
 
     private Choice worldChoice() {
@@ -140,6 +153,11 @@ public class AretePauseScreen extends PauseScreen {
             canvas.icon("logo", 42, 35, 32, Look.GOLD);
             canvas.text(Words.get("menu.paused"), 68, 36, 20, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
             this.drawPlace(canvas);
+            Music.Song song = Music.song();
+            this.music.forEach(button -> button.follow(song));
+            if (song != null && !this.music.isEmpty()) {
+                MusicPart.Card.draw(canvas, song, this.musicX, this.musicY);
+            }
         }
         for (var child : this.children()) {
             if (child instanceof Renderable thing) {

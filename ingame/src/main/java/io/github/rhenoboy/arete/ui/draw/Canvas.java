@@ -193,6 +193,24 @@ public final class Canvas implements AutoCloseable {
         this.blit(id, this.px(x), this.px(y), wide, wide, 0, 0, wide, wide, wide, wide, -1);
     }
 
+    /** A round white shape that was made for exactly this size, in a color. */
+    public void image(Identifier id, float x, float y, float size, int color) {
+        int wide = this.pixels(size);
+        this.blit(id, this.px(x), this.px(y), wide, wide, 0, 0, wide, wide, wide, wide, color);
+    }
+
+    /** A smooth picture that was made for this size, turned around its middle. */
+    public void turned(Identifier id, float middleX, float middleY, float size, float angle) {
+        int wide = this.pixels(size);
+        var pose = this.graphics.pose();
+        pose.pushMatrix();
+        pose.translate(middleX * this.unit, middleY * this.unit);
+        pose.rotate(angle);
+        pose.translate(-wide / 2f, -wide / 2f);
+        this.blit(id, 0, 0, wide, wide, 0, 0, wide, wide, wide, wide, -1);
+        pose.popMatrix();
+    }
+
     /** The face of a player skin with its hat, round on the dark edge. */
     public void face(Identifier skin, float x, float y, float size) {
         this.face(skin, x, y, size, Look.PAGE);
