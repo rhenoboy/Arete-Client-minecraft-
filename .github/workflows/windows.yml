@@ -25,6 +25,8 @@ env:
   # A public app id, not a secret: Settings > Secrets and variables > Actions > Variables
   ARETE_MICROSOFT_CLIENT_ID: ${{ vars.ARETE_MICROSOFT_CLIENT_ID }}
   ARETE_EARLY_ACCESS: ${{ inputs.early_access && '1' || '' }}
+  # Testers get their mod list from the branch "early-access"
+  ARETE_META_URL_BASE: ${{ inputs.early_access && format('https://raw.githubusercontent.com/{0}/early-access/data', github.repository) || '' }}
 
 jobs:
   build:

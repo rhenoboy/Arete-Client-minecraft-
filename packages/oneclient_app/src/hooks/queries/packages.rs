@@ -69,7 +69,8 @@ impl QueryCapability for PackageSearchQuery {
                 },
                 &state.services.content(),
             )
-            .await?)
+            .await
+            .inspect_err(|err| tracing::warn!(error = %err, "package search failed"))?)
     }
 }
 
