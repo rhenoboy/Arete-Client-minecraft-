@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 10;
+export const LOOK = 11;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -64,18 +64,19 @@ export const BOT_ROLE = { name: 'Official bot', color: 0xd9982b, second: 0xffdd8
 // Roles without any power, for people to be proud of. The team gives them in the admin panel. The bot makes them once:
 // what a person changes in them, or a role with the same name that was there already, stays as it is
 export const EARLY = 'Early access';
+// For who has good ideas and wears the tag of the server (writer.js)
+export const WRITER = { name: 'Shakespeare', tag: 'ART' };
 export const EXTRA_ROLES = [
   { name: 'Artist', color: 0x9b7be8, second: 0xcdb2ff, hoist: true, icon: 'role-artist.png' },
   { name: 'Creator', color: 0x5fae4e, second: 0xbfe07a, icon: 'role-creator.png' },
   { name: 'Bug hunter', color: 0xe0584f, second: 0xff9e7a, icon: 'role-bughunter.png' },
+  { name: WRITER.name, color: 0xb08a5e, second: 0xf0dcb4, icon: 'role-shakespeare.png' },
   { name: EARLY, color: 0x2fb8a6, second: 0xa5ebcb, icon: 'role-early.png' },
 ];
-// For who has good ideas and wears the tag of the server (writer.js)
-export const WRITER = { name: 'Shakespeare', tag: 'ART' };
 // Discord makes this one itself for people who boost, in pink
 export const BOOSTER_ROLE = { name: 'Server Booster', color: 0xaebbd0, second: 0xf4f7fc, icon: 'role-booster.png' };
 // From high to low. Someone with more roles gets the color and the icon of the highest one
-export const ROLE_ORDER = [FOUNDER.name, 'Artist', ROLES.team.name, BOT_ROLE.name, 'Creator', 'Bug hunter', EARLY, ROLES.releases.name, ROLES.news.name];
+export const ROLE_ORDER = [FOUNDER.name, 'Artist', ROLES.team.name, BOT_ROLE.name, 'Creator', WRITER.name, 'Bug hunter', EARLY, ROLES.releases.name, ROLES.news.name];
 // "About me" on the bot's profile
 export const ABOUT = () => [
   '**Minecraft, clean and fast.**', 'The ART of a Minecraft client.', '',
@@ -118,6 +119,7 @@ export const CATEGORIES = [
   {
     name: '🛟 Support',
     channels: [
+      { key: 'ask', name: '🤖・ask-arete', access: 'open', topic: 'Ask our AI anything about Arete. It answers right away.' },
       { key: 'help', name: '🎫・help', access: 'help', topic: 'Stuck? Open a private ticket with the team.' },
       { key: 'bugs', name: '🐛・bug-reports', access: 'help', topic: 'Something broken? Report it with a button.' },
     ],
@@ -267,7 +269,18 @@ export const PANELS = {
       beside('**The launcher**\nSomething new in Arete itself.', button('idea-new:launcher', 'Share an idea', icons.launcher)),
       beside('**In the game**\nMenus, mods or how it looks.', button('idea-new:game', 'Share an idea', icons.game)),
       beside('**Something else**\nThe website, this server or anything else.', button('idea-new:other', 'Share an idea', icons.ideas)),
+      line,
+      beside(`**Full of ideas?**\nWear our tag ${WRITER.tag} for a full day, and apply for the role ${WRITER.name}.`, button('writer-new', 'Apply', icons.feather, GREY)),
       text('-# The team says when an idea is planned or done, and you get a ping when it is yours.'),
+    ],
+  },
+  ask: {
+    color: COLORS.sky,
+    parts: () => [
+      text('**Ask anything about Arete**\nType your question here, in your own language. An AI answers it right away: installing, signing in, mods, shaders, FPS, settings and more.'),
+      line,
+      beside('**Rather talk to a person?**\nOpen a private ticket with the team.', button('ticket-new:other', 'Open a ticket', null, GREY)),
+      text('-# The AI can be wrong. Everyone can read this channel, so never share a password or a code.'),
     ],
   },
   help: {

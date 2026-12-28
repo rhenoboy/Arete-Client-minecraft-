@@ -207,7 +207,7 @@ test('the roles get their icons and their order, and what a person made stays', 
   await build();
   const bot = role('Arete Client');
   bot.tags = { bot_id: BOT };
-  const ours = ['Founder', 'Artist', 'Team', 'Official bot', 'Creator', 'Bug hunter', 'Early access', 'Release pings', 'News pings'];
+  const ours = ['Founder', 'Artist', 'Team', 'Official bot', 'Creator', 'Shakespeare', 'Bug hunter', 'Early access', 'Release pings', 'News pings'];
   // As long as one of them is above the bot, it does not try
   const top = bot.position;
   const before = order();
@@ -286,7 +286,7 @@ test('an idea comes from a form, gets votes, and the team says how far it is', a
   const { world, env, build, press, channel, panel, discord, settle, role } = await start();
   await build();
   const { id } = channel('ideas');
-  assert.equal(buttons(panel('ideas')).length, 3);
+  assert.equal(buttons(panel('ideas')).length, 4);
   const form = await discord.press('idea-new:game', PLAYER, id);
   assert.ok(form.data.components.length <= 5 && form.data.components.every((c) => c.label.length <= 45 && (c.description ?? '').length <= 100));
   await discord.submit('idea-send:game', PLAYER, { title: 'More colors', what: 'Pick your own', how: 'Press one', why: 'It is mine', files: [] }, id);
@@ -364,6 +364,7 @@ test('a build that is cut off goes on in the next run', async () => {
   world.slowDown = 30;
   await tick();
   assert.equal(role('Founder'), undefined);
+  await tick();
   await tick();
   await tick();
   assert.ok(role('Founder'));
@@ -1072,13 +1073,15 @@ test('someone applies for Shakespeare, the AI gives an opinion and the team deci
   state = { asked: true };
   assert.match(await choose('yes'), /took the tag off/);
   state = { since: 1000, asked: true };
+  const shakespeare = role('Shakespeare');
+  world.roles = world.roles.filter((r) => r !== shakespeare);
   assert.match(await choose('yes'), /did not work.*writer-yes/, 'without the role it can be pressed again');
   assert.equal(asked.at(-1), 'back');
-  world.roles.push({ id: '90', name: 'Shakespeare', permissions: '0', position: 1 });
+  world.roles.push(shakespeare);
   const yes = await choose('yes');
   assert.match(yes, /\*\*Yes\*\*, says <@1002>/);
   assert.doesNotMatch(yes, /writer-yes/);
-  assert.ok(world.members[PLAYER].includes('90'));
+  assert.ok(world.members[PLAYER].includes(shakespeare.id));
   assert.match(JSON.stringify(world.messages.at(-1).components), /You are Shakespeare now/);
   await choose('no');
   assert.equal(asked.at(-1), 'no');
