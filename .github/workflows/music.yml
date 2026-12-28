@@ -1,0 +1,29 @@
+name: Music on Windows
+
+# The in-game music player talks to Windows itself, so only a real Windows can test it
+on:
+  push:
+    paths: [".github/workflows/music.yml", "ingame/test/music/**", "ingame/src/main/java/io/github/rhenoboy/arete/music/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  music:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Build the music program
+        run: javac -encoding UTF-8 -d classes (Get-ChildItem ingame/src/main/java/io/github/rhenoboy/arete/music/*.java)
+      - name: Build a player to test with
+        run: dotnet build ingame/test/music/player.csproj -c Release -o player
+      - name: Test
+        env:
+          PYTHONUTF8: 1
+        run: python ingame/test/music/test.py classes player/player.exe ingame/scenes/26.4.1.jpg

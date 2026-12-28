@@ -183,7 +183,7 @@ public enum Letters {
                 }
                 MemoryUtil.memFree(out);
             });
-            return new Sheet(Textures.upload(pixels, false), width, pixels.height(), glyphs);
+            return new Sheet(Textures.upload(pixels, size > BIG), width, pixels.height(), glyphs);
         }
     }
 }

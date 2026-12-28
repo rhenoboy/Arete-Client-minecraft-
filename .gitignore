@@ -6,3 +6,5 @@ OneLauncher.iml
 /packages/oneclient_app/icons/generated/
 /tools/fps/mod/build/
 /tools/fps/mod/.gradle/
+ingame/test/music/bin/
+ingame/test/music/obj/

@@ -4,6 +4,7 @@ import io.github.rhenoboy.arete.ui.AreteUi;
 import io.github.rhenoboy.arete.ui.Settings;
 import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.hud.HudPart;
+import io.github.rhenoboy.arete.ui.music.Music;
 import io.github.rhenoboy.arete.ui.party.Social;
 import java.util.ArrayList;
 import java.util.List;
@@ -114,6 +115,13 @@ public abstract class Entry {
         Settings settings = AreteUi.SETTINGS;
         if (Social.exists()) {
             all.add(new Own("friends", null, () -> settings.friends, () -> settings.friends ^= true));
+        }
+        if (Music.exists()) {
+            // The words follow the song, so they need the player
+            all.add(new Own("lyrics", null, () -> settings.lyrics && HudPart.MUSIC.isOn(), () -> {
+                settings.lyrics = !(settings.lyrics && HudPart.MUSIC.isOn());
+                HudPart.MUSIC.place().on |= settings.lyrics;
+            }));
         }
         all.add(new Own("title", null, () -> settings.title, () -> settings.title ^= true));
         all.add(new Own("pause", null, () -> settings.pause, () -> settings.pause ^= true));
