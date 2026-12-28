@@ -1,6 +1,7 @@
 package io.github.rhenoboy.arete.ui.mixin;
 
 import io.github.rhenoboy.arete.ui.draw.MenuLetters;
+import io.github.rhenoboy.arete.ui.photos.Photos;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,5 +19,10 @@ abstract class FrameMixin {
     @Inject(method = {"extract", "render"}, at = @At("RETURN"))
     private void arete$end(CallbackInfo info) {
         MenuLetters.frame(false);
+    }
+
+    @Inject(method = "render", at = @At("RETURN"))
+    private void arete$photo(CallbackInfo info) {
+        Photos.frame();
     }
 }

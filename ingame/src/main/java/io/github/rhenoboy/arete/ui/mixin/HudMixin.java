@@ -32,7 +32,8 @@ abstract class HudMixin {
         // F3 uses the same corners. The move screen draws the parts itself, and the Mods screen covers them.
         if (!hidden && !mc.getDebugOverlay().showDebugScreen() && !(screen instanceof LevelLoadingScreen)
             && !(screen instanceof io.github.rhenoboy.arete.ui.screen.MoveScreen)
-            && !(screen instanceof io.github.rhenoboy.arete.ui.screen.ModsScreen)) {
+            && !(screen instanceof io.github.rhenoboy.arete.ui.screen.ModsScreen)
+            && !(screen instanceof io.github.rhenoboy.arete.ui.photos.PhotosScreen)) {
             graphics.nextStratum();
             HudPart.drawAll(graphics);
         }

@@ -12,6 +12,7 @@ import io.github.rhenoboy.arete.ui.music.MusicButton;
 import io.github.rhenoboy.arete.ui.music.MusicPart;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.photos.PhotosScreen;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -77,6 +78,7 @@ public class AretePauseScreen extends PauseScreen {
         choices.add(this.worldChoice());
         ((PauseScreenAccess) this).arete$customAdditions().ifPresent(dialog -> choices.add(new Choice("link", "arete.server_links",
             () -> this.minecraft.player.connection.showDialog((net.minecraft.core.Holder<net.minecraft.server.dialog.Dialog>) dialog, this))));
+        choices.add(new Choice("camera", "arete.photos", () -> PhotosScreen.open(this, null)));
         if (Social.on()) {
             choices.add(new Choice("party", "arete.party", () -> PartyScreen.open(this)));
         }

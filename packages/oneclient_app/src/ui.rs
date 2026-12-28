@@ -72,6 +72,13 @@ pub fn fmt_date(ts: chrono::DateTime<chrono::Utc>) -> String {
     ts.format("%Y-%m-%d %H:%M").to_string()
 }
 
+/// When a screenshot was taken, on the clock of the player
+pub fn fmt_photo_date(ts: chrono::DateTime<chrono::Utc>) -> String {
+    ts.with_timezone(&chrono::Local)
+        .format("%-d %B %Y, %H:%M")
+        .to_string()
+}
+
 pub fn fmt_local_datetime(ts: chrono::DateTime<chrono::FixedOffset>) -> String {
     static LOCALE: LazyLock<chrono::Locale> = LazyLock::new(|| {
         sys_locale::get_locale()

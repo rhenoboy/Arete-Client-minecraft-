@@ -160,7 +160,9 @@ pub use player_model::PlayerModel;
 pub use progress_track::progress_track;
 pub use release_migration_popup::ReleaseMigrationPopup;
 pub use round_play::RoundPlay;
-pub use screenshot_viewer::{ScreenshotViewer, copy_screenshot, screenshot_context_menu};
+pub use screenshot_viewer::{
+    ScreenshotViewer, copy_screenshot, copy_screenshots, screenshot_context_menu,
+};
 pub use scrollview::{LazySection, ScrollArea, ScrollAreaCtx};
 pub(crate) use scrollview::{corrected_scroll, normalize_wheel_delta};
 pub use segmented_control::{Segment, SegmentedControl};

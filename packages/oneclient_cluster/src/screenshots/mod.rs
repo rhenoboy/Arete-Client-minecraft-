@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use bytes::Bytes;
@@ -89,6 +90,24 @@ pub fn list_cluster_screenshots(cluster: &Cluster) -> ClusterResult<Vec<Screensh
     }
 
     out.sort_by_key(|s| std::cmp::Reverse(s.created));
+    Ok(out)
+}
+
+/// The screenshots of all these clusters together, the newest first, with the name of the cluster
+///
+/// Clusters that share one game folder share their screenshots too, those are listed once
+#[tracing::instrument(level = "debug", skip(clusters), fields(clusters = clusters.len()))]
+pub fn list_all_screenshots(clusters: &[Cluster]) -> ClusterResult<Vec<(ScreenshotInfo, String)>> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for cluster in clusters {
+        if seen.insert(cluster.game_dir()?) {
+            let shots = list_cluster_screenshots(cluster)?;
+            out.extend(shots.into_iter().map(|shot| (shot, cluster.name.clone())));
+        }
+    }
+
+    out.sort_by_key(|(shot, _)| std::cmp::Reverse(shot.created));
     Ok(out)
 }
 

@@ -361,6 +361,16 @@ fn scheme_is_dark(value: &zbus::zvariant::Value<'_>) -> Option<bool> {
     }
 }
 
+pub fn copy_files_to_clipboard(paths: Vec<std::path::PathBuf>) {
+    std::thread::spawn(move || {
+        let copied =
+            arboard::Clipboard::new().and_then(|mut clip| clip.set().file_list(paths.as_slice()));
+        if let Err(err) = copied {
+            tracing::warn!("failed to copy files to clipboard: {err}");
+        }
+    });
+}
+
 pub fn copy_image_to_clipboard(path: std::path::PathBuf) {
     std::thread::spawn(move || {
         let img = match image::open(&path) {

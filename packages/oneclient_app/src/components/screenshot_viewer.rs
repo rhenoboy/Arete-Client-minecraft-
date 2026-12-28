@@ -12,14 +12,31 @@ use crate::hooks::{
 };
 use crate::i18n::{t, tf};
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::fmt_date;
+use crate::ui::fmt_photo_date;
 use crate::utils::{format_res, format_size};
 
 pub fn copy_screenshot(dispatch: &Actions, path: PathBuf) {
-    crate::platform::copy_image_to_clipboard(path);
+    copy_screenshots(dispatch, vec![path]);
+}
+
+/// One goes on the clipboard as a picture, more of them as files, because only files go together
+pub fn copy_screenshots(dispatch: &Actions, mut paths: Vec<PathBuf>) {
+    let more = paths.len() > 1;
+    match paths.pop() {
+        Some(path) if !more => crate::platform::copy_image_to_clipboard(path),
+        Some(path) => {
+            paths.push(path);
+            crate::platform::copy_files_to_clipboard(paths);
+        }
+        None => return,
+    }
     dispatch
         .notify(t("oneclient.components.button.copied"))
-        .body(t("oneclient.components.screenshot_viewer.copied"))
+        .body(if more {
+            t("oneclient.components.screenshot_viewer.copied_files")
+        } else {
+            t("oneclient.components.screenshot_viewer.copied")
+        })
         .info()
         .icon(IconType::ClipboardCheck)
         .toast_only()
@@ -352,7 +369,7 @@ fn header_row(
     let mut meta = format!(
         "{} • {}",
         format_size(info.size_bytes),
-        fmt_date(info.created)
+        fmt_photo_date(info.created)
     );
 
     if let Some(res) = info.resolution {

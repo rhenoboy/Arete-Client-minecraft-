@@ -6,6 +6,7 @@ import io.github.rhenoboy.arete.ui.music.Music;
 import io.github.rhenoboy.arete.ui.music.SkyLyrics;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.photos.Photos;
 import io.github.rhenoboy.arete.ui.screen.Backdrop;
 import io.github.rhenoboy.arete.ui.screen.ModsScreen;
 import net.fabricmc.api.ClientModInitializer;
@@ -30,6 +31,8 @@ public final class AreteUi implements ClientModInitializer {
         Backdrop.prepare();
         KeyMapping menu = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.arete.menu", InputConstants.KEY_RSHIFT, KEYS));
+        KeyMappingHelper.registerKeyMapping(Photos.OPEN);
+        KeyMappingHelper.registerKeyMapping(Photos.COPY);
         if (Social.exists()) {
             KeyMappingHelper.registerKeyMapping(PartyScreen.KEY);
             ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Social.stop());
@@ -52,6 +55,7 @@ public final class AreteUi implements ClientModInitializer {
             Clicks.tick();
             Social.tick();
             Music.tick();
+            Photos.tick();
             while (PartyScreen.KEY.consumeClick()) {
                 if (Social.on() && mc.gui.screen() == null) {
                     PartyScreen.open(null);

@@ -10,6 +10,7 @@ import io.github.rhenoboy.arete.ui.music.Music;
 import io.github.rhenoboy.arete.ui.music.MusicPart;
 import io.github.rhenoboy.arete.ui.party.PartyPart;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.photos.PhotoCard;
 import java.util.Locale;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -110,6 +111,22 @@ public enum HudPart {
         @Override
         boolean empty() {
             return Music.song() == null;
+        }
+    },
+    PHOTO(0.99f, 0.97f, PhotoCard.WIDTH, PhotoCard.HEIGHT) {
+        @Override
+        boolean startsOn() {
+            return true;
+        }
+
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            PhotoCard.draw(canvas, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            return !PhotoCard.showing();
         }
     };
 

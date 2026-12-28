@@ -19,6 +19,7 @@
     "PauseScreenAccess",
     "PlayerListMixin",
     "ScreenMixin",
+    "ScreenshotMixin",
     "SelectionListMixin",
     "SetScreenMixin",
     "TabButtonMixin"

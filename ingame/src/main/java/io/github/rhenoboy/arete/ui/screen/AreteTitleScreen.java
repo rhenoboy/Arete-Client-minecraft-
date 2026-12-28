@@ -10,6 +10,7 @@ import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.photos.PhotosScreen;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -99,8 +100,9 @@ public class AreteTitleScreen extends TitleScreen {
         x = this.tile(x, "friends", "menu.multiplayer", this::openMultiplayer, this.minecraft.allowsMultiplayer());
         x = this.tile(x, "mods", "arete.mods", () -> this.open(new ModsScreen(this)), true);
         if (Social.on()) {
-            this.tile(x, "party", "arete.party", () -> PartyScreen.open(this), true);
+            x = this.tile(x, "party", "arete.party", () -> PartyScreen.open(this), true);
         }
+        this.tile(x, "camera", "arete.photos", () -> PhotosScreen.open(this, null), true);
 
         x = width - 34;
         x = this.small(x, "close", "menu.quit", this.minecraft::stop, true);

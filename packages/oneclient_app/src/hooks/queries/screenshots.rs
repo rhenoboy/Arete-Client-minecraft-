@@ -38,6 +38,29 @@ impl QueryCapability for ClusterScreenshotsQuery {
     }
 }
 
+/// The screenshots of every version together, the newest first, each with the name of its version
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct AllScreenshotsQuery;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct AllScreenshotsKeys;
+
+impl QueryCapability for AllScreenshotsQuery {
+    type Ok = Vec<(ScreenshotInfo, String)>;
+    type Err = LauncherError;
+    type Keys = AllScreenshotsKeys;
+
+    async fn run(&self, _keys: &Self::Keys) -> Result<Self::Ok, Self::Err> {
+        let state = crate::launcher::state()?;
+        let clusters = state.clusters.list().await?;
+        Ok(off_ui_blocking(move || oneclient_core::list_all_screenshots(&clusters)).await?)
+    }
+}
+
+pub fn use_all_screenshots() -> UseQuery<AllScreenshotsQuery> {
+    use_query(Query::new(AllScreenshotsKeys, AllScreenshotsQuery))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LocalImageKeys {
     pub path: PathBuf,
@@ -121,9 +144,9 @@ pub fn use_local_image(
     )
 }
 
-pub fn use_screenshot_folder_watch(
+pub fn use_screenshot_folder_watch<Q: QueryCapability>(
     folder: Option<PathBuf>,
-    query: UseQuery<ClusterScreenshotsQuery>,
+    query: UseQuery<Q>,
 ) {
     super::folder_watch::use_folder_watch(folder, false, touches_image, move || query.invalidate());
 }
@@ -150,6 +173,7 @@ pub fn try_cluster_screenshots(
 
 pub async fn invalidate_screenshots_queries() {
     QueriesStorage::<ClusterScreenshotsQuery>::invalidate_all().await;
+    QueriesStorage::<AllScreenshotsQuery>::invalidate_all().await;
     QueriesStorage::<LocalImageQuery>::invalidate_matching(LocalImageKeys {
         path: PathBuf::new(),
         max_edge: 0,

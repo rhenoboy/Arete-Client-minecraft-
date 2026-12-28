@@ -2,6 +2,7 @@ mod analytics;
 mod clusters;
 mod debug;
 mod home;
+mod photos;
 mod stats;
 mod wardrobe;
 
@@ -126,5 +127,6 @@ pub(crate) use clusters::{
 pub use clusters::{Clusters, ExportInstanceModal};
 pub use debug::Debug;
 pub use home::Home;
+pub use photos::Photos;
 pub use stats::Stats;
 pub use wardrobe::Wardrobe;

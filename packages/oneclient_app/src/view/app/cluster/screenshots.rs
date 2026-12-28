@@ -1,12 +1,14 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 
+use chrono::Datelike;
 use freya::prelude::*;
 use oneclient_core::ScreenshotInfo;
 use oneclient_core::settings::ViewLayout;
 
 use crate::components::{
     Button, ContextMenu, Icon, IconType, LocalImage, OverlayPopup, ScreenshotViewer, ScrollArea,
-    copy_screenshot, screenshot_context_menu,
+    copy_screenshot, copy_screenshots, screenshot_context_menu,
 };
 use crate::hooks::{
     ScreenshotAction, Selection, query_is_loading, try_cluster_screenshots,
@@ -16,7 +18,7 @@ use crate::hooks::{
 use crate::i18n::{t, tf};
 use crate::layout::cluster_content;
 use crate::theme::{colors, rounded, text_size};
-use crate::ui::{border_all_color, flow_grid, fmt_date, grid_columns_for_width};
+use crate::ui::{border_all_color, flow_grid, fmt_photo_date, grid_columns_for_width};
 use crate::utils::{format_res, format_size};
 
 use super::cluster_not_found;
@@ -27,6 +29,8 @@ const THUMB_EDGE: u32 = 480;
 const MAX_COL_W: f32 = 400.;
 const GRID_GAP: f32 = 16.;
 const TILE_PREVIEW_H: f32 = 168.;
+/// How many show at first, and how many more every time: each one takes memory
+const PAGE: usize = 60;
 
 #[derive(PartialEq)]
 pub struct ClusterScreenshots {
@@ -44,11 +48,44 @@ impl Component for ClusterScreenshots {
         let query = use_cluster_screenshots(self.cluster_id);
         // Otherwise a screenshot taken in game only shows up on the next visit
         use_screenshot_folder_watch(folder.clone(), query);
+
+        if cluster.is_none() {
+            return cluster_not_found();
+        }
+
+        cluster_content()
+            .child(ScreenshotLibrary {
+                title: None,
+                shots: try_cluster_screenshots(&query).unwrap_or_default(),
+                versions: HashMap::new(),
+                loading: query_is_loading(&query),
+                folder,
+                view: "cluster.screenshots",
+            })
+            .into_element()
+    }
+}
+
+/// Screenshots day by day, to look at, copy and delete. For one version, or for all of them
+#[derive(PartialEq)]
+pub(crate) struct ScreenshotLibrary {
+    pub title: Option<Element>,
+    pub shots: Vec<ScreenshotInfo>,
+    /// The name of the version of a screenshot, only there when they come from more than one
+    pub versions: HashMap<PathBuf, String>,
+    pub loading: bool,
+    pub folder: Option<PathBuf>,
+    /// Where the choice between grid and list is kept
+    pub view: &'static str,
+}
+
+impl Component for ScreenshotLibrary {
+    fn render(&self) -> impl IntoElement {
+        let shots = self.shots.clone();
+        let folder = self.folder.clone();
         let action = use_screenshot_action();
-
-        let shots = try_cluster_screenshots(&query).unwrap_or_default();
-
-        let view_mode = use_view_state("cluster.screenshots").layout;
+        let view_mode = use_view_state(self.view).layout;
+        let mut shown = use_state(|| PAGE);
         let menu_dispatch = use_dispatch();
 
         let selection = use_selection::<PathBuf>();
@@ -57,30 +94,28 @@ impl Component for ClusterScreenshots {
         let grid_width = use_state(|| 0f32);
         let mut menu = use_state(|| None::<(f32, f32, PathBuf)>);
 
-        if cluster.is_none() {
-            return cluster_not_found();
-        }
-
         let order: Vec<PathBuf> = shots.iter().map(|s| s.path.clone()).collect();
         let selected = selection.selected_in(&order);
         let editing = selection.is_active();
 
         let toolbar = toolbar_row(
+            self.title.clone(),
             &shots,
             folder,
             view_mode,
             editing,
             selection,
-            selected.len(),
+            selected.clone(),
             confirm_delete,
         );
 
         let content: Element = if shots.is_empty() {
-            empty_state(query_is_loading(&query)).into_element()
+            empty_state(self.loading).into_element()
         } else {
             let covered = viewing.read().is_some() || menu.read().is_some();
-            let mut items: Vec<Element> = Vec::new();
-            for (idx, info) in shots.iter().enumerate() {
+            let mut days: Vec<(chrono::NaiveDate, Vec<Element>)> = Vec::new();
+            for (idx, info) in shots.iter().enumerate().take(*shown.read()) {
+                let version = self.versions.get(&info.path).cloned();
                 let info = info.clone();
                 let is_selected = selected.contains(&info.path);
 
@@ -100,9 +135,11 @@ impl Component for ClusterScreenshots {
                 })
                 .into();
 
-                items.push(match *view_mode.read() {
+                let day = info.created.with_timezone(&chrono::Local).date_naive();
+                let item = match *view_mode.read() {
                     ViewLayout::Grid => ScreenshotTile {
                         info,
+                        version,
                         selected: is_selected,
                         edit_mode: editing,
                         covered,
@@ -113,27 +150,47 @@ impl Component for ClusterScreenshots {
 
                     ViewLayout::List => ScreenshotRow {
                         info,
+                        version,
                         selected: is_selected,
                         edit_mode: editing,
                         on_activate: on_activate.into(),
                         on_context,
                     }
                     .into_element(),
-                });
+                };
+                match days.last_mut() {
+                    Some((last, items)) if *last == day => items.push(item),
+                    _ => days.push((day, vec![item])),
+                }
             }
 
-            match *view_mode.read() {
-                ViewLayout::Grid => {
-                    let cols = grid_columns_for_width(*grid_width.read(), MAX_COL_W, GRID_GAP);
-                    flow_grid(items, cols, grid_width, GRID_GAP)
-                }
-                ViewLayout::List => rect()
-                    .vertical()
-                    .width(Size::fill())
-                    .spacing(6.)
-                    .children(items)
-                    .into_element(),
+            let cols = grid_columns_for_width(*grid_width.read(), MAX_COL_W, GRID_GAP);
+            let mut list = rect().vertical().width(Size::fill()).spacing(10.);
+            for (day, items) in days {
+                list = list.child(day_heading(day)).child(match *view_mode.read() {
+                    ViewLayout::Grid => flow_grid(items, cols, grid_width, GRID_GAP),
+                    ViewLayout::List => rect()
+                        .vertical()
+                        .width(Size::fill())
+                        .spacing(6.)
+                        .children(items)
+                        .into_element(),
+                });
             }
+            list.maybe_child((shots.len() > *shown.read()).then(|| {
+                rect()
+                    .width(Size::fill())
+                    .center()
+                    .padding(Gaps::new_symmetric(12., 0.))
+                    .child(
+                        Button::new()
+                            .secondary()
+                            .on_press(move |_| *shown.write() += PAGE)
+                            .text(t("oneclient.photos.more")),
+                    )
+                    .into_element()
+            }))
+            .into_element()
         };
 
         let body = ScrollArea::new()
@@ -220,7 +277,9 @@ impl Component for ClusterScreenshots {
             menu_for.on_close(move |_| menu.set(None)).into_element()
         });
 
-        cluster_content()
+        rect()
+            .width(Size::fill())
+            .height(Size::fill())
             .child(
                 selection
                     .track_modifiers(rect())
@@ -242,14 +301,16 @@ impl Component for ClusterScreenshots {
 }
 
 fn toolbar_row(
+    title: Option<Element>,
     shots: &[ScreenshotInfo],
     folder: Option<PathBuf>,
     view_mode: State<ViewLayout>,
     editing: bool,
     selection: Selection<PathBuf>,
-    count: usize,
+    selected: Vec<PathBuf>,
     mut confirm_delete: State<bool>,
 ) -> impl IntoElement {
+    let count = selected.len();
     let all_paths: Vec<PathBuf> = shots.iter().map(|s| s.path.clone()).collect();
 
     let mut right = rect()
@@ -289,6 +350,7 @@ fn toolbar_row(
                     .text(t("oneclient.cluster.screenshots.deselect_all"))
                     .into_element()
             }))
+            .child(CopySelected { paths: selected })
             .child(
                 Button::new()
                     .danger()
@@ -327,9 +389,64 @@ fn toolbar_row(
         .width(Size::fill())
         .content(Content::Flex)
         .cross_align(Alignment::Center)
-        .main_align(Alignment::End)
+        .child(
+            rect()
+                .horizontal()
+                .width(Size::flex(1.0))
+                .cross_align(Alignment::End)
+                .spacing(12.)
+                .maybe_child(title)
+                .maybe_child((!shots.is_empty()).then(|| {
+                    label()
+                        .text(if shots.len() == 1 {
+                            t("oneclient.photos.count.one").to_string()
+                        } else {
+                            tf("oneclient.photos.count.other", &[&shots.len()])
+                        })
+                        .font_size(text_size(13.))
+                        .max_lines(1)
+                        .color(colors::fg_secondary())
+                        .into_element()
+                })),
+        )
         .child(right)
         .into_element()
+}
+
+/// Copies everything that is selected: one screenshot as a picture, more of them as files
+#[derive(PartialEq)]
+struct CopySelected {
+    paths: Vec<PathBuf>,
+}
+
+impl Component for CopySelected {
+    fn render(&self) -> impl IntoElement {
+        let dispatch = use_dispatch();
+        let paths = self.paths.clone();
+
+        Button::new()
+            .secondary()
+            .height(Size::px(CONTROL_H))
+            .enabled(!paths.is_empty())
+            .on_press(move |_| copy_screenshots(&dispatch, paths.clone()))
+            .child(Icon::new(IconType::Copy01).size(14.))
+            .text(t("oneclient.common.copy"))
+    }
+}
+
+fn day_heading(day: chrono::NaiveDate) -> impl IntoElement {
+    let today = chrono::Local::now().date_naive();
+    label()
+        .text(match (today - day).num_days() {
+            0 => t("oneclient.photos.today").to_string(),
+            1 => t("oneclient.photos.yesterday").to_string(),
+            _ if day.year() == today.year() => day.format("%-d %B").to_string(),
+            _ => day.format("%-d %B %Y").to_string(),
+        })
+        .font_size(text_size(14.))
+        .font_weight(FontWeight::SEMI_BOLD)
+        .margin(Gaps::new(8., 0., 0., 4.))
+        .color(colors::fg_secondary())
 }
 
 fn empty_state(loading: bool) -> impl IntoElement {
@@ -510,6 +627,7 @@ fn preview_box(
 #[derive(PartialEq)]
 struct ScreenshotTile {
     info: ScreenshotInfo,
+    version: Option<String>,
     selected: bool,
     edit_mode: bool,
     /// The viewer or a menu is on top, so the pointer isn't really over the tile
@@ -593,7 +711,7 @@ impl Component for ScreenshotTile {
                     .spacing(6.)
                     .child(
                         label()
-                            .text(info.name.clone())
+                            .text(self.version.clone().unwrap_or_else(|| info.name.clone()))
                             .font_size(text_size(16.))
                             .font_weight(FontWeight::MEDIUM)
                             .max_lines(1)
@@ -605,7 +723,7 @@ impl Component for ScreenshotTile {
                             .text(format!(
                                 "{} • {}",
                                 format_size(info.size_bytes),
-                                fmt_date(info.created)
+                                fmt_photo_date(info.created)
                             ))
                             .font_size(text_size(11.))
                             .color(colors::fg_secondary()),
@@ -617,6 +735,7 @@ impl Component for ScreenshotTile {
 #[derive(PartialEq)]
 struct ScreenshotRow {
     info: ScreenshotInfo,
+    version: Option<String>,
     selected: bool,
     edit_mode: bool,
     on_activate: EventHandler<()>,
@@ -673,6 +792,13 @@ impl Component for ScreenshotRow {
                         .color(colors::fg_primary()),
                 ),
             )
+            .maybe_child(self.version.clone().map(|version| {
+                label()
+                    .text(version)
+                    .font_size(text_size(11.))
+                    .color(colors::fg_secondary())
+                    .into_element()
+            }))
             .maybe_child(info.resolution.map(|res| {
                 label()
                     .text(format_res(res))
@@ -688,7 +814,7 @@ impl Component for ScreenshotRow {
             )
             .child(
                 label()
-                    .text(fmt_date(info.created))
+                    .text(fmt_photo_date(info.created))
                     .font_size(text_size(11.))
                     .color(colors::fg_secondary()),
             )

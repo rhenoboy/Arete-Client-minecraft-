@@ -1,0 +1,26 @@
+name: Photos on Windows
+
+# Copying a photo and moving it to the recycle bin is done by Windows itself, so only a real Windows can test it
+on:
+  push:
+    paths: [".github/workflows/photos.yml", "ingame/test/photo/**", "ingame/src/main/java/io/github/rhenoboy/arete/photo/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  photos:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Build the photo program
+        run: javac -encoding UTF-8 -d classes ingame/src/main/java/io/github/rhenoboy/arete/photo/Main.java
+      - name: Test
+        shell: pwsh -STA -File {0}
+        run: ./ingame/test/photo/test.ps1 -Classes classes -Picture ingame/scenes/26.4.1.jpg

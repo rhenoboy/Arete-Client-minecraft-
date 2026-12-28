@@ -17,7 +17,7 @@ NAMES = {
     "advancements": "check-circle", "world": "settings-04", "link": "link-03", "move": "maximize-01", "back": "arrow-left",
     "lan": "share-01", "letters": "paragraph-wrap", "round": "brush-01",
     "search": "search-md", "screen": "layout-top", "helpers": "layers-three-01", "mod": "cube-01", "lock": "lock-01",
-    "restart": "refresh-cw-01",
+    "restart": "refresh-cw-01", "forward": "arrow-right", "folder": "folder", "copy": "copy-01", "trash": "trash-01",
 }
 
 OUT.mkdir(parents=True, exist_ok=True)

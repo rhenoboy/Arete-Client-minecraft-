@@ -128,6 +128,11 @@ fn navbar_links() -> impl IntoElement {
             target: NavTarget::Route(browse_target),
             nav_label: t("oneclient.components.navbar.browse"),
         })
+        .child(NavLink {
+            active: route == Route::Photos {},
+            target: NavTarget::Route(Route::Photos {}),
+            nav_label: t("oneclient.components.navbar.photos"),
+        })
 }
 
 /// Falls back active cluster then most recently played then Versions when none exist
