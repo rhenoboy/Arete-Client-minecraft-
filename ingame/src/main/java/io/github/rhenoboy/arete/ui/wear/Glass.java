@@ -14,8 +14,8 @@ import org.joml.Vector3f;
  */
 final class Glass {
     static final Identifier PLAIN = texture("plain");
-    private static final Identifier LIGHT = texture("light");
-    private static final float TURN = (float) (2 * Math.PI);
+    static final Identifier LIGHT = texture("light");
+    static final float TURN = (float) (2 * Math.PI);
     private static final int MILK = 0xFAF7FC;
     private static final int PINK = 0xFF9EBE;
     private static final int ICE = 0xDCE8FF;
@@ -28,11 +28,11 @@ final class Glass {
         return Frame.texture("glass/" + name);
     }
 
-    private static float sin(double x) {
+    static float sin(double x) {
         return (float) Math.sin(x);
     }
 
-    private static float cos(double x) {
+    static float cos(double x) {
         return (float) Math.cos(x);
     }
 
@@ -40,7 +40,7 @@ final class Glass {
         return Math.clamp((int) (alpha * 255), 0, 255) << 24 | rgb;
     }
 
-    private static int mix(int a, int b, float part) {
+    static int mix(int a, int b, float part) {
         float p = Math.clamp(part, 0, 1);
         int out = 0;
         for (int shift = 0; shift < 24; shift += 8) {
@@ -50,7 +50,7 @@ final class Glass {
     }
 
     /** From 0 to 1 without a corner at the start and the end. */
-    private static float soft(float x) {
+    static float soft(float x) {
         float t = Math.clamp(x, 0, 1);
         return t * t * (3 - 2 * t);
     }
@@ -68,12 +68,18 @@ final class Glass {
     /** Four corners that you see from the side of out. */
     private static void quad(PoseStack.Pose pose, VertexConsumer to, Vector3f a, Vector3f b, Vector3f c, Vector3f d, int start, int end,
                              Vector3f out, int light) {
+        quad(pose, to, a, b, c, d, start, end, end, start, out, light);
+    }
+
+    /** The same, with a color for each corner. */
+    static void quad(PoseStack.Pose pose, VertexConsumer to, Vector3f a, Vector3f b, Vector3f c, Vector3f d, int colorA, int colorB,
+                     int colorC, int colorD, Vector3f out, int light) {
         Vector3f way = new Vector3f(c).sub(a).cross(new Vector3f(d).sub(b));
         boolean right = way.dot(out) > 0;
-        corner(pose, to, a, start, light);
-        corner(pose, to, right ? b : d, right ? end : start, light);
-        corner(pose, to, c, end, light);
-        corner(pose, to, right ? d : b, right ? start : end, light);
+        corner(pose, to, a, colorA, light);
+        corner(pose, to, right ? b : d, right ? colorB : colorD, light);
+        corner(pose, to, c, colorC, light);
+        corner(pose, to, right ? d : b, right ? colorD : colorB, light);
     }
 
     /** A round thing: rings of corners behind each other, that are joined. */
@@ -107,20 +113,22 @@ final class Glass {
         skin(pose, to, rings, middles, colors, light);
     }
 
-    private static PoseStack from(PoseStack.Pose pose) {
+    static PoseStack from(PoseStack.Pose pose) {
         PoseStack stack = new PoseStack();
         stack.last().set(pose);
         return stack;
     }
 
     /** A soft light without an edge, in pixels. It is made of three planes, so it looks round from everywhere. */
-    private static void light(PoseStack.Pose pose, VertexConsumer to, float x, float y, float z, float size, int color) {
+    static void light(PoseStack.Pose pose, VertexConsumer to, float x, float y, float z, float size, int color) {
         float s = size * Frame.PIXEL;
         x *= Frame.PIXEL;
         y *= Frame.PIXEL;
         z *= Frame.PIXEL;
         for (int plane = 0; plane < 3; plane++) {
-            for (int k = 0; k < 4; k++) {
+            // Both sides of it, because the game only draws the front of a glow
+            for (int i = 0; i < 8; i++) {
+                int k = i < 4 ? i : 7 - i;
                 float a = k == 0 || k == 1 ? -s : s, b = k == 1 || k == 2 ? s : -s;
                 Frame.corner(pose, to, x + (plane == 0 ? 0 : a), y + (plane == 1 ? 0 : b), z + (plane == 0 ? a : plane == 1 ? b : 0), color,
                     a < 0 ? 0 : 1, b < 0 ? 0 : 1, Frame.FULL_LIGHT, 0, -1, 0);
@@ -181,7 +189,7 @@ final class Glass {
     }
 
     /** A number from 0 to 1 that is always the same for the same i. */
-    private static float luck(int i, int which) {
+    static float luck(int i, int which) {
         float x = sin(i * 12.9898 + which * 78.233) * 43758.547f;
         return x - (float) Math.floor(x);
     }

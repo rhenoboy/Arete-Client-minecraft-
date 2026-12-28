@@ -5,7 +5,8 @@ import java.util.Locale;
 
 /** Pieces that belong together, to put on at once. Every piece also works without the others. */
 public enum Pack {
-    GLASS(Piece.GLASS_SKIN, Piece.GLASS_CAPE, Piece.GLASS_WINGS, Piece.GLASS_CROWN, Piece.GLASS_KOI, Piece.GLASS_SHARDS);
+    GLASS(Piece.GLASS_SKIN, Piece.GLASS_CAPE, Piece.GLASS_WINGS, Piece.GLASS_CROWN, Piece.GLASS_KOI, Piece.GLASS_SHARDS),
+    DRAGON(Piece.DRAGON_CAPE, Piece.DRAGON_WINGS, Piece.DRAGON_HORNS, Piece.BABY_DRAGON, Piece.DRAGON_FIRE);
 
     public final List<Piece> pieces;
 

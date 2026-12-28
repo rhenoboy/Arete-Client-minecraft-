@@ -20,17 +20,21 @@ final class Cape implements Piece.Drawer {
     private final Identifier texture;
     private final Identifier glow;
 
-    /** Of soft glass, see {@code wear/glass.py}: one still picture, and light that glides over it. */
-    private final boolean glass;
+    /** One fine still picture and light that glides over it, see {@code wear/glass.py} and {@code wear/dragon.py}. */
+    private final boolean smooth;
 
-    Cape() {
-        this.texture = Glass.texture("cape");
-        this.glow = Glass.texture("cape_glow");
-        this.glass = true;
+    private Cape(Identifier texture, Identifier glow) {
+        this.texture = texture;
+        this.glow = glow;
+        this.smooth = true;
+    }
+
+    static Cape smooth(String name) {
+        return new Cape(Glass.texture(name), Glass.texture(name + "_glow"));
     }
 
     Cape(String name) {
-        this.glass = false;
+        this.smooth = false;
         this.texture = pattern(name);
         this.glow = pattern(name + "_glow");
     }
@@ -73,7 +77,7 @@ final class Cape implements Piece.Drawer {
                 z[i] = z[i - 1] + Frame.PIXEL * (sin[i] + sin[i - 1]) / 2;
             }
         }
-        if (this.glass) {
+        if (this.smooth) {
             float[] shine = new float[ROWS + 1];
             for (int i = 0; i <= ROWS; i++) {
                 shine[i] = 0.2f + 0.8f * OtherSkin.streak(age, i * 1.1f);

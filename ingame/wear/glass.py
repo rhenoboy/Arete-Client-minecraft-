@@ -75,16 +75,9 @@ def inside(slim):
     return np.full((*alpha.shape, 3), 255.), alpha
 
 
-def blob(a, b, x0, y0, x1, y1, blur):
-    """A bar from one point to the other with soft sides, 0 to 1."""
-    dx, dy = x1 - x0, y1 - y0
-    t = np.clip(((a - x0) * dx + (b - y0) * dy) / max(1e-6, dx * dx + dy * dy), 0, 1)
-    return np.exp(-(np.hypot(a - x0 - t * dx, b - y0 - t * dy) / blur) ** 2.5)
-
-
 def skin(slim):
     """Flat milky glass. The body has a window that lets more through, and the legs are nearly clear."""
-    white, grey = np.array((255, 252, 250.)), np.array((142, 135, 128.))
+    white = np.array((255, 252, 250.))
     color = np.full((64 * FINE, 64 * FINE, 3), white)
     alpha = np.zeros((64 * FINE, 64 * FINE))
     for name, over, side, at, a, b, wide, high in faces(slim):
@@ -100,12 +93,13 @@ def skin(slim):
             see = np.full(a.shape, .9)
             c = c * .975
             if side == "front":
-                # Grey and vague, as if the face is behind the milk
-                marks = [(2.75, 4.5, 2.95, 5.5, .55, .85), (3.1, 5.6, 4.1, 6.2, .42, .5), (6.0, 4.5, 5.95, 5.9, .46, .9),
-                         (5.8, 6.1, 5.0, 6.5, .36, .5), (4.1, 6.3, 5.0, 6.5, .22, .22), (1.6, 5.4, 2.0, 5.6, .4, .3), (7.5, 5.5, 7.5, 5.8, .25, .25),
-                         (1.1, 1.5, 3.1, 1.6, .45, .17), (3.2, 1.9, 3.2, 2.5, .35, .15), (1.2, 2.8, 2.0, 3.1, .4, .1)]
-                for x0, y0, x1, y1, blur, dark in marks:
-                    c = mix(c, grey, blob(a, b, x0, y0, x1, y1, blur) * dark)
+                # A calm face behind the milk: two soft eyes and a small mouth
+                for middle in (2.3, 5.7):
+                    eye = 1 - soft((np.hypot((a - middle) / .55, (b - 4.5) / .8) - .7) / .5)
+                    spark = 1 - soft((np.hypot(a - middle + .17, b - 4.22) - .1) / .16)
+                    c = mix(mix(c, np.array((118, 112, 116.)), eye * .85), white, spark * eye)
+                smile = (1 - soft((np.abs(np.hypot(a - 4, b - 5) - 1.05) - .08) / .2)) * soft((b - 5.55) / .3)
+                c = mix(c, np.array((138, 128, 132.)), smile * .7)
         elif name == "body":
             see = np.full(a.shape, .79)
             if side in ("front", "back"):

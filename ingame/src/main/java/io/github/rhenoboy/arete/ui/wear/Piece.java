@@ -26,11 +26,16 @@ public enum Piece {
     PETALS(Slot.AURA, Auras::petals),
     FLAMES(Slot.AURA, Auras::flames),
     GLASS_SKIN(Slot.SKIN, new OtherSkin()),
-    GLASS_CAPE(Slot.CAPE, new Cape()),
-    GLASS_WINGS(Slot.WINGS, new Wings()),
+    GLASS_CAPE(Slot.CAPE, Cape.smooth("cape")),
+    GLASS_WINGS(Slot.WINGS, new Wings("wings", 0.45f, 0.4f)),
     GLASS_CROWN(Slot.HEAD, Glass::crown),
     GLASS_KOI(Slot.ABOVE, Glass::koi),
-    GLASS_SHARDS(Slot.AURA, Glass::drift);
+    GLASS_SHARDS(Slot.AURA, Glass::drift),
+    DRAGON_CAPE(Slot.CAPE, Cape.smooth("dragon_cape")),
+    DRAGON_WINGS(Slot.WINGS, new Wings("dragon_wings", 0.38f, 0.5f)),
+    DRAGON_HORNS(Slot.HEAD, Dragon::horns),
+    BABY_DRAGON(Slot.SHOULDER, Dragon::baby),
+    DRAGON_FIRE(Slot.AURA, Dragon::fire);
 
     /** Draws a piece on the player. */
     interface Drawer {
