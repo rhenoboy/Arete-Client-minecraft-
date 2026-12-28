@@ -1,5 +1,6 @@
 import { admin } from './admin.js';
 import { Discord, isFromDiscord, ownerOf } from './discord.js';
+import { think } from './ask.js';
 import { askForMercy, earlyAnswer, earlyPage } from './early.js';
 import { filesFrom } from './files.js';
 import { launchEvents, renewEvents } from './events.js';
@@ -279,13 +280,17 @@ async function tellCommands(discord, env, app) {
 
 // The new ideas as text, for the maker's assistant. Only who has the key can read them, and this is just its fingerprint
 const IDEAS_KEY = '2892cf38ae770c16f3dfe59d132f633f68c0d202636e25ac1c43f74b07c4b98a';
-async function ideas(pathname, env) {
+async function ideas({ pathname, searchParams }, env) {
   const [, , key, action, time] = pathname.split('/');
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key ?? ''));
   const headers = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' };
   const say = (words, status = 200) => new Response(words, { status, headers });
   if ([...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('') !== (env.IDEAS_KEY ?? IDEAS_KEY)) return say('Not found', 404);
   if (action === 'seen' && /^\d{13}$/.test(time ?? '')) return say((await askLive(env, '/ideas', { seen: Number(time) })) ? 'OK' : 'FAILED');
+  // To try the AI helper before people can use it
+  if (action === 'ask') {
+    return Response.json(await think(env.AI, { question: searchParams.get('q') ?? '', out: env.OUT ?? OUT }).catch((error) => ({ error: error.message })), { headers: { 'cache-control': 'no-store' } });
+  }
   try {
     const { seen } = await askLive(env, '/ideas', {}) ?? {};
     if (seen === undefined) return say('FAILED: the live connection does not answer', 503);
@@ -326,7 +331,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === '/interactions' && request.method === 'POST') return interact(request, env, ctx);
     if (pathname.startsWith('/early/') && env.DISCORD_TOKEN?.trim()) return early(request, env);
-    if (pathname.startsWith('/ideas/') && request.method === 'GET') return ideas(pathname, env);
+    if (pathname.startsWith('/ideas/') && request.method === 'GET') return ideas(new URL(request.url), env);
     if (pathname === '/' && request.method === 'GET') return connect(request, env);
     return new Response('Not found', { status: 404 });
   },

@@ -85,6 +85,7 @@ export class Live {
       if (done) this.setFact(`made ${name}`, 1);
       return Response.json({ made: Boolean(this.fact(`made ${name}`)) });
     }
+    if (pathname !== '/look') return new Response('Not found', { status: 404 });
     this.place = await request.json();
     if (this.place.downloads !== undefined) this.setFact('downloads', this.place.downloads);
     this.countVoice();

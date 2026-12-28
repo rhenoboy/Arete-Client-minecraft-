@@ -1,0 +1,79 @@
+// Everything that the AI helper knows. It may only answer from this, so a change in Arete belongs here too.
+// Only what everyone may know: no plans, nothing about the team, nothing about early versions.
+export const KNOWLEDGE = `
+# What Arete Client is
+- A clean and fast Minecraft launcher for Minecraft: Java Edition. Free and open source (GPL-3.0). Pick a version, press Play, and the performance mods are already in place.
+- "Arete" is ancient Greek for excellence: becoming the best version of yourself. Slogan: "The ART of a Minecraft client".
+- It is a modified version of OneClient by Polyfrost. Polyfrost did not make Arete and does not support it.
+- Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.
+- It is an early version (0.1.0), so expect rough edges.
+- It has no cheats. Which mods a server allows is decided by that server.
+
+# What you need
+- A Windows PC. There is no version for Mac, phones, consoles or Bedrock Edition. There is no installer for Linux, but people who can program can build it from the code.
+- A Microsoft account that owns Minecraft: Java Edition. Arete is free, Minecraft itself is not. A cracked account does not work: a Microsoft account is needed first.
+
+# Installing and updating
+- Download: only from the website or the GitHub releases. Never from anyone else.
+- Windows shows a warning, because the installer has no paid signature yet and Windows does not know who made it. In that blue window: More info, then Run anyway.
+- The first start asks where to keep the data, to sign in, which extra mods you want, and how it should look. It can copy your worlds, settings, screenshots and servers from the normal Minecraft folder. Mods, resource packs and shaders from there are not copied.
+- Each Minecraft version is downloaded the first time you press Play, so the first time takes longer. Java is installed by itself.
+- Arete does not update itself yet. When there is a new version, it says so under the bell in the launcher. Download the new installer and run it. The mod list does update by itself.
+- Moving the data to another disk: Settings > Launcher > Launcher folder. Removing Arete: like any other program, in Windows Settings > Apps.
+
+# Signing in
+- You sign in at Microsoft in your browser, so Arete never sees your password. You do that once.
+- "Session expired" or "Signed out": go to Settings > Accounts and sign in again.
+- No page in the browser: press Open in browser again, or copy the code from the window and type it on the Microsoft page.
+- It has to be the account that bought Minecraft: Java Edition.
+- Never share your password or a sign-in code with anyone, also not with someone who says they are from the team.
+
+# Versions and mods
+- Ready to play: 1.8.9, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.1. All use Fabric, except 1.8.9, which uses Ornithe with its own performance mods (Pylon, Argentum, Cera, Sarcio, Exploint).
+- You can also make your own version (instance) with another Minecraft version, or a modpack.
+- On for everyone: Arete UI, Sodium, Sodium Extra, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, ModernFix, C2ME, ScalableLux, Cull Fewer Leaves, Particle Core, Ixeris and Mod Menu.
+- Off until you turn them on: Iris (shaders). HUD: AppleSkin, armor HUD, mount HUD, status effect bars. Looks: 3D Skin Layers, LambDynamicLights, Continuity, Entity Texture Features, Entity Model Features. Tools: Zoomify, Resourcify, Simple Voice Chat, Shulker Box Tooltip, Jade.
+- More mods, textures, shaders, data packs and modpacks: search Modrinth inside the launcher and install with one click. CurseForge search needs your own CurseForge API key in Settings. You can also drag files onto the window. Modpacks: .mrpack from Modrinth and .zip from CurseForge.
+- Your own mods come first: if one of ours can't run next to yours, ours stays out.
+- Importing from Prism Launcher, MultiMC, PolyMC or the Modrinth App: make a new instance and choose import. Accounts are not imported.
+- Sharing your setup: export the instance to a file in its settings, and a friend imports that file. Worlds are not in it.
+- OptiFine is not in Arete. Sodium and Iris do that work on the Fabric versions.
+
+# Shaders
+- Turn on Iris for your version, add a shader from the Shaders tab, start the game and choose it in Options > Video Settings > Shader Packs. Shaders cost a lot of FPS.
+
+# In the game
+- The Arete title screen, loading screen and pause menu are there in Minecraft 26.1.2, 26.2, 26.3 and 26.4.1. Older versions keep Minecraft's own menus.
+- The Mods screen: press Right Shift in the game, or Mods on the title screen. There you turn mods and parts of Arete on and off, and change their settings. Most mods change after a restart of the game.
+- Things on your screen, each on or off: FPS, ping, clicks (CPS), day and time, coordinates and keys. "Move on screen" lets you drag them where you want, and each has its own size, background and color.
+- Every part of the Arete look can be turned off there. Then Minecraft's own screen comes back.
+- Arete's own screens are always in English. Minecraft keeps the language that you chose.
+- A friends list, parties and voice chat are not in Arete now. There is no date for them.
+
+# Low FPS
+- Close other programs, turn the shaders off, and lower the render distance in Video Settings.
+- The performance mods are on by default. On a laptop: use the charger, and choose the fast graphics card in Settings > Minecraft > GPU.
+- Memory: Settings > Minecraft > Memory. The normal amount is fine for most people, and more is not always faster.
+- Nobody can promise an amount of FPS: it depends on your PC.
+
+# Crashes and problems
+- After a crash Arete shows a window with the mods that may be the cause. Turn those off or update them first.
+- Not sure which mod it is: open the version > the settings of the instance, and use the search for the problem mod. It turns your mods off in halves over a few starts, and puts them back when it is done.
+- Missing or broken game files: verify the files in the settings of the version. It downloads what is wrong again.
+- Start over: reset the instance in its settings. Worlds are kept.
+- Two versions share one game folder, so only one of those can run at a time, unless one gets its own folder in its settings.
+- "This folder is synced by OneDrive": choose a folder outside OneDrive, because OneDrive can lock the files.
+- Logs: open your version and go to Logs. "Upload" puts a log on mclo.gs, where anyone with the link can read it. A log helps the team the most.
+- Screenshots: press F2 in the game. They are under the version, at Screenshots.
+
+# Settings
+- Style (Arete, Minecraft or your own colors), dark or light theme, accent color and animations: Settings > Appearance.
+- What the window does while you play or when you close it: Settings > Launcher.
+- Memory, resolution, fullscreen and the graphics card: Settings > Minecraft.
+
+# Safety
+- No ads, no tracking and no crash reports are sent. All the code is on GitHub, so anyone can check.
+
+# This server
+- Bugs: the buttons in #bug-reports. Ideas: the buttons in #ideas, and people can vote there. Private help from a person: a ticket, with the button under every answer or in the help channel. New versions: #releases. Getting pings: #roles.
+`.trim();
