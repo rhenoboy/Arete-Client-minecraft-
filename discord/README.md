@@ -19,6 +19,8 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 | Community | When the owner turns Community on, the bot fills in the channels, the welcome screen and the rules |
 | New versions | Looks at the GitHub releases every 5 minutes and posts new ones in `#releases` |
 | Coming soon | As long as `OUT` in `src/layout.js` is false, the server says that Arete is not out yet and no release is posted. On the day itself: make it true and raise `LOOK`. When its role has Create Events, the bot makes two events: "Arete is coming soon" runs until `LAUNCH`, and "Arete is out" starts then. They move when `LAUNCH` changes. As long as `OUT` is false the second one never starts: the bot moves it on by 15 minutes each time |
+| Video | As long as `OUT` is false, the bot posts `VIDEO` once in `#announcements`, with the time of the launch |
+| Early access | Whoever gets the role gets a DM with the newest early version, and `/early-access` sends it again. The owner puts versions in through the admin panel. They are in the Durable Object, and a link works for one person and one hour |
 | `/download` | The newest public version |
 
 Discord calls the bot when something happens, and one Durable Object ([`src/live.js`](src/live.js)) stays connected
@@ -34,7 +36,7 @@ there is no room for a second one. When it is not connected, the bot looks every
 3. Open the address of the Worker once. That connects it to Discord and shows the link to add the bot to a server.
 
 The bot asks for exactly the permissions in `P` in `src/layout.js`, not for Administrator. It turns on
-**Message Content** and **Presence** for itself, for the PDF, the stats and the numbers. It only builds servers of its owner.
+**Message Content**, **Presence** and **Server Members** for itself, for the PDF, the stats, the numbers and early access. It only builds servers of its owner.
 
 ## Change it
 

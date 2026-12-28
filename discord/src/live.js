@@ -6,7 +6,7 @@ import { Builds } from './builds.js';
 import { welcomeEarly } from './early.js';
 import { filesFrom } from './files.js';
 import { guard, punish } from './guard.js';
-import { OUT } from './layout.js';
+import { OUT, VIDEO, videoMessage } from './layout.js';
 import { closeTicket } from './tickets.js';
 
 const DAY = 86_400_000;
@@ -47,6 +47,22 @@ export class Live {
         await closeTicket(discord, { interaction, userId, app: await discord.get('/applications/@me'), files: filesFrom(this.env) });
         return Response.json({ done: true });
       } catch (error) {
+        return Response.json({ error: error.message });
+      }
+    }
+    // Here and not in the Worker, which has too little time for a file this big
+    if (pathname === '/video') {
+      const { channelId } = await request.json();
+      const name = `made ${VIDEO}`;
+      if (this.fact(name)) return Response.json({});
+      this.setFact(name, 1); // first, so that it is never there twice
+      try {
+        const bytes = await filesFrom(this.env).video(VIDEO);
+        const { id } = await new Discord(this.env, { requests: 2, seconds: 50 }).send(channelId, videoMessage(), {}, [{ name: VIDEO, bytes, type: 'video/mp4' }]);
+        return Response.json({ id });
+      } catch (error) {
+        // Discord said no, so it is not there. Without an answer nobody knows
+        if (error.status) this.forget(name);
         return Response.json({ error: error.message });
       }
     }
