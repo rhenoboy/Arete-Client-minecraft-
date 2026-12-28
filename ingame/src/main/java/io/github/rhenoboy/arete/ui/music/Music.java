@@ -32,6 +32,8 @@ public final class Music {
     private static final long AGAIN = 30_000;
     /** The length of a song often comes a moment after its name. In nanoseconds. */
     private static final long WITHOUT_LENGTH = 3_000_000_000L;
+    /** How long it says that a song has no words. In nanoseconds. */
+    private static final long SAYS_MISSING = 5_000_000_000L;
 
     /** What is known of the song. Times in milliseconds, a length of 0 when the player does not tell it. */
     public record Song(String title, String artist, Pixels cover, Lyrics lyrics, boolean playing, long position, long length,
@@ -56,6 +58,7 @@ public final class Music {
     private static long started;
     private static long since;
     private static boolean looked;
+    private static long missing;
 
     private Music() {
     }
@@ -68,6 +71,11 @@ public final class Music {
     /** Null when nothing plays. */
     public static Song song() {
         return song;
+    }
+
+    /** Just after it turned out that this song has no words. */
+    static boolean saysMissing() {
+        return looked && missing != 0 && System.nanoTime() - missing < SAYS_MISSING;
     }
 
     public static void tick() {
@@ -89,6 +97,7 @@ public final class Music {
             LyricsFinder.find(song.title, song.artist, song.length, found -> {
                 if (song != null && since == asked) {
                     song = song.with(found);
+                    missing = found == null ? System.nanoTime() : 0;
                 }
             });
         }

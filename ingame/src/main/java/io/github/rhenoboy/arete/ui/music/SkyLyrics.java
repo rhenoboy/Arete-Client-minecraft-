@@ -1,6 +1,7 @@
 package io.github.rhenoboy.arete.ui.music;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.AreteUi;
 import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.draw.SkyText;
@@ -28,6 +29,8 @@ public final class SkyLyrics {
     private static final float TOO_SMALL = 0.11f;
     /** How high the line stands. The first where the land leaves enough of it to read. */
     private static final float[] HEIGHTS = {0.12f, 0.22f, 0.34f, 0.48f, 0.66f};
+    /** From one row to the next. The dot needs its place between them. */
+    private static final float ROW = 1.4f;
     private static final int LOOKS = 9;
     private static final int ENOUGH = 6;
     /** Turned further away than this, the next line comes where you look. */
@@ -51,8 +54,12 @@ public final class SkyLyrics {
 
     /** The line that is sung now, when it can't stand in the sky. Null when it does. */
     static String elsewhere(Music.Song song) {
+        if (AreteUi.SETTINGS.lyrics && song.lyrics() == null && Music.saysMissing()) {
+            return Words.get("arete.music.nolyrics");
+        }
         Lyrics.Line line = song.lyrics() == null || !AreteUi.SETTINGS.lyrics ? null : song.lyrics().at(song.now());
-        return line == null || laid != null && laid.line == line && height > 0 ? null : line.text();
+        // The sky gets a new line a moment later than this asks for it
+        return line == null || song.now() - line.from() < 150 || laid != null && laid.line == line && height > 0 ? null : line.text();
     }
 
     public static void draw(PoseStack pose, SubmitNodeCollector out) {
@@ -89,11 +96,13 @@ public final class SkyLyrics {
         boolean dark = mc.level.dimension() != Level.OVERWORLD || day > 12800 && day < 23200;
         int light = Disc.color(song.cover());
         int color = Look.fade(dark ? light : Look.mix(light, 0xFF170A1E, 0.86f), Math.min(in, gone));
-        float step = size * 1.12f, top = (laid.rows.size() - 1) * step;
+        float step = size * ROW, top = (laid.rows.size() - 1) * step;
         for (int row = 0; row < laid.rows.size(); row++) {
             SkyText.text(pose, out, sheet, laid.rows.get(row), 0, top - row * step, size, color);
         }
-        dot(pose, out, sheet, now, size, top, step, Math.min(in, gone));
+        // A little closer than the letters, so that it never goes behind them
+        SkyText.Sheet front = new SkyText.Sheet(new Vector3f(middle).mul(0.99f), sheet.right());
+        dot(pose, out, front, now, size, top, step, Math.min(in, gone));
     }
 
     private static float far(Minecraft mc) {
@@ -116,7 +125,7 @@ public final class SkyLyrics {
         for (float high : HEIGHTS) {
             int free = 0;
             for (int i = 0; i < LOOKS; i++) {
-                double side = (i / (LOOKS - 1.0) - 0.5) * laid.widest * size, up = high + size * (laid.rows.size() * 1.12 - 0.76);
+                double side = (i / (LOOKS - 1.0) - 0.5) * laid.widest * size, up = high + size * ((laid.rows.size() - 1) * ROW + 0.36);
                 Vec3 to = eye.add(far * (-Math.sin(turn) - Math.cos(turn) * side), far * up, far * (Math.cos(turn) - Math.sin(turn) * side));
                 if (mc.level.clip(new ClipContext(eye, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player)).getType()
                     == HitResult.Type.MISS) {
@@ -143,9 +152,17 @@ public final class SkyLyrics {
             float length = word.text.length() + 2;
             if (sung <= length || i == laid.words.size() - 1) {
                 float t = Math.clamp(sung / length, 0, 1), up = 4 * t * (1 - t);
-                float x = Mth.lerp(t, word.x, next.x) * size;
-                float y = top - Mth.lerp(t, word.row, next.row) * step;
-                SkyText.dot(pose, out, sheet, x, y + size * (1.02f + 0.38f * up), size * 0.24f, Look.fade(Look.GOLD, alpha));
+                float x = Mth.lerp(t, word.x, next.x), wide = 0.24f;
+                Word at = word;
+                if (next.row != word.row) {
+                    // Between two rows it does not fly through the letters: it goes away here and comes back there
+                    at = t < 0.5f ? word : next;
+                    x = at.x;
+                    wide *= Math.abs(1 - 2 * t);
+                    up = 0;
+                }
+                float high = at.row == 0 ? 0.38f : 0.12f;
+                SkyText.dot(pose, out, sheet, x * size, top - at.row * step + size * (1.02f + high * up), size * wide, Look.fade(Look.GOLD, alpha));
                 return;
             }
             sung -= length;

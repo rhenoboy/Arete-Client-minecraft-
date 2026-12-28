@@ -49,6 +49,12 @@ public record Lyrics(List<Line> lines) {
         return new Lyrics(List.copyOf(lines));
     }
 
+    /** The same words for a song that takes this many times as long. */
+    Lyrics stretched(double times) {
+        return new Lyrics(this.lines.stream()
+            .map(line -> new Line(line.text, Math.round(line.from * times), Math.round(line.to * times))).toList());
+    }
+
     /** What is sung now, or null. */
     public Line at(long time) {
         for (Line line : this.lines) {
