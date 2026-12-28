@@ -1,0 +1,79 @@
+name: Early access with voice
+
+# Tests tools/early-access/with-voice.nsi on Windows with a stand-in for Discord's library.
+# The real one is not public, so the real installer is never made here.
+on:
+  push:
+    branches: [claude/early-access-voice]
+    paths: ['tools/early-access/**', '.github/workflows/early-access-voice.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Make it with a stand-in
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q nsis
+          run=$(gh run list --workflow early-access.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$run" --name Arete-Client-Early-Access --dir in
+          mkdir out && head -c 10000000 /dev/urandom > out/stand-in.dll
+          makensis -V2 "-DSETUP=$PWD/$(ls in/*setup.exe)" "-DLIBRARY=$PWD/out/stand-in.dll" \
+            "-DICON=$PWD/packages/oneclient_app/icons/icon.ico" "-DOUT=$PWD/out/test-setup.exe" tools/early-access/with-voice.nsi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: test, path: out, retention-days: 1 }
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Fetch it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download ${{ github.run_id }} --name test --dir t
+      - name: Install quietly, with the library in use, and with its window
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dll = "$env:LOCALAPPDATA\Arete\voice\discord_partner_sdk.dll"
+          $app = "$env:LOCALAPPDATA\Arete Client\arete-client.exe"
+          $want = (Get-FileHash t\stand-in.dll).Hash
+          function Run { $p = Start-Process t\test-setup.exe -ArgumentList '/S' -PassThru; if (-not $p.WaitForExit(240000)) { throw 'takes too long' }; $p.ExitCode }
+
+          $code = Run
+          if ($code -ne 0) { throw "quiet install ended with $code" }
+          if ((Get-FileHash $dll).Hash -ne $want) { throw 'the library is not right' }
+          if (-not (Test-Path $app)) { throw 'Arete is not there' }
+          "quiet install is fine"
+
+          Set-Content $dll 'old'
+          $busy = [IO.File]::Open($dll, 'Open', 'Read', 'Read')
+          $code = Run
+          $busy.Close()
+          if ($code -ne 2) { throw "with the library in use it ended with $code" }
+          if ((Get-Content $dll) -ne 'old') { throw 'the library in use was changed' }
+          "library in use is fine"
+
+          $code = Run
+          if ($code -ne 0 -or (Get-FileHash $dll).Hash -ne $want) { throw "an old library is not replaced ($code)" }
+          "an old library is replaced"
+
+          $outer = Start-Process t\test-setup.exe -PassThru
+          $title = ''
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            $title = (Get-Process arete-setup -ErrorAction SilentlyContinue).MainWindowTitle
+            if ($title) { break }
+          }
+          if (-not $title) { throw 'the setup window does not open' }
+          "window: $title"
+          Get-Process arete-setup | Stop-Process -Force
+          $outer.WaitForExit(20000) | Out-Null
