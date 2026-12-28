@@ -361,11 +361,26 @@ fn scheme_is_dark(value: &zbus::zvariant::Value<'_>) -> Option<bool> {
     }
 }
 
+/// Runs with one clipboard that stays open: on Linux the contents live in the program that copied
+/// them, and are gone as soon as its clipboard is dropped
+fn with_clipboard(
+    copy: impl FnOnce(&mut arboard::Clipboard) -> Result<(), arboard::Error>,
+) -> Result<(), arboard::Error> {
+    static CLIPBOARD: std::sync::Mutex<Option<arboard::Clipboard>> = std::sync::Mutex::new(None);
+
+    let mut open = CLIPBOARD
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let clipboard = match open.take() {
+        Some(clipboard) => clipboard,
+        None => arboard::Clipboard::new()?,
+    };
+    copy(open.insert(clipboard))
+}
+
 pub fn copy_files_to_clipboard(paths: Vec<std::path::PathBuf>) {
     std::thread::spawn(move || {
-        let copied =
-            arboard::Clipboard::new().and_then(|mut clip| clip.set().file_list(paths.as_slice()));
-        if let Err(err) = copied {
+        if let Err(err) = with_clipboard(|clip| clip.set().file_list(paths.as_slice())) {
             tracing::warn!("failed to copy files to clipboard: {err}");
         }
     });
@@ -386,13 +401,8 @@ pub fn copy_image_to_clipboard(path: std::path::PathBuf) {
             height,
             bytes: std::borrow::Cow::Owned(img.into_raw()),
         };
-        match arboard::Clipboard::new() {
-            Ok(mut clip) => {
-                if let Err(err) = clip.set_image(data) {
-                    tracing::warn!("failed to copy image to clipboard: {err}");
-                }
-            }
-            Err(err) => tracing::warn!("failed to open clipboard: {err}"),
+        if let Err(err) = with_clipboard(|clip| clip.set_image(data)) {
+            tracing::warn!("failed to copy image to clipboard: {err}");
         }
     });
 }

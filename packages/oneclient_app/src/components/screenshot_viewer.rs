@@ -133,6 +133,8 @@ impl Component for ScreenshotViewer {
                     .width(Size::window_percent(100.))
                     .height(Size::window_percent(100.))
                     .center()
+                    // On top of the scrim, so that the page behind doesn't mix with the title
+                    .background(Color::from_argb(170, 0, 0, 0))
                     .on_press(move |_| backdrop_close.call(()))
                     .on_global_key_down(move |e: Event<KeyboardEventData>| {
                         if !overlay_is_topmost(OVERLAY_BASE_LEVEL) {
