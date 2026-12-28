@@ -10,10 +10,15 @@ export class Discord {
     this.deadline = Date.now() + seconds * 1000;
   }
 
+  /** Counts something that costs a request. */
+  spend() {
+    if (this.requests-- <= 0 || Date.now() > this.deadline) throw new OutOfTime('This run is full');
+  }
+
   async call(method, path, body, reason) {
     const isForm = body instanceof FormData;
     for (;;) {
-      if (this.requests-- <= 0 || Date.now() > this.deadline) throw new OutOfTime('This run is full');
+      this.spend();
       const response = await fetch(this.base + path, {
         method,
         headers: {
@@ -60,9 +65,21 @@ export class Discord {
     return this.post(`/channels/${channelId}/messages`, form);
   }
 
+  /** Sends someone a DM. False when they don't want one. */
+  async dm(userId, message) {
+    try {
+      const channel = await this.post('/users/@me/channels', { recipient_id: userId });
+      await this.send(channel.id, message);
+      return true;
+    } catch (error) {
+      if (error.status !== 403) throw error;
+      return false;
+    }
+  }
+
   // A file that someone posted, or null. Without the token: this is not the API.
   async download(url) {
-    if (this.requests-- <= 0 || Date.now() > this.deadline) throw new OutOfTime('This run is full');
+    this.spend();
     try {
       const response = await fetch(url);
       return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
@@ -74,13 +91,14 @@ export class Discord {
 
 export const ownerOf = (app) => app.team?.owner_user_id ?? app.owner.id;
 
-// Discord only shows a bot what people write, and who is online, when the bot says that it needs that.
+// Discord only shows a bot what people write, who is online, and who gets a role, when the bot says that it needs that.
 // Two bits each: the first is for big bots, the second for small ones.
 const CONTENT = [1 << 18, 1 << 19];
 const PRESENCE = [1 << 12, 1 << 13];
+const MEMBERS = [1 << 14, 1 << 15];
 export async function allowIntents(discord, app) {
   const flags = app.flags ?? 0;
-  const wanted = [CONTENT, PRESENCE].filter((pair) => !pair.some((bit) => flags & bit)).reduce((all, [, small]) => all | small, 0);
+  const wanted = [CONTENT, PRESENCE, MEMBERS].filter((pair) => !pair.some((bit) => flags & bit)).reduce((all, [, small]) => all | small, 0);
   if (wanted) Object.assign(app, await discord.patch('/applications/@me', { flags: flags | wanted }));
 }
 

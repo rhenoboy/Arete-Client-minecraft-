@@ -1,5 +1,6 @@
 import { admin } from './admin.js';
 import { Discord, isFromDiscord, ownerOf } from './discord.js';
+import { askForMercy, earlyAnswer, earlyPage } from './early.js';
 import { filesFrom } from './files.js';
 import { launchEvents, renewEvents } from './events.js';
 import {
@@ -7,10 +8,10 @@ import {
 } from './forms.js';
 import { count, guard } from './guard.js';
 import {
-  BOT_PERMISSIONS, COLORS, COMMANDS, GITHUB, OUT, ROLES, TEXT_CHANNEL, message, text,
+  BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, GITHUB, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, message, text,
 } from './layout.js';
 import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
-import { buildServer, findChannels, needsBuild } from './setup.js';
+import { buildServer, findChannels, needsBuild, orderOfRoles, sameName } from './setup.js';
 import { askToClose, closeTicket, openTicket, ticketOf } from './tickets.js';
 
 export { Live } from './live.js';
@@ -28,11 +29,12 @@ export const forgetApp = () => { app = undefined; };
 const origin = (application) => (application.interactions_endpoint_url ? new URL(application.interactions_endpoint_url).origin : null);
 
 // Asks the live connection something. Gives null when it can't be reached, so everything else goes on.
-async function askLive(env, path, body) {
+const askLive = async (env, path, body) => (await reachLive(env, path, body))?.json().catch(() => null) ?? null;
+async function reachLive(env, path, body) {
   if (!env.LIVE) return null;
   try {
     const live = env.LIVE.get(env.LIVE.idFromName('main'));
-    return await (await live.fetch(`https://live${path}`, body && { method: 'POST', body: JSON.stringify(body) })).json();
+    return await live.fetch(`https://live${path}`, body && { method: 'POST', body: body instanceof ReadableStream ? body : JSON.stringify(body) });
   } catch (error) {
     console.error(`Live connection: ${error.message}`);
     return null;
@@ -75,7 +77,6 @@ async function interact(request, env, ctx) {
 
   const interaction = JSON.parse(body);
   if (interaction.type === 1) return json({ type: 1 });
-  if (!interaction.guild_id) return quiet('I only work in a server.');
 
   const answer = (content) => discord.patch(
     `/webhooks/${application.id}/${interaction.token}/messages/@original`, typeof content === 'string' ? { content } : content,
@@ -88,7 +89,25 @@ async function interact(request, env, ctx) {
     }));
     return later(flags);
   };
-  const user = interaction.member.user;
+  const user = interaction.member?.user ?? interaction.user;
+  const early = (guildId) => work(async () => answer(await earlyAnswer(discord, {
+    env, guildId, inServer: interaction.type === 2, userId: user.id, app: application, live: (path, given) => askLive(env, path, given), origin: origin(application), out: env.OUT ?? OUT,
+  })));
+  // These two buttons are in DMs
+  const [press, place] = interaction.data?.custom_id?.split(':') ?? [];
+  if (interaction.type === 3 && press === 'early') return early(place);
+  if (interaction.type === 3 && press === 'mistake') {
+    ctx.waitUntil(askForMercy(discord, { guildId: place, userId: user.id, app: application })
+      .catch((error) => {
+        console.error(`Trap: ${error.message}`);
+        return '**That did not work**\nTell someone of the team.';
+      })
+      .then((words) => answer(message(COLORS.red, text(words))))
+      .catch((error) => console.error(`Trap: ${error.message}`)));
+    return json({ type: 7, data: message(COLORS.red, text('One moment...')) });
+  }
+  if (!interaction.guild_id) return quiet('I only work in a server.');
+  if (interaction.type === 2 && interaction.data.name === 'early-access') return early(interaction.guild_id);
 
   if (interaction.type === 2 && interaction.data.name === 'setup') {
     if (user.id !== ownerOf(application)) return quiet('Only the owner of this bot can do this.');
@@ -115,7 +134,7 @@ async function interact(request, env, ctx) {
       await answer(latest ? releaseMessage(latest) : `There is no public release yet. It will be posted in this server first. The code is on [GitHub](<${GITHUB}>).`);
     }, 0);
   }
-  if (interaction.data.custom_id?.startsWith('admin:')) return admin(interaction, { discord, app: application, ctx, live: (path) => askLive(env, path), files: filesFrom(env), origin: origin(application) });
+  if (interaction.data.custom_id?.startsWith('admin:')) return admin(interaction, { discord, app: application, ctx, live: (path, given) => askLive(env, path, given), files: filesFrom(env), origin: origin(application) });
   const [action, value] = interaction.data.custom_id?.split(':') ?? [];
   if (interaction.type === 5 && action === 'ticket-send' && TOPICS[value]) {
     return work(() => openTicket(discord, { interaction, app: application, topic: value, answer }));
@@ -208,7 +227,7 @@ async function tick(env, minute) {
     const { trap, log } = findChannels(channels);
     const live = await askLive(env, '/look', {
       guildId: id, ownerId: guild.owner_id, trapId: trap?.id, logId: log?.id, teamId: guild.roles.find((r) => r.name === ROLES.team.name)?.id,
-      playing: await playing(env), downloads: downloads(releases),
+      earlyId: guild.roles.find((r) => sameName(r.name, EARLY))?.id, playing: await playing(env), downloads: downloads(releases),
     });
     // The live connection does this at once. Without it, once a minute has to do
     if (!live?.connected) await guard(discord, { guild, channels, app: application });
@@ -216,6 +235,8 @@ async function tick(env, minute) {
     const moved = await launchEvents(discord, { guild, app: application, files: filesFrom(env), live: (path, body) => askLive(env, path, body), out: env.OUT ?? OUT })
       .catch((error) => console.error(`Event: ${error.message}`));
     for (const what of moved ?? []) console.log(what);
+    if (minute % 5 === 2) await tellCommands(discord, env, application).catch((error) => console.error(`Commands: ${error.message}`));
+    if (minute % 5 === 1) await sortRoles(discord, env, { guild, app: application }).catch((error) => console.error(`Order of the roles: ${error.message}`));
     if (minute % 60 === 7) await renewEvents(discord, { guildId: id, botId: application.id }).catch((error) => console.error(`Events: ${error.message}`));
     if (!releases.length) continue;
     const channel = channels.find((c) => c.type === TEXT_CHANNEL && c.name.endsWith('releases'));
@@ -224,10 +245,43 @@ async function tick(env, minute) {
   }
 }
 
+// Once, as soon as the bot can: later the order is up to people
+async function sortRoles(discord, env, { guild, app }) {
+  const order = orderOfRoles(guild.roles, guild.id, app.id);
+  const name = `order of ${ROLE_ORDER.length} roles`;
+  if (!order || (await askLive(env, '/made', { name }))?.made !== false) return;
+  if (order.length) await discord.patch(`/guilds/${guild.id}/roles`, order, 'Arete setup');
+  await askLive(env, '/made', { name, done: true });
+  console.log(`The roles are in order: ${order.length ? 'changed' : 'they were already'}`);
+}
+
+// Discord has to hear about a new command once
+async function tellCommands(discord, env, app) {
+  const name = `commands ${COMMANDS.map((c) => c.name).join(' ')}`;
+  if ((await askLive(env, '/made', { name }))?.made !== false) return;
+  await discord.put(`/applications/${app.id}/commands`, COMMANDS);
+  await askLive(env, '/made', { name, done: true });
+  console.log(`Discord knows the ${name}`);
+}
+
+async function early(request, env) {
+  const discord = new Discord(env, { requests: 10 });
+  try {
+    return await earlyPage(request, {
+      discord, app: await loadApp(discord), ask: (path, body) => reachLive(env, path, body),
+      logId: async (guildId) => findChannels(await discord.get(`/guilds/${guildId}/channels`)).log?.id,
+    });
+  } catch (error) {
+    console.error(`Early access: ${error.message}`);
+    return new Response('That did not work. Try again in a moment.', { status: 502 });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (pathname === '/interactions' && request.method === 'POST') return interact(request, env, ctx);
+    if (pathname.startsWith('/early/') && env.DISCORD_TOKEN?.trim()) return early(request, env);
     if (pathname === '/' && request.method === 'GET') return connect(request, env);
     return new Response('Not found', { status: 404 });
   },

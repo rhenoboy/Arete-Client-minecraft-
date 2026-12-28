@@ -3,6 +3,7 @@
 import {
   BOT_ROLE, GOLD, GREY, P, ROLES, TEXT_CHANNEL, button, line, link, message, row, text,
 } from './layout.js';
+import { earlyCard, earlyForm, uploadCard, welcomeEarly } from './early.js';
 import { eventForm, eventPreview, makeEvent, readPreview } from './events.js';
 import { bornAt, byRank as above, findChannels, sameName } from './setup.js';
 import { openTickets } from './tickets.js';
@@ -278,6 +279,23 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
       await discord.call(on ? 'PUT' : 'DELETE', `${base}/members/${target}/roles/${role.id}`, undefined, `Admin panel, by ${me}`);
       await log(on ? `gave <@${target}> the role <@&${role.id}>` : `took the role <@&${role.id}> from <@${target}>`);
       return rolesCard(target, on ? `<@&${role.id}> given.` : `<@&${role.id}> taken away.`);
+    });
+    case 'early': return openLater(async () => {
+      const state = await live('/early', {});
+      return state ? earlyCard(state.build) : note('I can\'t reach the versions now. Try again in a few minutes.');
+    });
+    case 'early-new': return mine & ADMIN ? json(earlyForm) : open(note('Only the owner can put a new version here.'));
+    case 'early-link': {
+      if (!(mine & ADMIN)) return open(note('Only the owner can put a new version here.'));
+      return openLater(async () => {
+        const version = data.components[0].component.value.replace(/[^\w. -]/g, '').trim() || 'early access';
+        const state = await live('/early', { link: 'put', user: me, guild: guildId, version });
+        return state ? uploadCard(version, `${origin}/early/${state.key}`) : note('I can\'t reach the versions now. Try again in a few minutes.');
+      });
+    }
+    case 'early-try': return changeLater(async () => {
+      const { build } = await live('/early', {}) ?? {};
+      return earlyCard(build, await welcomeEarly(discord, { guildId, userId: me, build }) ? 'Sent. Look in your DMs.' : 'Your DMs are closed for this server.');
     });
     case 'channels': return open(card(text('**Which channel?**'), pickChannel));
     case 'channel': return changeLater(() => channelCard(data.values?.[0] ?? target));

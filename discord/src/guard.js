@@ -12,6 +12,17 @@ const RAID = { joins: 10, within: 2 * 60_000 };
 const JOINED = 7; // the type of Discord's own welcome message
 const REASON = 'Arete protection';
 
+// They can't write in the server any more, so a DM is the only way to tell them
+const caught = (guild, trapId) => message(
+  COLORS.red,
+  text(`### You can't talk in ${guild.name} now\nYou wrote in <#${trapId}>. That channel is a trap for spam bots. You are muted for 28 days, and your messages of the last hour are deleted.`),
+  text('Didn\'t write that yourself? Then someone else may be using your account, so change your password.'),
+  row(button(`mistake:${guild.id}`, 'It was a mistake', null, 2)),
+  text('-# The button tells the team, and they can let you talk again.'),
+);
+const slowDown = message(COLORS.red, text('### Slow down a little\nYou sent too much at once in the Arete server. You can talk again in 10 minutes.'));
+const told = (sent) => (sent === false ? ' Their DMs are closed, so they did not get a message.' : '');
+
 const attempt = (name, action) => action().catch((error) => console.error(`${name}: ${error.message}`));
 
 export async function guard(discord, { guild, channels, app }) {
@@ -31,9 +42,10 @@ export async function guard(discord, { guild, channels, app }) {
       });
       if (person && id !== guild.owner_id && !person.roles.includes(team?.id)) {
         await discord.patch(`/guilds/${guild.id}/members/${id}`, { communication_disabled_until: new Date(Date.now() + LONGEST).toISOString() }, REASON);
+        const sent = await attempt('DM', () => discord.dm(id, caught(guild, found.trap.id)));
         await tell(message(
           COLORS.red,
-          text(`**Caught in the trap**\n<@${id}> typed in <#${found.trap.id}>. They can't talk for 28 days, and what they wrote in the last hour is deleted.`),
+          text(`**Caught in the trap**\n<@${id}> typed in <#${found.trap.id}>. They can't talk for 28 days, and what they wrote in the last hour is deleted.${told(sent)}`),
           row(button(`admin:free:${id}`, 'It was a mistake', null, 2)),
         ));
         for (const key of ['general', 'screenshots', 'ideas', 'bugs']) if (found[key]) await wipe(found[key].id, id);
@@ -75,9 +87,10 @@ export async function punish(discord, { guildId, logId, userId, messages }) {
       ? discord.post(`/channels/${channel}/messages/bulk-delete`, { messages: ids }, REASON)
       : discord.call('DELETE', `/channels/${channel}/messages/${ids[0]}`, undefined, REASON)));
   }
+  const sent = await attempt('DM', () => discord.dm(userId, slowDown));
   if (logId) await discord.send(logId, message(
     COLORS.red,
-    text(`**Stopped for spam**\n<@${userId}> sent too much at once. They can't talk for 10 minutes, and those messages are deleted.`),
+    text(`**Stopped for spam**\n<@${userId}> sent too much at once. They can't talk for 10 minutes, and those messages are deleted.${told(sent)}`),
     row(button(`admin:free:${userId}`, 'It was a mistake', null, 2)),
   ));
 }
