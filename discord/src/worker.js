@@ -310,19 +310,25 @@ async function ideas({ pathname, searchParams }, env) {
   if (action === 'judge') {
     return Response.json(await judge(env.AI, Object.fromEntries(['idea', 'why', 'you'].map((name) => [name, searchParams.get(name) ?? '']))).catch((error) => ({ error: error.message })), { headers: { 'cache-control': 'no-store' } });
   }
-  if (action === 'tags') return Response.json(await askLive(env, '/tags'));
   try {
-    // /all shows every idea, and /answer/<id>/<state>?say= answers one. Only after rheno decided about that idea
+    // /server tells how far the bot is with the server, /all shows every idea, and /answer/<id>/<state>?say= answers one. Only after rheno decided about that idea
     const answers = action === 'answer' && /^\d{17,20}$/.test(time ?? '') && isState('idea', state) && searchParams.get('say')?.trim();
     if (action === 'answer' && !answers) return say('Give an idea, a state and the words', 400);
-    const { seen } = answers || action === 'all' ? { seen: 0 } : await askLive(env, '/ideas', {}) ?? {};
+    const { seen } = answers || ['all', 'server'].includes(action) ? { seen: 0 } : await askLive(env, '/ideas', {}) ?? {};
     if (seen === undefined) return say('FAILED: the live connection does not answer', 503);
     const discord = new Discord(env, { requests: 10 });
     const app = await loadApp(discord);
     const fresh = [];
     for (const { id } of await discord.get('/users/@me/guilds')) {
       if ((await discord.get(`/guilds/${id}`)).owner_id !== ownerOf(app)) continue;
-      const channel = findChannels(await discord.get(`/guilds/${id}/channels`)).ideas;
+      const channels = await discord.get(`/guilds/${id}/channels`);
+      const channel = findChannels(channels).ideas;
+      if (action === 'server') {
+        const { ask, log } = findChannels(channels);
+        const { roles } = await discord.get(`/guilds/${id}`);
+        const said = ask ? await discord.get(`/channels/${ask.id}/messages?limit=5`) : [];
+        return Response.json({ look: log?.topic, ask: ask?.name, panel: said.some((m) => m.author.id === app.id), role: roles.some((r) => sameName(r.name, WRITER.name)), ...await askLive(env, '/tags') });
+      }
       if (channel && answers) return say(await answerIdea(discord, { channelId: channel.id, id: time, guildId: id, botId: app.id, state, words: answers.slice(0, 600) }));
       if (channel) fresh.push(...readIdeas(await discord.get(`/channels/${channel.id}/messages?limit=100`), app.id).filter((one) => one.time > seen));
     }

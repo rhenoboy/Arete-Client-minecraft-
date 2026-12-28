@@ -1018,6 +1018,7 @@ test('new ideas can be read with the key, without who sent them, and only once',
   assert.doesNotMatch(words, /<@1001|Status/);
   const id = (await read('secret/all')).match(/status: Open for votes, id: (\d+)/)[1];
   assert.match(await read('wrong/all'), /Not found/);
+  assert.match(await read('secret/server'), /Look \d+\..*ask-arete","panel":true,"role":true/);
   const long = id.padStart(18, '9');
   for (const m of [...world.messages, ...world.threads]) if (m.id === id) m.id = long;
   assert.match(await read(`secret/answer/${long}/planned`), /Give an idea/);
