@@ -300,7 +300,9 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     const team = world.roles.find((r) => r.name === 'Team');
     return world.members[who].includes(team?.id) ? team.permissions : '0';
   };
-  const interact = (type, who, channelId, data, message) => deliver({
+  const interact = (type, who, channelId, data, message) => deliver(channelId === 'dm' ? {
+    type, data, message, id: id(), token: 'tok', application_id: BOT, channel: { id: `dm-${who}` }, user: { id: who, username: 'player' },
+  } : {
     type, data, message, id: id(), token: 'tok', application_id: BOT, guild_id: GUILD, channel: { id: channelId, name: world.channels.find((c) => c.id === channelId)?.name },
     member: { user: { id: who, username: who === OWNER ? 'owner' : 'player' }, roles: world.members[who], permissions: powerOf(who) },
   }).then((r) => r.json());

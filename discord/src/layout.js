@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 8;
+export const LOOK = 9;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -63,16 +63,17 @@ export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: 
 export const BOT_ROLE = { name: 'Official bot', color: 0xd9982b, second: 0xffdd8c, hoist: true, icon: 'role.png' };
 // Roles without any power, for people to be proud of. The team gives them in the admin panel. The bot makes them once:
 // what a person changes in them, or a role with the same name that was there already, stays as it is
+export const EARLY = 'Early access';
 export const EXTRA_ROLES = [
   { name: 'Artist', color: 0x9b7be8, second: 0xcdb2ff, hoist: true, icon: 'role-artist.png' },
   { name: 'Creator', color: 0x5fae4e, second: 0xbfe07a, icon: 'role-creator.png' },
   { name: 'Bug hunter', color: 0xe0584f, second: 0xff9e7a, icon: 'role-bughunter.png' },
-  { name: 'Early access', color: 0x2fb8a6, second: 0xa5ebcb, icon: 'role-early.png' },
+  { name: EARLY, color: 0x2fb8a6, second: 0xa5ebcb, icon: 'role-early.png' },
 ];
 // Discord makes this one itself for people who boost, in pink
 export const BOOSTER_ROLE = { name: 'Server Booster', color: 0xaebbd0, second: 0xf4f7fc, icon: 'role-booster.png' };
 // From high to low. Someone with more roles gets the color and the icon of the highest one
-export const ROLE_ORDER = [FOUNDER.name, 'Artist', ROLES.team.name, BOT_ROLE.name, 'Creator', 'Bug hunter', 'Early access', ROLES.releases.name, ROLES.news.name];
+export const ROLE_ORDER = [FOUNDER.name, 'Artist', ROLES.team.name, BOT_ROLE.name, 'Creator', 'Bug hunter', EARLY, ROLES.releases.name, ROLES.news.name];
 // "About me" on the bot's profile
 export const ABOUT = () => [
   '**Minecraft, clean and fast.**', 'The ART of a Minecraft client.', '',
@@ -164,6 +165,7 @@ export const COMMANDS = [
     default_member_permissions: String(1n << 3n), contexts: [0], integration_types: [0],
   },
   { name: 'download', description: 'Get the newest version of Arete Client.', contexts: [0], integration_types: [0] },
+  { name: 'early-access', description: 'Get the newest early version. Only for people with the role.', contexts: [0], integration_types: [0] },
 ];
 
 // Discord calls these "components v2": 40 parts and 4000 letters in one message at most
@@ -290,6 +292,7 @@ export const PANELS = {
       beside('**Events**\nA card at the top of the server, with a picture and a link.', button('admin:event', 'Make event', icons.event)),
       beside('**Members**\nMute someone, or change the team.', button('admin:members', 'Members', icons.members)),
       beside('**Roles**\nGive someone a role, or take it away.', button('admin:roles', 'Roles', icons.tag)),
+      beside('**Early access**\nThe newest early version, and the message that people get.', button('admin:early', 'Early access', icons.launcher)),
       beside('**Channels**\nSlow mode, and cleaning up messages.', button('admin:channels', 'Channels', icons.channels)),
       beside('**Tickets**\nWho is waiting for help.', button('admin:tickets', 'Open tickets', icons.help)),
       beside('**Stats**\nMessages, voice and emoji, of everyone or one member.', button('admin:stats', 'Stats', icons.numbers)),

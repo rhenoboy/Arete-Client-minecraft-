@@ -3,6 +3,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { afterEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { DatabaseSync } from 'node:sqlite';
+import { Builds } from '../src/builds.js';
+import { PART } from '../src/early.js';
 import { BOT_PERMISSIONS, CATEGORIES, LAUNCH, LOOK, OUT, P, PANELS, WEBSITE } from '../src/layout.js';
 import { downloads, releaseMessage } from '../src/releases.js';
 import worker, { forgetApp } from '../src/worker.js';
@@ -95,7 +98,7 @@ test('opening the page connects the bot, and Discord accepts the address', async
   assert.equal(home.status, 200);
   assert.match(await home.text(), new RegExp(`permissions=${BOT_PERMISSIONS}`));
   assert.equal(world.app.interactions_endpoint_url, `${address}/interactions`);
-  assert.deepEqual(world.commands.map((c) => c.name), ['setup', 'download']);
+  assert.deepEqual(world.commands.map((c) => c.name), ['setup', 'download', 'early-access']);
   assert.equal((await discord.deliver({ type: 1 }, true)).status, 401);
   assert.equal((await fetch(`${address}/interactions`, { method: 'POST', body: '{"type":1}' })).status, 401);
 });
@@ -850,4 +853,119 @@ test('open tickets, stats, and what works without the live connection', async ()
   world.timeouts[PLAYER] = 'x';
   await use(`admin:free:${PLAYER}`);
   assert.equal(world.timeouts[PLAYER], null);
+});
+
+// The bot with the database of the live connection
+async function startEarly() {
+  const all = await startAdmin();
+  const { world, env, role, discord, settle } = all;
+  const made = remember(env);
+  const other = env.LIVE.get();
+  const db = new DatabaseSync(':memory:');
+  const builds = new Builds({ exec: (query, ...values) => {
+    const rows = db.prepare(query).all(...values);
+    return { toArray: () => rows };
+  } });
+  env.LIVE.get = () => ({ fetch: (url, init) => (new URL(url).pathname.startsWith('/early')
+    ? builds.fetch(new Request(url, { ...init, duplex: 'half' }), new URL(url)) : other.fetch(url, init)) });
+  world.members[PLAYER].push(role('Early access').id);
+  const dms = (who) => world.messages.filter((m) => m.channel_id === `dm-${who}`);
+  const linkIn = (body) => buttons({ components: body.components }).find((b) => b.url)?.url;
+  // Puts a file in, like the page does
+  const put = async (version, bytes) => {
+    await discord.submit('admin:early-link', OWNER, { version });
+    await settle();
+    const url = linkIn(world.replies.at(-1));
+    const parts = Math.ceil(bytes.length / PART);
+    for (let n = 0; n < parts; n++) {
+      const answer = await fetch(`${url}/${n}`, { method: 'PUT', body: bytes.subarray(n * PART, (n + 1) * PART) });
+      if (!answer.ok) return { url, answer };
+    }
+    return { url, answer: await fetch(url, { method: 'POST', body: JSON.stringify({ size: bytes.length, parts }) }) };
+  };
+  return { ...all, made, builds, dms, linkIn, put };
+}
+const program = (size, fill, start = 'MZ') => Buffer.concat([Buffer.from(start), Buffer.alloc(size - 2, fill)]);
+
+test('only people with the role get the early version, in a DM, and always the newest', async () => {
+  const { world, command, discord, settle, dms, linkIn, put, role, logged } = await startEarly();
+  const said = () => JSON.stringify(world.replies.at(-1));
+  await command('early-access', PLAYER);
+  assert.match(said(), /no early version yet/);
+
+  const first = program(PART * 2 + 10, 1);
+  const { answer, url: page } = await put('0.1.0', first);
+  assert.equal(answer.status, 200, await answer.text());
+  assert.match(logged(), /0\.1\.0.*3 MB/);
+  assert.equal((await fetch(page)).status, 404, 'the page works once');
+
+  await command('early-access', HELPER);
+  assert.match(said(), /Only for early access/);
+  assert.equal(dms(HELPER).length, 0);
+
+  await command('early-access', PLAYER);
+  assert.match(said(), /Look in your DMs/);
+  const url = linkIn(dms(PLAYER)[0]);
+  const file = await fetch(url);
+  assert.equal(file.headers.get('content-disposition'), 'attachment; filename="Arete-Early-Access-Setup.exe"');
+  assert.ok(Buffer.from(await file.arrayBuffer()).equals(first));
+
+  // The same link and the button in the DM give a newer one
+  const second = program(PART, 2, 'PK');
+  assert.equal((await put('0.1.1', second)).answer.status, 200);
+  assert.ok(Buffer.from(await (await fetch(url)).arrayBuffer()).equals(second));
+  await discord.press(`early:${GUILD}`, PLAYER, 'dm');
+  await settle();
+  assert.match(said(), /0\.1\.1/);
+  assert.equal((await fetch(linkIn(world.replies.at(-1)))).status, 200);
+
+  // With closed DMs it comes in the server, only for them
+  world.closedDms.add(PLAYER);
+  await command('early-access', PLAYER);
+  assert.match(said(), /Download for Windows/);
+
+  world.members[PLAYER] = world.members[PLAYER].filter((one) => one !== role('Early access').id);
+  assert.equal((await fetch(url)).status, 404);
+  await discord.press(`early:${GUILD}`, PLAYER, 'dm');
+  await settle();
+  assert.match(said(), /Only for early access/);
+  assert.equal((await fetch(url.replace(/.{4}$/, '0000'))).status, 404);
+  assert.deepEqual(world.refused, []);
+});
+
+test('only the owner puts early versions in, and only whole installers', async () => {
+  const { use, put, builds, dms, tick, world, discord, settle } = await startEarly();
+  assert.match(JSON.stringify((await use('admin:early-new', HELPER)).first), /Only the owner/);
+  const sneaky = await discord.submit('admin:early-link', HELPER, { version: '9' });
+  assert.match(JSON.stringify(sneaky), /Only the owner/);
+  await settle();
+  assert.match(await (await put('1', program(100, 1, 'xx'))).answer.text(), /not an installer/);
+
+  const { url } = await put('1', program(100, 1, 'xx'));
+  assert.equal((await fetch(url)).status, 200);
+  await fetch(`${url}/0`, { method: 'PUT', body: program(100, 1) });
+  assert.match(await (await fetch(url, { method: 'POST', body: JSON.stringify({ size: 200, parts: 1 }) })).text(), /missing/);
+  assert.equal(builds.newest(), null);
+  assert.equal((await fetch(`${url}/1`, { method: 'PUT', body: program(PART + 1, 1) })).status, 413);
+
+  await use('admin:early-try', OWNER);
+  assert.match(JSON.stringify(dms(OWNER)[0].components), /first version is on its way/);
+  world.commands = [];
+  await tick(2);
+  assert.equal(world.commands.length, 3);
+  assert.deepEqual(world.refused, []);
+});
+
+test('who was caught in the trap can say that it was a mistake', async () => {
+  const { world, discord, settle, logged } = await startEarly();
+  await discord.press(`mistake:${GUILD}`, PLAYER, 'dm');
+  await settle();
+  assert.doesNotMatch(logged(), /mistake/);
+  world.timeouts[PLAYER] = new Date(Date.now() + 1e6).toISOString();
+  const first = await discord.press(`mistake:${GUILD}`, PLAYER, 'dm');
+  assert.equal(first.type, 7);
+  await settle();
+  assert.match(logged(), /mistake, says <@1001>.*admin:free:1001/);
+  assert.match(JSON.stringify(world.replies.at(-1)), /The team knows/);
+  assert.deepEqual(world.refused, []);
 });

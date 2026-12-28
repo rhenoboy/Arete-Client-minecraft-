@@ -202,3 +202,32 @@ test('a lost connection goes on where it was, and never logs in too often', asyn
   await look();
   assert.equal(sockets.length, 4, 'waits an hour when Discord says no');
 });
+test('who gets early access or falls in the trap hears it in a DM', async (t) => {
+  const { look, join, say, world, sockets, place } = await start(t);
+  place.earlyId = '88';
+  await look();
+  join();
+  const dms = (who) => world.messages.filter((m) => m.channel_id === `dm-${who}`).map((m) => JSON.stringify(m.components));
+  const roles = (who, list) => sockets.at(-1).event('GUILD_MEMBER_UPDATE', { guild_id: GUILD, user: { id: who }, roles: list });
+  roles(PLAYER, []);
+  roles(PLAYER, ['88']);
+  roles(PLAYER, ['88', '5']);
+  await until(() => dms(PLAYER).length);
+  await sleep(100);
+  assert.equal(dms(PLAYER).length, 1);
+  assert.match(dms(PLAYER)[0], new RegExp(`Welcome to early access.*early:${GUILD}`));
+  roles(PLAYER, []);
+  roles(PLAYER, ['88']);
+  await until(() => dms(PLAYER).length === 2);
+
+  const log = () => JSON.stringify(world.messages.filter((m) => m.channel_id === '3').map((m) => m.components));
+  world.closedDms.add(HELPER);
+  roles(HELPER, ['88']);
+  await until(() => /<@1002> got the role, but their DMs are closed/.test(log()));
+
+  say(PLAYER, 'buy', { channel_id: '2' });
+  await until(() => dms(PLAYER).length === 3 && /Caught in the trap/.test(log()));
+  assert.match(dms(PLAYER)[2], new RegExp(`muted for 28 days.*mistake:${GUILD}`));
+  assert.ok(world.app.flags & (1 << 15), 'Discord tells the bot about roles');
+  assert.deepEqual(world.refused, []);
+});

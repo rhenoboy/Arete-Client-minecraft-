@@ -2,6 +2,8 @@
 // catches spam bots at once, and counts what the statistics in the admin panel show.
 // The Worker calls it every minute, which also brings it back when the connection was lost.
 import { Discord, allowIntents, ownerOf } from './discord.js';
+import { Builds } from './builds.js';
+import { welcomeEarly } from './early.js';
 import { filesFrom } from './files.js';
 import { guard, punish } from './guard.js';
 import { OUT } from './layout.js';
@@ -10,7 +12,7 @@ import { closeTicket } from './tickets.js';
 const DAY = 86_400_000;
 const KEEP = 30; // days
 const MOST_LOGINS = 150; // a day. Discord takes the token away after 1000
-const INTENTS = (1 << 0) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 15); // server, voice, who is online, messages, what they say
+const INTENTS = (1 << 0) | (1 << 1) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 15); // server, who gets a role, voice, who is online, messages, what they say
 const NO_USE = [4004, 4010, 4011, 4012, 4013, 4014]; // trying again gives the same answer
 const FLOOD = { messages: 8, within: 8000 };
 const REPEAT = { messages: 4, within: 30_000 };
@@ -24,6 +26,7 @@ export class Live {
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS stats (day INTEGER, user TEXT, kind TEXT, item TEXT, amount INTEGER, PRIMARY KEY (day, user, kind, item)) WITHOUT ROWID');
     this.sql.exec('CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value INTEGER)');
+    this.builds = new Builds(this.sql);
     this.status = new Map();
     this.playing = new Map();
     this.voice = new Map();
@@ -33,7 +36,9 @@ export class Live {
   }
 
   async fetch(request) {
-    const { pathname, searchParams } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname, searchParams } = url;
+    if (pathname.startsWith('/early')) return this.builds.fetch(request, url);
     if (pathname === '/stats') return Response.json(this.stats(searchParams.get('user')));
     if (pathname === '/close') {
       const { interaction, userId } = await request.json();
@@ -90,6 +95,8 @@ export class Live {
 
   fact(name) { return this.sql.exec('SELECT value FROM facts WHERE name = ?', name).toArray()[0]?.value; }
   setFact(name, value) { this.sql.exec('INSERT OR REPLACE INTO facts VALUES (?, ?)', name, value); }
+
+  forget(name) { this.sql.exec('DELETE FROM facts WHERE name = ?', name); }
 
   add(user, kind, item, amount) {
     this.sql.exec(
@@ -238,6 +245,20 @@ export class Live {
       if (d.channel_id && d.channel_id !== this.afk) this.voice.set(d.user_id, { channel: d.channel_id, since: Date.now() });
       else this.voice.delete(d.user_id);
     } else if (type === 'MESSAGE_CREATE') this.message(d);
+    else if (type === 'GUILD_MEMBER_UPDATE') this.early(d);
+    else if (type === 'GUILD_MEMBER_REMOVE') this.forget(`early ${d.user.id}`);
+  }
+
+  // Once for everyone who gets the role, whoever gave it
+  early({ user, roles }) {
+    const name = `early ${user.id}`;
+    if (!this.place.earlyId || user.bot) return;
+    if (!roles.includes(this.place.earlyId)) this.forget(name);
+    else if (!this.fact(name)) {
+      this.setFact(name, 1);
+      welcomeEarly(new Discord(this.env, { requests: 6, seconds: 25 }), { guildId: this.place.guildId, userId: user.id, build: this.builds.newest() })
+        .catch((error) => console.error(`Early access: ${error.message}`));
+    }
   }
 
   // Only kept while it is so. Type 0 is a game, type 4 is a text that someone wrote themselves
