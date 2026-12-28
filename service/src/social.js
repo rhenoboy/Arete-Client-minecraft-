@@ -14,6 +14,8 @@ const MOST_ACTIONS = 40;
 /** The address of a Minecraft server: a name or a number, maybe with a port. */
 const SERVER = /^(?:[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.?|\[[0-9a-f:.]+\])(?::\d{1,5})?$/i;
 const MAX_SERVER = 261;
+const MOST_SAID = 20;
+const MAX_SAID = 200;
 
 /** Something the player asked for that can't be done. The game shows a sentence for each reason. */
 class No extends Error {}
@@ -26,10 +28,13 @@ class No extends Error {}
  *
  * The leader of a party also says on which Minecraft server they play, so that the party can come along. Only the party gets
  * to know, and it is kept with the leader's connection only: it is gone as soon as the game stops.
+ *
+ * What someone writes to the party is passed on to everybody who is in it at that moment, and kept nowhere.
  */
 export function social(mojangKeys) {
   return class Social extends DurableObject {
     #actions = new Map();
+    #said = new Map();
 
     constructor(state, env) {
       super(state, env);
@@ -86,7 +91,16 @@ export function social(mojangKeys) {
       }
       const touched = new Set([player]);
       try {
-        this.count(player);
+        if (message.do === "say") {
+          if (!this.count(this.#said, player, MOST_SAID)) {
+            throw new No("too-fast");
+          }
+          this.say(player, message.text);
+          return;
+        }
+        if (!this.count(this.#actions, player, MOST_ACTIONS)) {
+          throw new No("too-fast");
+        }
         this.ctx.storage.transactionSync(() => this.act(player, message, touched));
       } catch (e) {
         if (!(e instanceof No)) {
@@ -140,6 +154,7 @@ export function social(mojangKeys) {
       }
       socket.serializeAttachment({ replaced: true, since: 0 });
       this.#actions.delete(player);
+      this.#said.delete(player);
       this.sql.exec("INSERT OR REPLACE INTO player VALUES (?, ?)", player, Date.now());
       this.tell(this.around(player));
       await this.soon();
@@ -162,13 +177,31 @@ export function social(mojangKeys) {
       return here;
     }
 
-    count(player) {
+    /** Whether the player may do one more thing this minute. */
+    count(counts, player, most) {
       const now = Date.now();
-      const counted = this.#actions.get(player);
+      const counted = counts.get(player);
       if (!counted || now - counted.since > MINUTE) {
-        this.#actions.set(player, { since: now, times: 1 });
-      } else if (++counted.times > MOST_ACTIONS) {
-        throw new No("too-fast");
+        counts.set(player, { since: now, times: 1 });
+        return true;
+      }
+      return ++counted.times <= most;
+    }
+
+    /** Passes a line on to the whole party, also to the writer, who then knows that it arrived. */
+    say(player, text) {
+      // No line breaks, invisible signs or colors
+      const line = typeof text === "string" ? text.replace(/[\p{C}\p{Zl}\p{Zp}\u00a7]/gu, "").trim() : "";
+      if (line === "" || line.length > MAX_SAID) {
+        throw new No("wrong");
+      }
+      const party = this.partyOf(player);
+      if (!party) {
+        throw new No("no-party");
+      }
+      const here = this.here();
+      for (const member of this.members(party)) {
+        here.get(member)?.send(JSON.stringify({ said: { party, by: player, text: line } }));
       }
     }
 
@@ -390,6 +423,7 @@ export function social(mojangKeys) {
           leader: party.leader,
           voice: party.voice,
           server: this.serverOf(party, here),
+          chat: true,
           members: this.members(party.id).map((id) => ({ player: id, here: here.has(id) })),
           invited: this.all("SELECT player FROM invite WHERE party = ? AND until > ?", party.id, now).map((row) => row.player),
         } : null,

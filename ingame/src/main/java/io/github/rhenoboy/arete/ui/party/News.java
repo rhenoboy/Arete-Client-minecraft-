@@ -24,19 +24,26 @@ public final class News implements Toast {
     private final UUID player;
     private final String what;
     private final boolean more;
+    /** What a friend wrote, or null. */
+    private final String said;
     private Visibility wanted = Visibility.SHOW;
 
-    private News(UUID player, String what, boolean more) {
+    private News(UUID player, String what, boolean more, String said) {
+        this.said = said;
         this.player = player;
         this.what = what;
         this.more = more;
     }
 
     private static void show(UUID player, String what, boolean more) {
+        show(player, what, more, null);
+    }
+
+    private static void show(UUID player, String what, boolean more, String said) {
         Minecraft mc = Minecraft.getInstance();
         // The screen itself already shows it
         if (!(mc.gui.screen() instanceof PartyScreen)) {
-            mc.gui.toastManager().addToast(new News(player, what, more));
+            mc.gui.toastManager().addToast(new News(player, what, more, said));
         }
     }
 
@@ -48,6 +55,11 @@ public final class News implements Toast {
     /** Voice only needs your Discord now. */
     static void voice() {
         show(Social.self(), "voice", true);
+    }
+
+    /** Somebody in the party wrote something. */
+    static void said(UUID by, String text) {
+        show(by, "said", false, text);
     }
 
     static void compare(State before, State now) {
@@ -114,9 +126,9 @@ public final class News implements Toast {
             // The key only works while you play
             Minecraft mc = Minecraft.getInstance();
             boolean key = this.more && mc.gui.screen() == null;
-            String what = Words.get("arete.party.news." + this.what) + (key ? Words.get("arete.party.news.key", PartyScreen.key()) : "");
+            String what = this.said != null ? this.said : Words.get("arete.party.news." + this.what) + (key ? Words.get("arete.party.news.key", PartyScreen.key()) : "");
             canvas.text(canvas.fit(what, 13, Letters.SEMI, room), 72, middle + 12, 13, Letters.SEMI,
-                this.more ? Look.GOLD : Look.TEXT_SOFT, Canvas.Align.LEFT);
+                this.more ? Look.GOLD : this.said != null ? Look.TEXT : Look.TEXT_SOFT, Canvas.Align.LEFT);
         }
     }
 }

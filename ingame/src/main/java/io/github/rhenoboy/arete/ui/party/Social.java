@@ -178,6 +178,11 @@ public final class Social {
         say("server", "address", address);
     }
 
+    /** Writes something to everybody in the party. */
+    static void write(String text) {
+        say("say", "text", text);
+    }
+
     private static void say(String what, String key, String value) {
         if (line != null && status == Status.ON) {
             line.send(GSON.toJson(Map.of("do", what, key, value)));
@@ -190,7 +195,11 @@ public final class Social {
             state = GSON.fromJson(message.get("state"), State.class);
             wait = FIRST_WAIT;
             set(Status.ON);
+            Chat.follow(state);
             News.compare(before, state);
+        } else if (message.has("said")) {
+            JsonObject said = message.getAsJsonObject("said");
+            Chat.hear(said.get("party").getAsString(), UUID.fromString(said.get("by").getAsString()), said.get("text").getAsString());
         } else if (message.has("no")) {
             var player = message.get("player");
             News.no(message.get("no").getAsString(),

@@ -14,9 +14,9 @@ public record State(List<Friend> friends, List<UUID> askedYou, List<UUID> youAsk
 
     /**
      * `voice` is the word that opens the voice call. Only members know it. `server` is where the leader plays, empty for
-     * nowhere and null when the service is too old to say.
+     * nowhere and null when the service is too old to say. `chat` is whether the service passes messages on.
      */
-    public record Party(String id, UUID leader, String voice, String server, List<Friend> members, List<UUID> invited) {
+    public record Party(String id, UUID leader, String voice, String server, boolean chat, List<Friend> members, List<UUID> invited) {
         public boolean has(UUID player) {
             return this.members.stream().anyMatch(member -> member.player.equals(player));
         }

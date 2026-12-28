@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -43,11 +44,14 @@ public class PartyScreen extends Screen {
     /** What the player did last and why it did not work, or that it did. */
     private static String message = "";
     private static boolean wrong;
+    /** Whether the left side shows the chat instead of your friends. */
+    private static boolean chat;
 
     private final Screen parent;
     private final List<Row> rows = new ArrayList<>();
     private EditBox field;
     private String typed = "";
+    private String writing = "";
     private int first;
     private int fitting;
     private int shown = -1;
@@ -66,6 +70,8 @@ public class PartyScreen extends Screen {
     private final Map<UUID, Player> bodies = new HashMap<>();
     private float addWide;
     private float goWide;
+    private float otherX;
+    private float otherWide;
 
     private enum Kind {
         ASKED_YOU, HERE, AWAY, YOU_ASKED
@@ -82,6 +88,9 @@ public class PartyScreen extends Screen {
     public static void open(Screen parent) {
         say("", false);
         Social.retry();
+        if (Chat.unread() > 0) {
+            chat = true;
+        }
         Minecraft mc = Minecraft.getInstance();
         mc.gui.setScreen(new PartyScreen(parent));
     }
@@ -139,9 +148,62 @@ public class PartyScreen extends Screen {
             }
             return;
         }
-        this.placeField();
-        this.placeRows(state);
+        if (this.canChat(state)) {
+            RoundButton other = RoundButton.text(Style.SOFT, null, Words.of(chat ? "arete.friends" : "arete.party.chat"), () -> {
+                say("", false);
+                chat = !chat;
+                this.rebuildWidgets();
+            });
+            float wide = this.otherWide = Math.max(110, other.wants());
+            this.otherX = this.left + all - doneWide - 12 - wide;
+            this.addRenderableWidget(other.place(this.otherX, 56, wide, 48));
+        }
+        if (this.chats()) {
+            Chat.read();
+            this.rows.clear();
+            this.placeWriting();
+        } else {
+            this.placeField();
+            this.placeRows(state);
+        }
         this.placeParty(state);
+    }
+
+    private boolean canChat(State state) {
+        return state != null && state.party() != null && state.party().chat();
+    }
+
+    /** Whether the chat is in view. */
+    boolean chats() {
+        return chat && this.canChat(Social.state()) && Social.status() != Social.Status.ELSEWHERE;
+    }
+
+    private void placeWriting() {
+        RoundButton send = RoundButton.text(Style.GOLD, null, Words.of("arete.party.chat.send"), this::send);
+        float wide = this.addWide = send.wants(), x = this.left + this.leftWide - INSIDE - wide, y = this.bottom - INSIDE - FIELD;
+        this.addRenderableWidget(send.place(x, y, wide, FIELD));
+        this.placeBox(y, x - 8 - this.left - INSIDE, "arete.party.chat.write", Chat.LONGEST, this.writing, text -> this.writing = text);
+    }
+
+    private void send() {
+        String text = this.writing.strip();
+        if (!text.isEmpty() && Social.status() == Social.Status.ON) {
+            say("", false);
+            Social.write(text);
+            this.field.setValue("");
+        }
+    }
+
+    /** Minecraft handles the typing, the letters are drawn by drawField. */
+    private void placeBox(float y, float wide, String label, int longest, String text, Consumer<String> then) {
+        float gui = Canvas.guiUnit();
+        this.field = new EditBox(this.font, Math.round((this.left + INSIDE) * gui), Math.round(y * gui), Math.round(wide * gui),
+            Math.round(FIELD * gui), Words.of(label));
+        this.field.setMaxLength(longest);
+        this.field.setValue(text);
+        this.field.setResponder(then);
+        this.addWidget(this.field);
+        this.setInitialFocus(this.field);
     }
 
     private void placeField() {
@@ -149,15 +211,7 @@ public class PartyScreen extends Screen {
         float wide = this.addWide = add.wants(), x = this.left + this.leftWide - INSIDE - wide;
         this.addRenderableWidget(add.place(x, this.top + INSIDE, wide, FIELD));
 
-        float gui = Canvas.guiUnit();
-        // Minecraft handles the typing, the letters are drawn by drawField
-        this.field = new EditBox(this.font, Math.round((this.left + INSIDE) * gui), Math.round((this.top + INSIDE) * gui),
-            Math.round((x - 8 - this.left - INSIDE) * gui), Math.round(FIELD * gui), Words.of("arete.party.add.how"));
-        this.field.setMaxLength(16);
-        this.field.setValue(this.typed);
-        this.field.setResponder(text -> this.typed = text);
-        this.addWidget(this.field);
-        this.setInitialFocus(this.field);
+        this.placeBox(this.top + INSIDE, x - 8 - this.left - INSIDE, "arete.party.add.how", 16, this.typed, text -> this.typed = text);
     }
 
     private void placeRows(State state) {
@@ -349,7 +403,11 @@ public class PartyScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (this.field != null && this.field.isFocused()
             && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
-            this.add();
+            if (this.chats()) {
+                this.send();
+            } else {
+                this.add();
+            }
             return true;
         }
         return super.keyPressed(event);
@@ -357,6 +415,10 @@ public class PartyScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double sideways, double up) {
+        if (this.chats()) {
+            Chat.scroll((int) Math.signum(up));
+            return true;
+        }
         int to = Math.clamp(this.first - (int) Math.signum(up), 0, Math.max(0, this.rows.size() - this.fitting));
         if (to != this.first) {
             this.first = to;
@@ -375,7 +437,7 @@ public class PartyScreen extends Screen {
     //#endif
         try (Canvas canvas = Canvas.open(graphics)) {
             canvas.icon("logo", this.left + 24, 80, 44, Look.GOLD);
-            canvas.text(Words.get("arete.friends"), this.left + 62, 80, 28, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
+            canvas.text(Words.get(this.chats() ? "arete.party.chat" : "arete.friends"), this.left + 62, 80, 28, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
             State state = Social.state();
             if (state == null || Social.status() == Social.Status.ELSEWHERE) {
                 canvas.round(this.left, this.top, this.leftWide + GAP + this.rightWide, this.bottom - this.top, Look.ROUND, Look.PAGE);
@@ -386,7 +448,11 @@ public class PartyScreen extends Screen {
             } else {
                 canvas.round(this.left, this.top, this.leftWide, this.bottom - this.top, Look.ROUND, Look.PAGE);
                 canvas.round(this.right, this.top, this.rightWide, this.bottom - this.top, Look.ROUND, Look.PAGE);
-                this.drawFriends(canvas, state);
+                if (this.chats()) {
+                    this.drawChat(canvas);
+                } else {
+                    this.drawFriends(canvas, state);
+                }
                 this.drawParty(canvas, state);
             }
         }
@@ -411,16 +477,33 @@ public class PartyScreen extends Screen {
                 //#endif
             }
         }
+        if (Chat.unread() > 0 && this.canChat(Social.state()) && this.showsParty()) {
+            try (Canvas canvas = Canvas.open(graphics)) {
+                canvas.pill(this.otherX + this.otherWide - 14, 54, 16, 16, Look.GOLD);
+            }
+        }
+    }
+
+    /** What the player did last and why it did not work, or that there is no connection. */
+    private void drawMessage(Canvas canvas, float y) {
+        String line = Social.status() == Social.Status.ON ? message
+            : Words.get(Social.status() == Social.Status.OFF ? "arete.party.off" : "arete.party.connecting");
+        canvas.text(canvas.fit(line, 14, Letters.SEMI, this.leftWide - 2 * INSIDE - 24), this.left + INSIDE + 24, y, 14, Letters.SEMI,
+            wrong ? Look.TEXT : Look.TEXT_SOFT, Canvas.Align.LEFT);
+    }
+
+    private void drawChat(Canvas canvas) {
+        float room = this.leftWide - 2 * INSIDE, y = this.bottom - INSIDE - FIELD;
+        this.drawField(canvas, y, room - this.addWide - 8, this.writing, "arete.party.chat.write");
+        this.drawMessage(canvas, y - 16);
+        Chat.draw(canvas, this.left + INSIDE, this.top + INSIDE, room, y - 32 - this.top - INSIDE);
     }
 
     private void drawFriends(Canvas canvas, State state) {
         float room = this.leftWide - 2 * INSIDE;
-        this.drawField(canvas, room - this.addWide - 8);
+        this.drawField(canvas, this.top + INSIDE, room - this.addWide - 8, this.typed, "arete.party.add.how");
 
-        String line = Social.status() == Social.Status.ON ? message
-            : Words.get(Social.status() == Social.Status.OFF ? "arete.party.off" : "arete.party.connecting");
-        canvas.text(canvas.fit(line, 14, Letters.SEMI, room - 24), this.left + INSIDE + 24, this.top + INSIDE + FIELD + 19, 14, Letters.SEMI,
-            wrong ? Look.TEXT : Look.TEXT_SOFT, Canvas.Align.LEFT);
+        this.drawMessage(canvas, this.top + INSIDE + FIELD + 19);
 
         if (this.rows.isEmpty()) {
             float x = this.left + this.leftWide / 2, y = (this.rowTop(0) + this.bottom) / 2;
@@ -447,17 +530,26 @@ public class PartyScreen extends Screen {
         }
     }
 
-    private void drawField(Canvas canvas, float wide) {
-        float x = this.left + INSIDE + 24, middle = this.top + INSIDE + FIELD / 2;
-        canvas.pill(this.left + INSIDE, this.top + INSIDE, wide, FIELD, Look.CARD);
-        if (this.typed.isEmpty()) {
-            canvas.text(Words.get("arete.party.add.how"), x, middle, 17, Letters.SEMI, Look.TEXT_DIM, Canvas.Align.LEFT);
+    private void drawField(Canvas canvas, float top, float wide, String text, String hint) {
+        float x = this.left + INSIDE + 24, middle = top + FIELD / 2, room = wide - 48;
+        canvas.pill(this.left + INSIDE, top, wide, FIELD, Look.CARD);
+        // The part with the cursor, when not everything fits
+        int cursor = Math.min(text.length(), this.field.getCursorPosition()), from = 0;
+        while (from < cursor && canvas.textWidth(text.substring(from, cursor), 17, Letters.SEMI) > room) {
+            from = text.offsetByCodePoints(from, 1);
+        }
+        from = Math.min(from, cursor);
+        int to = text.length();
+        while (to > cursor && canvas.textWidth(text.substring(from, to), 17, Letters.SEMI) > room) {
+            to = text.offsetByCodePoints(to, -1);
+        }
+        if (text.isEmpty()) {
+            canvas.text(Words.get(hint), x, middle, 17, Letters.SEMI, Look.TEXT_DIM, Canvas.Align.LEFT);
         } else {
-            canvas.text(this.typed, x, middle, 17, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
+            canvas.text(text.substring(from, Math.max(to, cursor)), x, middle, 17, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
         }
         if (this.field.isFocused() && System.currentTimeMillis() / 500 % 2 == 0) {
-            String before = this.typed.substring(0, Math.min(this.typed.length(), this.field.getCursorPosition()));
-            canvas.pill(x + canvas.textWidth(before, 17, Letters.SEMI), middle - 11, 2, 22, Look.TEXT);
+            canvas.pill(x + canvas.textWidth(text.substring(from, cursor), 17, Letters.SEMI), middle - 11, 2, 22, Look.TEXT);
         }
     }
 
