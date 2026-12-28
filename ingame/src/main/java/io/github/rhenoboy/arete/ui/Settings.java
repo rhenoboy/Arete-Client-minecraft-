@@ -36,6 +36,8 @@ public final class Settings {
     public Map<String, Place> hud = new HashMap<>();
     /** What has a star in the Mods screen. */
     public Set<String> favourites = new HashSet<>();
+    /** What you wear, by the names of {@link io.github.rhenoboy.arete.ui.wear.Piece}. */
+    public Set<String> wears = new HashSet<>();
     /** When you last joined a server, by address. */
     public Map<String, Long> servers = new HashMap<>();
 
@@ -67,6 +69,7 @@ public final class Settings {
             if (settings != null) {
                 settings.hud = settings.hud == null ? new HashMap<>() : settings.hud;
                 settings.favourites = settings.favourites == null ? new HashSet<>() : settings.favourites;
+                settings.wears = settings.wears == null ? new HashSet<>() : settings.wears;
                 settings.servers = settings.servers == null ? new HashMap<>() : settings.servers;
                 return settings;
             }

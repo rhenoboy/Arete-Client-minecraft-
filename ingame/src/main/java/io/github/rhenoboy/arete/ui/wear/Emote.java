@@ -110,6 +110,10 @@ public enum Emote {
     /** Fills in how the body stands after t seconds. */
     abstract void pose(Body body, float t);
 
+    public String id() {
+        return this.name().toLowerCase(java.util.Locale.ROOT);
+    }
+
     public float seconds() {
         return this.seconds;
     }

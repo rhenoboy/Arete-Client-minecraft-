@@ -39,6 +39,7 @@
       "mc.gui.toastManager()": "mc.getToastManager()",
       "net.minecraft.client.gui.Hud;": "net.minecraft.client.gui.Gui;",
       "Hud.class": "Gui.class",
+      "EntityTypes": "EntityType",
       "com.mojang.renderpearl.api.textures": "com.mojang.blaze3d.textures",
       "Lnet/minecraft/client/gui/GuiPipeline;": "Lcom/mojang/blaze3d/pipeline/RenderPipeline;"
     }

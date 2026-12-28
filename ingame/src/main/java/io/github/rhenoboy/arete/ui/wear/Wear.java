@@ -1,9 +1,11 @@
 package io.github.rhenoboy.arete.ui.wear;
 
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Avatar;
@@ -38,6 +40,22 @@ public final class Wear {
         this.pieces.clear();
     }
 
+    public void takeOff(Slot slot) {
+        this.pieces.remove(slot);
+    }
+
+    public Piece in(Slot slot) {
+        return this.pieces.get(slot);
+    }
+
+    public Map<Slot, Piece> pieces() {
+        return Collections.unmodifiableMap(this.pieces);
+    }
+
+    public boolean moves() {
+        return this.emote != null && now() < this.until;
+    }
+
     public void emote(Emote emote) {
         this.emote = emote;
         this.since = now();
@@ -57,7 +75,8 @@ public final class Wear {
     public static void extract(Avatar player, AvatarRenderState state) {
         Look look = ((Carrier) state).arete$look();
         float age = state.ageInTicks;
-        Wear wear = PLAYERS.get(player.getUUID());
+        // On a server without sign-in you have another id there
+        Wear wear = player == Minecraft.getInstance().player ? Mine.wear() : PLAYERS.get(player.getUUID());
         look.pieces = Map.of();
         look.emote = null;
         if (wear == null) {
@@ -77,10 +96,14 @@ public final class Wear {
         if (wear.emote != null && !state.isFallFlying && state.swimAmount == 0 && !state.isPassenger && !state.hasPose(Pose.SLEEPING)) {
             look.emote = wear.emote;
             look.time = (float) (now - wear.since);
-            float in = (float) Math.min(1, look.time / Emote.BLEND), out = (float) Math.min(1, (wear.until - now) / Emote.BLEND);
-            float weight = Math.min(in, out);
-            look.weight = weight * weight * (3 - 2 * weight);
+            look.weight = weight(look.time, wear.until - now);
         }
+    }
+
+    /** Emotes come and go softly. */
+    static float weight(double since, double left) {
+        float weight = (float) Math.clamp(Math.min(since, left) / Emote.BLEND, 0, 1);
+        return weight * weight * (3 - 2 * weight);
     }
 
     /** One frame of it, kept with what Minecraft remembers of the player for drawing. */

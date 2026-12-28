@@ -13,6 +13,7 @@ import io.github.rhenoboy.arete.ui.mods.Installed;
 import io.github.rhenoboy.arete.ui.mods.Launcher;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.wear.WardrobeScreen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,7 +40,7 @@ public class ModsScreen extends Screen {
     private static final float PICTURE = 88;
     private static final float DETAILS = 284;
     private static final float TOP = 88;
-    /** Room in the rail for the button of the party. */
+    /** Room in the rail for the buttons of the wardrobe and the party. */
     private static final float PARTY = 54;
 
     private enum Group {
@@ -122,6 +123,8 @@ public class ModsScreen extends Screen {
                 () -> this.open(new MoveScreen(this))).place(this.x + PAD, this.y + this.h - PAD - 46, RAIL, 46));
         }
 
+        this.addRenderableWidget(RoundButton.text(Style.SOFT, "wardrobe", Words.of("arete.wardrobe"), () -> this.open(new WardrobeScreen(this)))
+            .place(this.x + PAD, this.y + this.h - PAD - 46 - (Social.exists() ? 2 : 1) * PARTY, RAIL, 46));
         if (Social.exists()) {
             RoundButton party = RoundButton.text(Style.SOFT, "party", Words.of("arete.party"), () -> PartyScreen.open(this));
             this.addRenderableWidget(party.place(this.x + PAD, this.y + this.h - PAD - 46 - PARTY, RAIL, 46)).active = Social.on();
@@ -354,7 +357,7 @@ public class ModsScreen extends Screen {
     private void drawChanges(Canvas canvas) {
         int changes = Launcher.changes();
         if (changes > 0) {
-            float top = this.y + this.h - PAD - 46 - 12 - 62 - (Social.exists() ? PARTY : 0);
+            float top = this.y + this.h - PAD - 46 - 12 - 62 - (Social.exists() ? 2 : 1) * PARTY;
             canvas.round(this.x + PAD, top, RAIL, 62, 20, Look.CARD);
             canvas.icon("restart", this.x + PAD + 26, top + 31, 18, Look.GOLD);
             canvas.text(Words.get(changes == 1 ? "arete.mods.change" : "arete.mods.changes", changes), this.x + PAD + 48, top + 22, 14,

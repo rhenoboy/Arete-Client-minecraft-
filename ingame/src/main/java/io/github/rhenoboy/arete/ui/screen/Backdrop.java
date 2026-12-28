@@ -68,7 +68,7 @@ public final class Backdrop {
             .scaled(wide, high).rounded(round);
     }
 
-    static void picture(Canvas canvas) {
+    public static void picture(Canvas canvas) {
         if (picture == null) {
             place();
             picture = Textures.upload(place.picture, true);
