@@ -96,7 +96,7 @@ export async function punish(discord, { guildId, logId, userId, messages }) {
 }
 
 /** Puts the numbers in the names at the top. `live` is what the live connection knows, or nothing. */
-export async function count(discord, { guild, channels, live, minute }) {
+export async function count(discord, { guild, channels, live, minute, mayName }) {
   const found = findChannels(channels);
   const known = live?.connected;
   // Discord closes a connection now and then, and it is back within a minute. Until then the last numbers stay
@@ -111,8 +111,10 @@ export async function count(discord, { guild, channels, live, minute }) {
   };
   for (const [key, name] of Object.entries(names)) {
     const channel = found[key];
-    // Discord allows two new names in 10 minutes. The first number does not have to wait
-    if (!channel || channel.name === name || (minute % 6 && /\d/.test(channel.name))) continue;
+    if (!channel || channel.name === name) continue;
+    // Discord allows two new names in 10 minutes. The live connection keeps count, and without it there is one in 6 minutes
+    const may = await mayName?.(channel.id);
+    if (/\d/.test(channel.name) && !(may ?? minute % 6 === 0)) continue;
     await attempt('Numbers', () => discord.patch(`/channels/${channel.id}`, { name }));
   }
 }

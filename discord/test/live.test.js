@@ -121,6 +121,19 @@ test('everyone has one vote for an idea', async (t) => {
   assert.deepEqual([await vote('1', 'a'), await vote('1', 'b'), await vote('2', 'a'), await vote('1', 'a')], [1, 2, 1, 1]);
 });
 
+test('a channel gets a new name at once, but never three times in 10 minutes', async (t) => {
+  const { live } = await start(t);
+  const may = async () => (await (await live.fetch(new Request('https://live/name', { method: 'POST', body: '{"channel":"7"}' }))).json()).may;
+  const later = (minutes) => live.sql.exec("UPDATE facts SET value = value - ? WHERE name LIKE 'named%'", minutes * 60_000);
+  assert.deepEqual([await may(), await may()], [true, false]);
+  later(3);
+  assert.deepEqual([await may(), await may()], [true, false]);
+  later(4);
+  assert.equal(await may(), false);
+  later(4);
+  assert.equal(await may(), true);
+});
+
 test('it remembers what was made once', async (t) => {
   const { live } = await start(t);
   const made = async (body) => (await (await live.fetch(new Request('https://live/made', { method: 'POST', body: JSON.stringify(body) }))).json()).made;
