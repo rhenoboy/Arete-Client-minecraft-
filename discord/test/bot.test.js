@@ -999,7 +999,7 @@ test('who was caught in the trap can say that it was a mistake', async () => {
 });
 
 test('new ideas can be read with the key, without who sent them, and only once', async () => {
-  const { env, build, discord, settle, channel, address } = await start();
+  const { world, env, build, discord, settle, channel, address } = await start();
   await build();
   env.IDEAS_KEY = createHash('sha256').update('secret').digest('hex');
   let seen = 0;
@@ -1014,7 +1014,19 @@ test('new ideas can be read with the key, without who sent them, and only once',
   await settle();
   const words = await read('secret');
   assert.match(words, /NEW IDEAS: 1[\s\S]*votes: 0[\s\S]*More colors[\s\S]*Press one[\s\S]*It is mine$/);
-  assert.doesNotMatch(words, /1001|Status/);
+  assert.doesNotMatch(words, /<@1001|Status/);
+  const id = (await read('secret/all')).match(/status: Open for votes, id: (\d+)/)[1];
+  assert.match(await read('wrong/all'), /Not found/);
+  const long = id.padStart(18, '9');
+  for (const m of [...world.messages, ...world.threads]) if (m.id === id) m.id = long;
+  assert.match(await read(`secret/answer/${long}/planned`), /Give an idea/);
+  const reply = () => read(`secret/answer/${long}/planned?say=${encodeURIComponent('we like it!')}`);
+  assert.equal(await reply(), 'Answered');
+  assert.equal(await reply(), 'It was there already');
+  assert.match(await read('secret/all'), /status: Planned/);
+  const answers = world.messages.filter((m) => m.channel_id === id || m.channel_id === long);
+  assert.match(JSON.stringify(answers.at(-1).components), /<@1001> we like it!/);
+  assert.deepEqual(answers.at(-1).allowed_mentions, { parse: [], users: [PLAYER] });
   assert.equal(await read(`secret/seen/${words.match(/LAST: (\d+)/)[1]}`), 'OK');
   assert.equal(await read('secret'), 'NOTHING NEW');
 });
