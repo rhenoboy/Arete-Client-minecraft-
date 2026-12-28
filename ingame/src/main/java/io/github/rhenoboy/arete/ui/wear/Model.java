@@ -25,13 +25,11 @@ final class Model implements Piece.Drawer {
     private static Shapes shapes;
 
     private final String name;
-    private final boolean clear;
     private final BiConsumer<Frame, Joint> moves;
 
-    /** clear: you can see through it. moves is asked for every part how it stands now. */
-    Model(String name, boolean clear, BiConsumer<Frame, Joint> moves) {
+    /** moves is asked for every part how it stands now. */
+    Model(String name, BiConsumer<Frame, Joint> moves) {
         this.name = name;
-        this.clear = clear;
         this.moves = moves;
     }
 
@@ -116,9 +114,10 @@ final class Model implements Piece.Drawer {
             glows[i] = joint.glow;
             stack.popPose();
         }
-        frame.paint(this.clear ? RenderTypes.entityTranslucent(PALETTE) : RenderTypes.entityCutout(PALETTE),
+        boolean clear = this.name.equals("jelly");
+        frame.paint(clear ? RenderTypes.entityTranslucent(PALETTE) : RenderTypes.entityCutout(PALETTE),
             (base, to) -> this.boxes(base, poses, parts, glows, to, frame.light(), false));
-        if (!this.clear) {
+        if (!clear) {
             frame.paint(RenderTypes.eyes(PALETTE), (base, to) -> this.boxes(base, poses, parts, glows, to, frame.light(), true));
         }
     }

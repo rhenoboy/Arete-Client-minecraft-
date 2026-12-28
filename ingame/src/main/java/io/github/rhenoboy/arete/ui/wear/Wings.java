@@ -31,18 +31,35 @@ final class Wings implements Piece.Drawer {
     private final float open;
     private final float curl;
     private final boolean calm;
-    private final boolean clear;
+    /** Of soft glass, see {@code wear/glass.py}: smooth sheets that are not cut in pixels. */
+    private final boolean glass;
     private List<Face> faces;
 
-    /** open: how far the wings point back when you stand still. curl: how much the ends bend. calm: beats slowly. clear: you can see through it. */
-    Wings(String name, float open, float curl, boolean calm, boolean clear) {
+    Wings() {
+        this.name = "glass";
+        this.texture = Glass.texture("wings");
+        this.glow = Glass.texture("wings_glow");
+        this.open = 0.45f;
+        this.curl = 0.4f;
+        this.calm = true;
+        this.glass = true;
+        this.faces = new ArrayList<>();
+        for (int i = 0; i < SHEETS * SIZE; i++) {
+            for (Side side : new Side[] {Side.FRONT, Side.BACK}) {
+                this.faces.add(new Face(i / SIZE, side, i % SIZE, 0, i % SIZE + 1, SIZE));
+            }
+        }
+    }
+
+    /** open: how far the wings point back when you stand still. curl: how much the ends bend. calm: beats slowly. */
+    Wings(String name, float open, float curl, boolean calm) {
         this.name = name;
         this.texture = Frame.texture("wings/" + name);
         this.glow = Frame.texture("wings/" + name + "_glow");
         this.open = open;
         this.curl = curl;
         this.calm = calm;
-        this.clear = clear;
+        this.glass = false;
     }
 
     @Override
@@ -51,11 +68,11 @@ final class Wings implements Piece.Drawer {
         frame.model().body.translateAndRotate(frame.stack());
         boolean cape = frame.look().pieces.containsKey(Slot.CAPE);
         frame.stack().translate(0, 3.5f / 16, (2.3f + (cape ? 0.9f : 0) + (frame.state().chestEquipment.isEmpty() ? 0 : 0.9f)) / 16);
-        frame.paint(this.clear ? RenderTypes.entityTranslucent(this.texture) : RenderTypes.entityCutout(this.texture),
+        frame.paint(this.glass ? Glass.type(this.texture) : RenderTypes.entityCutout(this.texture),
             (pose, to) -> this.both(pose, to, bent, frame.light(), null));
         // Light runs from the body to the ends
-        float[] glows = new float[SIZE];
-        for (int i = 0; i < SIZE; i++) {
+        float[] glows = new float[SIZE + 1];
+        for (int i = 0; i <= SIZE; i++) {
             glows[i] = 0.5f + 0.5f * (float) Math.pow(0.5 + 0.5 * Math.sin(frame.age() * 0.11 - i * 0.075), 2);
         }
         frame.paint(RenderTypes.eyes(this.glow), (pose, to) -> this.both(pose, to, bent, Frame.FULL_LIGHT, glows));
@@ -177,10 +194,17 @@ final class Wings implements Piece.Drawer {
             case FRONT, BACK -> {
                 float z = face.side == Side.BACK ? far : near, way = face.side == Side.BACK ? 1 : -1;
                 float nx = -bent.sin[a] * mirror * way, nz = bent.cos[a] * way;
-                corner(pose, to, bent, a, up, z, u0, v0, mirror, light, color, nx, 0, nz);
-                corner(pose, to, bent, a, down, z, u0, v1, mirror, light, color, nx, 0, nz);
-                corner(pose, to, bent, b, down, z, u1, v1, mirror, light, color, nx, 0, nz);
-                corner(pose, to, bent, b, up, z, u1, v0, mirror, light, color, nx, 0, nz);
+                // A sheet of glass gets its light from above, on both sides
+                float ny = face.y1 - face.y0 == SIZE ? -1 : 0;
+                nx *= 1 + ny;
+                nz *= 1 + ny;
+                boolean turned = way * mirror > 0;
+                int c0 = turned ? b : a, c1 = turned ? a : b;
+                float w0 = turned ? u1 : u0, w1 = turned ? u0 : u1;
+                corner(pose, to, bent, c0, up, z, w0, v0, mirror, light, color, nx, ny, nz);
+                corner(pose, to, bent, c0, down, z, w0, v1, mirror, light, color, nx, ny, nz);
+                corner(pose, to, bent, c1, down, z, w1, v1, mirror, light, color, nx, ny, nz);
+                corner(pose, to, bent, c1, up, z, w1, v0, mirror, light, color, nx, ny, nz);
             }
             case UP, DOWN -> {
                 float y = face.side == Side.UP ? up : down, way = face.side == Side.UP ? -1 : 1;

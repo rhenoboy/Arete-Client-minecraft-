@@ -20,11 +20,17 @@ final class Cape implements Piece.Drawer {
     private final Identifier texture;
     private final Identifier glow;
 
-    private final boolean clear;
+    /** Of soft glass, see {@code wear/glass.py}: one still picture, and light that glides over it. */
+    private final boolean glass;
 
-    /** clear: you can see through it. */
-    Cape(String name, boolean clear) {
-        this.clear = clear;
+    Cape() {
+        this.texture = Glass.texture("cape");
+        this.glow = Glass.texture("cape_glow");
+        this.glass = true;
+    }
+
+    Cape(String name) {
+        this.glass = false;
         this.texture = pattern(name);
         this.glow = pattern(name + "_glow");
     }
@@ -67,10 +73,32 @@ final class Cape implements Piece.Drawer {
                 z[i] = z[i - 1] + Frame.PIXEL * (sin[i] + sin[i - 1]) / 2;
             }
         }
+        if (this.glass) {
+            float[] shine = new float[ROWS + 1];
+            for (int i = 0; i <= ROWS; i++) {
+                shine[i] = 0.2f + 0.8f * OtherSkin.streak(age, i * 1.1f);
+            }
+            frame.paint(Glass.type(this.texture), (pose, to) -> pane(pose, to, y, z, cos, sin, frame.light(), null));
+            frame.paint(RenderTypes.eyes(this.glow), (pose, to) -> pane(pose, to, y, z, cos, sin, Frame.FULL_LIGHT, shine));
+            return;
+        }
         int now = now(age);
-        frame.paint(this.clear ? RenderTypes.entityTranslucent(this.texture) : RenderTypes.entityCutout(this.texture),
-            (pose, to) -> cloth(pose, to, y, z, cos, sin, now, frame.light(), false));
+        frame.paint(RenderTypes.entityCutout(this.texture), (pose, to) -> cloth(pose, to, y, z, cos, sin, now, frame.light(), false));
         frame.paint(RenderTypes.eyes(this.glow), (pose, to) -> cloth(pose, to, y, z, cos, sin, now, Frame.FULL_LIGHT, true));
+    }
+
+    /** One thin sheet without edges. shine: how much light every row gives. */
+    private static void pane(PoseStack.Pose pose, VertexConsumer to, float[] y, float[] z, float[] cos, float[] sin, int light, float[] shine) {
+        float x = WIDE / 2;
+        for (int i = 0; i < ROWS; i++) {
+            // Both sides
+            for (int k = 0; k < 8; k++) {
+                int c = k < 4 ? k : 7 - k, row = c < 2 ? i : i + 1;
+                boolean left = c == 0 || c == 3;
+                Frame.corner(pose, to, left ? -x : x, y[row] - sin[row] * THICK, z[row] + cos[row] * THICK,
+                    shine == null ? -1 : Frame.glow(shine[row]), left ? 0 : 1, (float) row / ROWS, light, 0, -1, 0);
+            }
+        }
     }
 
     private static void cloth(PoseStack.Pose pose, VertexConsumer to, float[] y, float[] z, float[] cos, float[] sin, int now, int light,

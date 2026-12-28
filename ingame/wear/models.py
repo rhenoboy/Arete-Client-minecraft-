@@ -19,8 +19,6 @@ COLORS = {
     "jelly*": "8fd8ff 120", "jelly_rim*": "e6f8ff 190", "jelly_heart*": "ff9adf 235", "jelly_arm*": "b9a2ff 170",
     "petal": "f79cc0", "petal_light": "ffc4da", "petal_dark": "e573a2",
     "fire*": "ffe08a", "fire_mid*": "ff9a2e", "fire_low*": "e0461f",
-    "glass*": "f0eefb 140", "glass_rim*": "ffffff 225", "glass_pink*": "ffa8cc 175", "glass_blue*": "c4e0ff 150",
-    "glass_heart*": "ff6fa8",
 }
 NAMES = list(COLORS)
 
@@ -149,52 +147,9 @@ def jelly():
     return parts
 
 
-def shards():
-    """A crown of loose pieces of glass that turn around your head."""
-    parts = []
-    for i in range(10):
-        angle = i * math.pi / 5
-        big, high = (1.05, 4.6) if i % 2 == 0 else (.7, 2.7)
-        color = "glass*" if i % 2 == 0 else "glass_pink*"
-        parts.append(part(f"shard{i}", [round(5.6 * math.sin(angle), 3), -8.6, round(5.6 * math.cos(angle), 3)], [
-            (-big, -high, -big * .55, big, 0, big * .55, color), (-big * .62, -high - 1.3, -big * .35, big * .62, -high, big * .35, "glass_rim*"),
-            (-big * .55, 0, -big * .33, big * .55, 1.1, big * .33, "glass_blue*"),
-            (-big * .3, -high * .8, -big * .2, big * .3, -.4, big * .2, "glass_heart*" if i % 2 == 0 else "glass_rim*")],
-            turn=(0, math.degrees(angle), 0)))
-    return parts
-
-
-def koi():
-    """Two fish of glass that swim after each other above your head, a white and a pink one."""
-    parts = []
-    for name, body, spot in (("a", "glass*", "glass_pink*"), ("b", "glass_pink*", "glass_rim*")):
-        parts.append(part(f"{name}0", [0, 0, 0], [
-            (-1.25, -1.15, -2.2, 1.25, 1.15, 1, body), (-.85, -.7, -3.1, .85, .85, -2.2, body), (-.5, -.45, -1.6, .5, .5, .8, "glass_heart*"),
-            (-1.4, -.6, -1.9, -1.2, 0, -1.3, "velvet"), (1.2, -.6, -1.9, 1.4, 0, -1.3, "velvet"),
-            (-.9, -1.3, -1.7, .7, -1.1, .3, spot), (-.95, .5, -3.7, -.8, .65, -2.8, "glass_rim*"), (.8, .5, -3.7, .95, .65, -2.8, "glass_rim*")]))
-        for side, s in (("l", 1), ("r", -1)):
-            lo, hi = sorted((0, s * 2.7))
-            parts.append(part(f"{name}{side}", [s * 1.2, .5, -.9], [(lo, -.08, 0, hi, .08, 1.5, "glass_rim*"), (lo * .8, -.07, 1.5, hi * .8, .07, 2.6, spot)], f"{name}0"))
-        before, at = f"{name}0", [0, 0, .9]
-        for i, (half, long) in enumerate(((1.15, 1.9), (.95, 1.8), (.7, 1.6), (.42, 1.3)), 1):
-            boxes = [(-half, -half, 0, half, half, long + .1, body)]
-            if i < 4:
-                boxes.append((-half * .4, -half * .4, 0, half * .4, half * .4, long, "glass_heart*"))
-                boxes.append((-.1, -half - 1.5 + i * .35, .1, .1, -half, long + .1, "glass_rim*"))
-            if i % 2:
-                boxes.append((-half * .8, -half - .12, .2, half * .5, -half + .1, long, spot))
-            parts.append(part(f"{name}{i}", at, boxes, before))
-            before, at = f"{name}{i}", [0, 0, long]
-        for i, long in ((5, 2.2), (6, 2.4)):
-            parts.append(part(f"{name}{i}", at, [(-.1, -1.9 - (i - 5) * .7, .5 * (6 - i), .1, -.1, long, "glass_rim*" if i == 5 else spot),
-                                                 (-.1, .1, .5 * (6 - i), .1, 1.9 + (i - 5) * .7, long, "glass_rim*" if i == 5 else spot)], before))
-            before, at = f"{name}{i}", [0, 0, long]
-    return parts
-
-
 if __name__ == "__main__":
     palette()
-    models = {make.__name__: make() for make in (laurel, crown, dragon, jelly, shards, koi)}
+    models = {make.__name__: make() for make in (laurel, crown, dragon, jelly)}
     colors = {name: i for i, name in enumerate(NAMES)}
     (OUT / "wear").mkdir(exist_ok=True)
     (OUT / "wear/models.json").write_text(json.dumps({"colors": colors, "models": models}, separators=(",", ":")) + "\n")

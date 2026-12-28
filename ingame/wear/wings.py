@@ -6,7 +6,7 @@ in one picture. The wing grows from the left edge. `_glow` has the pixels that g
 """
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 SIZE, SHEETS = 64, 3
 OUT = Path(__file__).parent.parent / "src/main/resources/assets/arete/textures/wear/wings"
@@ -23,8 +23,8 @@ class Wing:
         self.glow = np.zeros((SHEETS, SIZE, SIZE, 4), np.uint8)
         self.noise = np.random.default_rng(7).random((SIZE, SIZE))
 
-    def paint(self, sheet, mask, color, glow=0, alpha=255):
-        self.color[sheet][mask] = [*color, alpha]
+    def paint(self, sheet, mask, color, glow=0):
+        self.color[sheet][mask] = [*color, 255]
         self.glow[sheet][mask] = [*color, int(255 * glow)] if glow else 0
 
     def save(self, name):
@@ -207,62 +207,6 @@ def frost():
     wing.save("frost")
 
 
-def inside(points):
-    """All pixels in a shape with straight edges."""
-    image = Image.new("L", (SIZE * 4, SIZE * 4))
-    ImageDraw.Draw(image).polygon([(x * 4, y * 4) for x, y in points], fill=255)
-    return np.asarray(image.resize((SIZE, SIZE), Image.BOX)) > 127
-
-
-def shrink(mask):
-    grown = np.pad(mask, 1)
-    return mask & grown[:-2, 1:-1] & grown[2:, 1:-1] & grown[1:-1, :-2] & grown[1:-1, 2:]
-
-
-def glass():
-    """Clear panes like a church window, pink at the back and as blue as ice at the ends."""
-    wing = Wing()
-    rng = np.random.default_rng(12)
-    pink, milk, ice, white = (np.array(c, float) for c in ((255, 142, 190), (244, 240, 252), (176, 214, 255), (255, 255, 255)))
-    upper = [(0, 29), (5, 17), (15, 7), (30, 1), (47, 0), (63, 3), (56, 11), (61, 21), (51, 25), (52, 36), (39, 34), (34, 41), (20, 37), (8, 35)]
-    lower = [(0, 29), (10, 33), (22, 35), (36, 40), (46, 47), (40, 50), (42, 59), (31, 56), (27, 63), (17, 56), (12, 59), (6, 45)]
-    for sheet, shape, count in ((0, lower, 9), (1, upper, 15)):
-        mask = inside(shape)
-        # Panes that get longer away from the back
-        spots = np.argwhere(mask)[rng.permutation(mask.sum())]
-        seeds = []
-        for y, x in spots:
-            if all(np.hypot(x - a, y - b) > 6 + x * .13 for a, b in seeds) and len(seeds) < count:
-                seeds.append((x, y))
-        seeds = np.array(seeds, float)
-        far = np.hypot(X[..., None] - .5 - seeds[:, 0], Y[..., None] - .5 - seeds[:, 1])
-        pane = far.argmin(-1)
-        near = np.sort(far, -1)
-        lead = mask & (near[..., 1] - near[..., 0] < 1.15)
-        rim = mask & ~shrink(mask)
-        for n in range(len(seeds)):
-            here = mask & (pane == n)
-            for light in (False, True):
-                # Every pane is cut in a light and a dark half
-                turn = n * 2.4
-                half = here & (((X - seeds[n, 0]) * np.cos(turn) + (Y - seeds[n, 1]) * np.sin(turn) > 0) == light)
-                if not half.any():
-                    continue
-                out = np.hypot(X[half].mean(), Y[half].mean() - 29) / 62
-                color = pink * max(0, 1 - out * 2.1) + milk * (1 - abs(out * 2.1 - 1)) + ice * max(0, out * 2.1 - 1) if out < .95 else ice
-                if light:
-                    color = color * .6 + white * .4
-                wing.paint(sheet, half, color.clip(0, 255), .16, 150 if light else 132)
-        wing.paint(sheet, lead, (255, 250, 255), .55, 225)
-        wing.paint(sheet, rim, (255, 255, 255), .8, 245)
-    bone(wing, 2, [(0, 30), (6, 17), (16, 7), (31, 1)], 3, rgb("ffb3d1 ffc9de ffe3ee ffffff"), .7)
-    # A pink stone where the panes come together
-    stone = np.abs(X - 5) + np.abs(Y - 27) < 5
-    wing.paint(2, stone, (255, 255, 255), .8)
-    wing.paint(2, np.abs(X - 5) + np.abs(Y - 27) < 3.6, (255, 111, 168), 1)
-    wing.save("glass")
-
-
 if __name__ == "__main__":
-    for draw in (halo, ember, blossom, frost, glass):
+    for draw in (halo, ember, blossom, frost):
         draw()
