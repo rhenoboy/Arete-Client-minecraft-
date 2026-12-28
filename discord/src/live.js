@@ -6,8 +6,9 @@ import { Helper } from './ask.js';
 import { Builds } from './builds.js';
 import { welcomeEarly } from './early.js';
 import { filesFrom } from './files.js';
-import { guard, punish } from './guard.js';
-import { OUT, VIDEO, videoMessage } from './layout.js';
+import { RAID, guard, punish } from './guard.js';
+import { helloCard } from './hello.js';
+import { OUT, VIDEO, iconName, videoMessage } from './layout.js';
 import { closeTicket } from './tickets.js';
 import { Tags } from './writer.js';
 
@@ -278,6 +279,7 @@ export class Live {
       this.session.retried = false;
     } else if (type === 'GUILD_CREATE' && d.id === this.place.guildId && d.owner_id === ownerOf(this.app)) {
       this.afk = d.afk_channel_id;
+      this.members = d.member_count;
       this.status = new Map((d.presences ?? []).filter((p) => p.user.id !== this.app.id).map((p) => [p.user.id, p.status]));
       this.playing = new Map();
       for (const p of d.presences ?? []) this.play(p);
@@ -298,13 +300,41 @@ export class Live {
       if (d.channel_id && d.channel_id !== this.afk) this.voice.set(d.user_id, { channel: d.channel_id, since: Date.now() });
       else this.voice.delete(d.user_id);
     } else if (type === 'MESSAGE_CREATE') this.message(d);
+    else if (type === 'GUILD_MEMBER_ADD') this.joined(d);
     else if (type === 'GUILD_MEMBER_UPDATE') {
       this.early(d);
       this.tags.see(d.user, d.roles);
     } else if (type === 'GUILD_MEMBER_REMOVE') {
+      this.members--;
       this.forget(`early ${d.user.id}`);
       this.tags.left(d.user.id);
     }
+  }
+
+  /** Someone came in. In a raid nobody gets a welcome. */
+  joined({ user }) {
+    this.members++;
+    this.joins = [...this.recent(), Date.now()];
+    if (this.joins.length >= RAID.joins) {
+      this.check();
+      return;
+    }
+    // Who leaves and comes back gets no second one, for 30 days
+    if (user.bot || !this.place.rooms?.hello || this.sql.exec('SELECT 1 FROM stats WHERE user = ? AND kind = ?', user.id, 'hello').toArray().length) return;
+    this.add(user.id, 'hello', '', 1);
+    this.hello(user, this.members).catch((error) => console.error(`Welcome: ${error.message}`));
+  }
+
+  recent() { return this.joins.filter((time) => Date.now() - time < RAID.within); }
+
+  async hello(user, number) {
+    const discord = new Discord(this.env, { requests: 4, seconds: 25 });
+    // Without its icon the button works too
+    this.wave ??= (await discord.get(`/applications/${this.app.id}/emojis`).catch(() => ({ items: [] }))).items.find((e) => e.name === iconName('wave'))?.id;
+    const { interactions_endpoint_url: address } = this.app;
+    await discord.send(this.place.rooms.hello, helloCard({
+      user, number, channels: this.place.rooms, origin: address && new URL(address).origin, icon: this.wave,
+    }), { users: [user.id] });
   }
 
   // Once for everyone who gets the role, whoever gave it
@@ -327,11 +357,6 @@ export class Live {
   }
 
   message(m) {
-    if (m.type === 7) {
-      this.joins = [...this.joins.filter((time) => Date.now() - time < 120_000), Date.now()];
-      if (this.joins.length >= 10) this.check();
-      return;
-    }
     if (m.author.id === this.app.id) return;
     if (m.channel_id === this.place.trapId) {
       this.check();
@@ -375,7 +400,7 @@ export class Live {
         const discord = new Discord(this.env, { requests: 30, seconds: 25 });
         const base = `/guilds/${this.place.guildId}`;
         const [guild, channels] = await Promise.all([discord.get(base), discord.get(`${base}/channels`)]);
-        await guard(discord, { guild, channels, app: this.app });
+        await guard(discord, { guild, channels, app: this.app, joined: this.recent().length });
       } while (this.again);
     } catch (error) {
       console.error(`Live check: ${error.message}`);

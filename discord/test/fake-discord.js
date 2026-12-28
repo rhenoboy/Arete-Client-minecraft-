@@ -24,6 +24,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       id: BOT, name: 'Arete Client', owner: { id: OWNER }, team: null, interactions_endpoint_url: null, flags: 1 << 23,
       verify_key: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex'),
     },
+    joined: {},
     guild: { id: GUILD, name: 'Arete test', owner_id: OWNER, features: ['BANNER', 'ENHANCED_ROLE_COLORS'], banner: null, system_channel_id: null, system_channel_flags: 1 },
     roles: [role(GUILD, '@everyone', (1n << 17n) | (1n << 20n) | (1n << 10n) | (1n << 11n)), { ...role(BOT_ROLE, 'Arete Client', allowed), managed: true }],
     channels: [], messages: [], rules: [], threads: [], replies: [], commands: [], requests: [], refused: [], releases: [], emojis: [], events: [],
@@ -179,7 +180,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         return [201, world.channels.at(-1)];
       }
       if (p[2] === 'members') {
-        if (!p[3]) return [200, Object.entries(world.members).map(([mid, roles]) => ({ user: { id: mid, bot: mid === BOT, primary_guild: world.tags?.[mid] ?? null }, roles }))];
+        if (!p[3]) return [200, Object.entries(world.members).map(([mid, roles]) => ({ user: { id: mid, bot: mid === BOT, primary_guild: world.tags?.[mid] ?? null }, roles, joined_at: world.joined[mid] ?? '2026-01-01T00:00:00Z' }))];
         if (p[4] === 'roles') {
           world.members[p[3]] = world.members[p[3]].filter((r) => r !== p[5]);
           if (method === 'PUT') world.members[p[3]].push(p[5]);

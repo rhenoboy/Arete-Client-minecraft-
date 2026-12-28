@@ -207,9 +207,9 @@ export async function buildServer(discord, { guild, channels, app, origin, files
       for (const { id } of early) await attempt('a release that is not out yet', () => discord.call('DELETE', `/channels/${idOf.releases}/messages/${id}`, undefined, REASON));
     }
 
-    // Discord itself says hello to new members, in #general (flag 1 would turn that off)
-    if (guild.system_channel_id !== idOf.general || guild.system_channel_flags & 1) {
-      await discord.patch(base, { system_channel_id: idOf.general, system_channel_flags: guild.system_channel_flags & ~1 }, REASON);
+    // The bot says hello to new members itself (hello.js), so flag 1 turns Discord's own message off
+    if (guild.system_channel_id !== idOf.general || !(guild.system_channel_flags & 1)) {
+      await discord.patch(base, { system_channel_id: idOf.general, system_channel_flags: guild.system_channel_flags | 1 }, REASON);
       done.push('welcome messages');
     }
     if (!guild.banner && guild.features.includes('BANNER')) {

@@ -115,7 +115,7 @@ test('a wrong or missing token is explained', async () => {
 
 test('an empty server is built by itself, and no run costs more than the free plan allows', async () => {
   const { world, tick, channel, role, address, panel } = await start();
-  for (let run = 0; run < 3; run++) {
+  for (let run = 0; run < 4; run++) {
     world.requests.length = 0;
     await tick();
     assert.ok(world.requests.length <= 48, `${world.requests.length} requests`);
@@ -127,7 +127,7 @@ test('an empty server is built by itself, and no run costs more than the free pl
   assert.ok(world.app.flags & (1 << 19) && world.app.flags & (1 << 13) && world.app.flags & (1 << 23));
   assert.match(world.guild.banner, /^data:image\/jpeg;base64,\/9j/);
   assert.equal(world.guild.system_channel_id, channel('general').id);
-  assert.equal(world.guild.system_channel_flags & 1, 0);
+  assert.equal(world.guild.system_channel_flags & 1, 1);
   assert.equal(BigInt(role('@everyone').permissions) & P.MentionEveryone, 0n);
   assert.deepEqual(world.members[OWNER], [role('Founder').id]);
   assert.ok(world.members[BOT].includes(role('Official bot').id));
@@ -511,10 +511,11 @@ test('without the live connection, the trap and raids are looked at every minute
   assert.equal(world.messages.filter((m) => m.content === 'spam').length, 0);
   assert.ok(world.messages.some((m) => m.channel_id === trap), 'the text in the trap stays');
 
-  for (let i = 0; i < 9; i++) say(String(3000 + i), channel('general').id, 7);
+  const come = (id) => { world.members[id] = []; world.joined[id] = new Date().toISOString(); };
+  for (let i = 0; i < 9; i++) come(String(3000 + i));
   await tick(2);
   assert.equal(world.incidents.invites_disabled_until, undefined);
-  say('3010', channel('general').id, 7);
+  come('3010');
   await tick(3);
   assert.ok(Date.parse(world.incidents.invites_disabled_until) > Date.now());
   const count = world.messages.length;

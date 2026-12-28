@@ -44,6 +44,7 @@ BANNERS = {
     "peeks": ("Sneak peeks", "#3A3F6B", "#E0A060", "26.2", 0.30, 0.55, 1.25),
     "releases": ("Releases", "#6A2E3E", "#E0803C", "1.21.1", 0.50, 0.50, 1.0),
     "safe": ("Is it safe?", "#12505E", "#4FAE7C", "1.21.11", 0.50, 0.50, 1.0),
+    "hello": ("New members", "#3E5A34", "#E0B25A", "26.1.2", 0.15, 0.60, 1.3),
     "general": ("General", "#2B5F7A", "#7DB36A", "1.8.9", 0.80, 0.42, 1.35),
     "screenshots": ("Screenshots", "#4C4A2A", "#E0A030", "26.2", 0.50, 0.48, 1.0),
     "ideas": ("Ideas", "#4A3A8C", "#D78AC8", "default", 0.0, 0.55, 1.3),
@@ -198,6 +199,26 @@ def cover():
     with_word.crop((0, top, 1920, top + 768)).resize((1600, 640), Image.LANCZOS).save(PUBLIC / "event.jpg", quality=86)
 
 
+# The pictures for new members, with the word behind the land of the website's pictures:
+# the color of the word, its size, where it stands (middle x, bottom y), and the top of the part that is used
+HELLO = {
+    "26.1.2": ("#43203F", 290, 960, 500, 130),
+    "26.3": ("#5A2A1E", 290, 900, 560, 190),
+    "1.8.9": ("#1F3A2A", 290, 900, 395, 20),
+    "lake": ("#4A2230", 275, 850, 335, 40),
+}
+
+
+def hello():
+    """One picture for each of these, 1200 wide. The bot takes turns with them."""
+    for i, (name, (color, size, x, y, top)) in enumerate(HELLO.items(), 1):
+        image = Image.open(ROOT / f"website/public/img/{name}-1920.webp").convert("RGB")
+        front = Image.open(ROOT / f"website/public/img/{name}-front-1920.webp").convert("RGBA")
+        ImageDraw.Draw(image).text((x, y), "welcome", font=ImageFont.truetype(str(FONT), size), fill=color, anchor="ms")
+        image.paste(front, (0, 0), front)
+        image.crop((0, top, 1920, top + 640)).resize((1200, 400), Image.LANCZOS).save(PUBLIC / f"hello-{i}.jpg", quality=86)
+
+
 def profile():
     """The moving banner of the bot's profile. The dot of the logo hops over the letters and back, and petals fall."""
     wide, high, count = 680, 240, 72
@@ -281,7 +302,7 @@ def role_icons():
 def emoji():
     """The gold icons on the buttons, in one file: the bot may only do so many requests."""
     icons = {}
-    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "bugs", "channels", "crash", "event", "feather", "game", "help", "ideas", "launcher", "lock", "members", "mods", "numbers", "other", "releases", "signin", "tag")):
+    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "bugs", "channels", "crash", "event", "feather", "game", "help", "ideas", "launcher", "lock", "members", "mods", "numbers", "other", "releases", "signin", "tag", "wave")):
         image = Image.new("RGBA", (128, 128))
         drawing = icon(file.stem, GOLD, 116)
         image.paste(drawing, (6, 6), drawing)
@@ -299,3 +320,4 @@ if __name__ == "__main__":
     profile()
     role_icons()
     emoji()
+    hello()

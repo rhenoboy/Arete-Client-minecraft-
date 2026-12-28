@@ -9,6 +9,7 @@ import {
   AREAS, QUICK, answerIdea, TOPICS, PLACES, bugForm, changeState, changeVotes, ideaForm, isState, isTeam, readIdeas, sendBug, sendIdea, tellState, ticketForm,
 } from './forms.js';
 import { count, guard } from './guard.js';
+import { changeWaves } from './hello.js';
 import {
   BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, VIDEO, WRITER, message, text,
 } from './layout.js';
@@ -180,6 +181,11 @@ async function interact(request, env, ctx) {
     ctx.waitUntil(tellState(discord, interaction, kind, value).catch((error) => console.error(`State of a ${kind}: ${error.message}`)));
     return json({ type: 7, data: { ...changeState(interaction, kind, value), allowed_mentions: { parse: [] } } });
   }
+  if (action === 'wave') {
+    const waves = await askLive(env, '/vote', { idea: interaction.message.id, user: user.id });
+    if (!waves) return quiet('That did not work. Try again in a minute.');
+    return json({ type: 7, data: { ...changeWaves(interaction, waves.amount), allowed_mentions: { parse: [] } } });
+  }
   if (action === 'quick') return json({ type: 4, data: { ...QUICK, flags: QUICK.flags | EPHEMERAL } });
   // ticket-open is the button of an older look
   if (action === 'ticket-new' || action === 'ticket-open') {
@@ -249,10 +255,11 @@ async function tick(env, minute) {
       console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) })));
       return;
     }
-    const { trap, log, announcements, ask } = findChannels(channels);
+    const { trap, log, announcements, ask, hello, rules, roles, general } = findChannels(channels);
     const live = await askLive(env, '/look', {
       guildId: id, ownerId: guild.owner_id, trapId: trap?.id, logId: log?.id, teamId: guild.roles.find((r) => r.name === ROLES.team.name)?.id,
       earlyId: guild.roles.find((r) => sameName(r.name, EARLY))?.id, askId: ask?.id, writerId: guild.roles.find((r) => sameName(r.name, WRITER.name))?.id, tags: guild.features.includes('GUILD_TAGS'),
+      rooms: { hello: hello?.id, rules: rules?.id, roles: roles?.id, general: general?.id },
       playing: await playing(env), downloads: downloads(releases),
     });
     // The live connection does this at once. Without it, once a minute has to do
