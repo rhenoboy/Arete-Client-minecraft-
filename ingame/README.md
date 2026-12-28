@@ -12,6 +12,7 @@ Minecraft's own screen comes back.
 | `screen` | Arete's own screens |
 | `hud` | What you see while you play, and the logo before names |
 | `party` | Friends and the party, with the small online service in [`service`](../service) |
+| `wear` | The wardrobe: wings, capes, hats, pets, auras, emotes and your skin. What you wear goes to other Arete players through [`service`](../service), your skin goes to your own Minecraft account |
 | `mods` | The list of mods, their settings, and asking the launcher to turn them on or off |
 | `mixin` | Hangs all of it in Minecraft |
 
@@ -49,6 +50,6 @@ Raise `VERSION` for every change that goes to players. The mod list on `main` is
 
 ## Where things come from
 
-The code is GPL-3.0-only, like the launcher. The letters are Google Sans Flex (SIL Open Font License, copied from the
+The code is GPL-3.0-only, like the launcher. Everything in the wardrobe is drawn for Arete by the scripts in `wear`. The letters are Google Sans Flex (SIL Open Font License, copied from the
 launcher together with its licence), the places in `scenes` are pictures made in the game itself for this mod, and
 `icons.py` makes the icons from the launcher's.

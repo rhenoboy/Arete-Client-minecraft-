@@ -291,9 +291,6 @@ public class WardrobeScreen extends Screen {
             canvas.glow(this.stageX, this.gridY, STAGE, this.stageH, Look.fade(tab.color, 0.45f));
             float floor = this.gridY + this.stageH * 0.5f + this.stageHigh() / 2 + 6;
             canvas.glow(this.stageX + 50, floor - 22, STAGE - 100, 44, 0xCC000000);
-            canvas.text(Words.get(tab == Tab.SKIN ? "arete.wardrobe.skin." + Skins.status().name().toLowerCase(Locale.ROOT)
-                : Social.shares() ? "arete.wardrobe.shared" : "arete.wardrobe.alone"), this.stageX + STAGE / 2, this.gridY + 26, 13,
-                Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.CENTER);
             canvas.clip(this.gridX - 5, this.gridY - 5, this.gridW + 10, this.gridH + 5);
         }
         for (Card card : this.cards) {
@@ -310,6 +307,14 @@ public class WardrobeScreen extends Screen {
         this.doll.pieces.putAll(Mine.wear().pieces());
         this.doll.other = skins ? chosen : null;
         this.doll.draw(graphics, this.stageX, this.gridY, STAGE, this.stageH - 64, this.stageHigh(), this.turn, 32);
+        try (Canvas canvas = Canvas.open(graphics)) {
+            // In front of the player, because a crown can be high
+            String says = Words.get(tab == Tab.SKIN ? "arete.wardrobe.skin." + Skins.status().name().toLowerCase(Locale.ROOT)
+                : Social.shares() ? "arete.wardrobe.shared" : "arete.wardrobe.alone");
+            float wide = canvas.textWidth(says, 13, Letters.SEMI) + 24, middle = this.stageX + STAGE / 2;
+            canvas.pill(middle - wide / 2, this.gridY + 12, wide, 28, Look.fade(Look.PAGE, 0.75f));
+            canvas.text(says, middle, this.gridY + 26, 13, Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.CENTER);
+        }
         for (var child : this.children()) {
             if (child instanceof Renderable thing && !(child instanceof Card)) {
                 //#if 26.4
