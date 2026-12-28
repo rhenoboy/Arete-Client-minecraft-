@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 13;
+export const LOOK = 14;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -11,7 +11,7 @@ export const WEBSITE = 'https://arete-client.rhenoboy-fortnite.workers.dev';
 
 // Is Arete officially out? As long as it is not, nothing here says that you can download it, and releases on
 // GitHub are not posted. On the day itself: make this true and raise LOOK
-export const OUT = false;
+export const OUT = true;
 // The moment it comes out, like '2027-01-31T20:00:00+01:00'. The welcome channel then counts down to it
 export const LAUNCH = '2026-12-28T18:00:00+01:00';
 // The events that the bot makes by itself, once: one that runs until that moment, and one that starts then and stays
