@@ -233,6 +233,7 @@ public class AreteTitleScreen extends TitleScreen {
         float gui = Canvas.guiUnit();
         try (Canvas canvas = Canvas.open(graphics)) {
             Backdrop.picture(canvas);
+            Backdrop.lyrics(canvas);
             canvas.sideShade(0, 0, canvas.width * 0.62f, canvas.height, Look.fade(Look.PAGE, 0.62f));
             Backdrop.shadow(canvas);
         }

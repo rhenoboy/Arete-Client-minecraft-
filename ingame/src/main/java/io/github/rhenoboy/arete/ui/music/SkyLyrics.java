@@ -3,6 +3,8 @@ package io.github.rhenoboy.arete.ui.music;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.AreteUi;
+import io.github.rhenoboy.arete.ui.draw.Canvas;
+import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.draw.SkyText;
 import java.util.ArrayList;
@@ -36,6 +38,11 @@ public final class SkyLyrics {
     /** Turned further away than this, the next line comes where you look. */
     private static final float AWAY = 30;
     private static final float COMING = 450;
+    /** On a picture: the biggest letters, and those smaller than this go on two rows. */
+    private static final float FLAT_LETTERS = 62;
+    private static final float FLAT_TWO_ROWS = 44;
+    /** How high a capital letter is. */
+    private static final float CAPITAL = 0.7f;
 
     private record Word(String text, float x, int row) {
     }
@@ -45,6 +52,8 @@ public final class SkyLyrics {
     }
 
     private static Laid laid;
+    private static Laid flat;
+    private static float flatWide;
     private static float yaw = Float.NaN;
     /** 0 when there is no room in the sky, like in a cave. */
     private static float height;
@@ -79,7 +88,7 @@ public final class SkyLyrics {
             if (Float.isNaN(yaw) || Math.abs(Mth.wrapDegrees(looks - yaw)) > AWAY) {
                 yaw = looks;
             }
-            laid = lay(line);
+            laid = lay(line, WIDEST / TOO_SMALL);
             height = room(mc, laid);
         }
         if (height == 0) {
@@ -94,15 +103,15 @@ public final class SkyLyrics {
 
         long day = Math.floorMod(mc.level.getOverworldClockTime(), 24000L);
         boolean dark = mc.level.dimension() != Level.OVERWORLD || day > 12800 && day < 23200;
-        int light = Disc.color(song.cover());
-        int color = Look.fade(dark ? light : Look.mix(light, 0xFF170A1E, 0.86f), Math.min(in, gone));
+        int color = Look.fade(color(song, dark), Math.min(in, gone));
         float step = size * ROW, top = (laid.rows.size() - 1) * step;
         for (int row = 0; row < laid.rows.size(); row++) {
             SkyText.text(pose, out, sheet, laid.rows.get(row), 0, top - row * step, size, color);
         }
         // A little closer than the letters, so that it never goes behind them
         SkyText.Sheet front = new SkyText.Sheet(new Vector3f(middle).mul(0.99f), sheet.right());
-        dot(pose, out, front, now, size, top, step, Math.min(in, gone));
+        Dot dot = dot(laid, now);
+        SkyText.dot(pose, out, front, dot.x * size, top + dot.y * size, size * dot.wide, Look.fade(Look.GOLD, Math.min(in, gone)));
     }
 
     private static float far(Minecraft mc) {
@@ -139,40 +148,72 @@ public final class SkyLyrics {
         return 0;
     }
 
+    /** The place of the dot for letters of size 1, seen from the middle of the first row, where the letters stand. */
+    private record Dot(float x, float y, float wide) {
+    }
+
     /** Jumps from word to word. When each word is sung is not known, a longer word takes longer. */
-    private static void dot(PoseStack pose, SubmitNodeCollector out, SkyText.Sheet sheet, long now, float size, float top, float step,
-        float alpha) {
+    private static Dot dot(Laid laid, long now) {
         int letters = 0;
         for (Word word : laid.words) {
             letters += word.text.length() + 2;
         }
         float sung = (now - laid.line.from()) / (float) Math.max(1, laid.line.to() - laid.line.from()) * letters;
-        for (int i = 0; i < laid.words.size(); i++) {
-            Word word = laid.words.get(i), next = laid.words.get(Math.min(i + 1, laid.words.size() - 1));
-            float length = word.text.length() + 2;
-            if (sung <= length || i == laid.words.size() - 1) {
-                float t = Math.clamp(sung / length, 0, 1), up = 4 * t * (1 - t);
-                float x = Mth.lerp(t, word.x, next.x), wide = 0.24f;
-                Word at = word;
-                if (next.row != word.row) {
-                    // Between two rows it does not fly through the letters: it goes away here and comes back there
-                    at = t < 0.5f ? word : next;
-                    x = at.x;
-                    wide *= Math.abs(1 - 2 * t);
-                    up = 0;
-                }
-                float high = at.row == 0 ? 0.38f : 0.12f;
-                SkyText.dot(pose, out, sheet, x * size, top - at.row * step + size * (1.02f + high * up), size * wide, Look.fade(Look.GOLD, alpha));
-                return;
-            }
-            sung -= length;
+        int i = 0;
+        while (i < laid.words.size() - 1 && sung > laid.words.get(i).text.length() + 2) {
+            sung -= laid.words.get(i).text.length() + 2;
+            i++;
         }
+        Word word = laid.words.get(i), next = laid.words.get(Math.min(i + 1, laid.words.size() - 1)), at = word;
+        float t = Math.clamp(sung / (word.text.length() + 2), 0, 1), up = 4 * t * (1 - t);
+        float x = Mth.lerp(t, word.x, next.x), wide = 0.24f;
+        if (next.row != word.row) {
+            // Between two rows it does not fly through the letters: it goes away here and comes back there
+            at = t < 0.5f ? word : next;
+            x = at.x;
+            wide *= Math.abs(1 - 2 * t);
+            up = 0;
+        }
+        return new Dot(x, 1.02f + (at.row == 0 ? 0.38f : 0.12f) * up - at.row * ROW, wide);
     }
 
-    private static Laid lay(Lyrics.Line line) {
+    /** On a picture of the sky. Whether there was something to draw. */
+    public static boolean draw(Canvas canvas, float middle, float y, float wide) {
+        Music.Song song = Music.song();
+        if (song == null || song.lyrics() == null || !AreteUi.SETTINGS.lyrics) {
+            return false;
+        }
+        long now = song.now();
+        Lyrics.Line line = song.lyrics().at(now);
+        if (line == null || !SkyText.has(line.text())) {
+            return false;
+        }
+        if (flat == null || flat.line != line || flatWide != wide) {
+            flat = lay(line, wide / FLAT_TWO_ROWS);
+            flatWide = wide;
+        }
+        float size = Math.min(wide / flat.widest, FLAT_LETTERS), alpha = Math.min(Look.ease((now - line.from()) / COMING), Math.clamp((line.to() - now) / COMING, 0, 1));
+        int color = Look.fade(color(song, false), alpha);
+        float top = y - (flat.rows.size() - 1) * ROW * size / 2;
+        for (int row = 0; row < flat.rows.size(); row++) {
+            canvas.text(flat.rows.get(row), middle, top + row * ROW * size, size, Letters.WIDE, color, Canvas.Align.CENTER);
+        }
+        Dot dot = dot(flat, now);
+        float dotWide = dot.wide * size, dotX = middle + dot.x * size, dotY = top + (CAPITAL / 2 - dot.y) * size;
+        canvas.pill(dotX - dotWide / 2, dotY - dotWide / 2, dotWide, dotWide, Look.fade(Look.GOLD, alpha));
+        return true;
+    }
+
+    private static int color(Music.Song song, boolean bright) {
+        int light = Disc.color(song.cover());
+        return bright ? light : Look.mix(light, 0xFF170A1E, 0.86f);
+    }
+
+    /** Text wider than this gets two rows. For letters of size 1. */
+    private static Laid lay(Lyrics.Line line, float most) {
         String text = line.text();
         List<String> rows = new ArrayList<>(List.of(text));
-        if (SkyText.width(text) * TOO_SMALL > WIDEST && text.contains(" ")) {
+        if (SkyText.width(text) > most && text.contains(" ")) {
             // Two rows, as equal as they can be
             int best = -1;
             float least = Float.MAX_VALUE;

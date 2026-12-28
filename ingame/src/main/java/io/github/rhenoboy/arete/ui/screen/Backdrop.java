@@ -5,6 +5,7 @@ import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.draw.Pixels;
 import io.github.rhenoboy.arete.ui.draw.Textures;
+import io.github.rhenoboy.arete.ui.music.SkyLyrics;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -17,19 +18,25 @@ public final class Backdrop {
     private static final float MOVE = 14;
     private static final float ZOOM = 1 + 2.4f * MOVE / 720;
     private static final int LEAVES = 26;
+    private static final float EDGE = 40;
     private static CompletableFuture<Place> loading;
     private static Place place;
     private static Identifier picture;
     private static Identifier shadow;
+    private static Identifier front;
     private static float x;
     private static float y;
     private static long last;
 
-    /** Numbers in the picture go from 0 to 1. The shadow is a part of its own: left, top, width and height. */
-    private record Scene(float[] feet, float height, float[] shadow, String[] drift) {
+    /**
+     * Numbers in the picture go from 0 to 1. The shadow is a part of its own: left, top, width and height.
+     * Words are where the sky has room for lyrics: their middle and how wide they may be.
+     * The front, from this pixel on, tells what stands before the sky there.
+     */
+    private record Scene(float[] feet, float height, float[] shadow, String[] drift, float[] words, int[] front) {
     }
 
-    private record Place(Scene scene, Pixels picture, Pixels shadow, int[] drift) {
+    private record Place(Scene scene, Pixels picture, Pixels shadow, Pixels front, int[] drift) {
         static Place read() {
             try {
                 Scene scene = new Gson().fromJson(new String(Pixels.bytesOfMod("scene/place.json"), StandardCharsets.UTF_8), Scene.class);
@@ -37,7 +44,12 @@ public final class Backdrop {
                 for (int i = 0; i < drift.length; i++) {
                     drift[i] = 0xFF000000 | Integer.parseInt(scene.drift[i].substring(1), 16);
                 }
-                return new Place(scene, Pixels.ofMod("scene/place.jpg"), Pixels.ofMod("scene/place.png"), drift);
+                Pixels picture = Pixels.ofMod("scene/place.jpg"), front = Pixels.ofMod("scene/place.front.png");
+                Pixels part = picture.cut(scene.front[0], scene.front[1], front.width(), front.height());
+                for (int i = 0; i < part.argb().length; i++) {
+                    part.argb()[i] = part.argb()[i] & 0xFFFFFF | (front.argb()[i] & 255) << 24;
+                }
+                return new Place(scene, picture, Pixels.ofMod("scene/place.png"), part, drift);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -116,6 +128,23 @@ public final class Backdrop {
         float[] part = place.scene.shadow;
         canvas.picture(shadow, place.shadow.width(), place.shadow.height(), atX(canvas, part[0]), atY(canvas, part[1]),
             part[2] * place.picture.width() * scale(canvas), part[3] * place.picture.height() * scale(canvas));
+    }
+
+    /** The words of the song in the sky of this place, behind its trees. */
+    static void lyrics(Canvas canvas) {
+        Scene scene = place.scene;
+        float wide = scene.words[2] / 2;
+        // A narrow window cuts off the sides of the picture
+        float left = Math.max(atX(canvas, scene.words[0] - wide), EDGE), right = Math.min(atX(canvas, scene.words[0] + wide), canvas.width - EDGE);
+        if (!SkyLyrics.draw(canvas, (left + right) / 2, atY(canvas, scene.words[1]), right - left)) {
+            return;
+        }
+        if (front == null) {
+            front = Textures.upload(place.front, true);
+        }
+        float scale = scale(canvas);
+        canvas.picture(front, place.front.width(), place.front.height(), atX(canvas, (float) scene.front[0] / place.picture.width()),
+            atY(canvas, (float) scene.front[1] / place.picture.height()), place.front.width() * scale, place.front.height() * scale);
     }
 
     /** Leaves, or what else falls in this place, on the wind. */
