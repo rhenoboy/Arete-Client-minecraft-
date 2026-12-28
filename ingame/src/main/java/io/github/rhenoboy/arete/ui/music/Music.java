@@ -32,6 +32,10 @@ public final class Music {
     private static final long AGAIN = 30_000;
     /** The length of a song often comes a moment after its name. In nanoseconds. */
     private static final long WITHOUT_LENGTH = 3_000_000_000L;
+    /** Just after a change Windows can still tell the length of the song before. Then it looks again. In nanoseconds. */
+    private static final long SETTLED = 700_000_000L;
+    private static final long OTHER_LENGTH = 1_000;
+    private static final long ASK_AGAIN = 20_000_000_000L;
     /** How long it says that a song has no words. In nanoseconds. */
     private static final long SAYS_MISSING = 5_000_000_000L;
 
@@ -58,6 +62,9 @@ public final class Music {
     private static long started;
     private static long since;
     private static boolean looked;
+    private static long lookedLength;
+    private static long lengthSince;
+    private static long failed;
     private static long missing;
 
     private Music() {
@@ -91,13 +98,22 @@ public final class Music {
         }
         if (!AreteUi.SETTINGS.lyrics) {
             looked = false;
-        } else if (song != null && !looked && (song.length > 0 || System.nanoTime() - since > WITHOUT_LENGTH)) {
+        } else if (song != null && !looked && (failed == 0 || System.nanoTime() - failed > ASK_AGAIN)
+            && (song.length > 0 ? System.nanoTime() - lengthSince > SETTLED : System.nanoTime() - since > WITHOUT_LENGTH)) {
             looked = true;
-            long asked = since;
+            lookedLength = song.length;
+            failed = 0;
+            long asked = since, length = song.length;
             LyricsFinder.find(song.title, song.artist, song.length, found -> {
-                if (song != null && since == asked) {
-                    song = song.with(found);
-                    missing = found == null ? System.nanoTime() : 0;
+                if (song == null || since != asked || lookedLength != length) {
+                    return;
+                }
+                if (found == null) {
+                    looked = false;
+                    failed = System.nanoTime();
+                } else {
+                    song = song.with(found.orElse(null));
+                    missing = found.isEmpty() ? System.nanoTime() : 0;
                 }
             });
         }
@@ -181,13 +197,28 @@ public final class Music {
         switch (words[0]) {
             case "song" -> {
                 since = System.nanoTime();
+                lengthSince = since;
+                failed = 0;
                 looked = false;
                 song = new Song(words[1], words[2], null, null, song == null || song.playing, 0, 0, true, true, System.nanoTime());
             }
             case "cover" -> song = song == null ? null : song.with(cover);
-            case "state" -> song = song == null ? null : new Song(song.title, song.artist, song.cover, song.lyrics, Boolean.parseBoolean(words[1]),
-                Long.parseLong(words[2]), Long.parseLong(words[3]), Boolean.parseBoolean(words[4]), Boolean.parseBoolean(words[5]),
-                System.nanoTime());
+            case "state" -> {
+                if (song == null) {
+                    return;
+                }
+                long length = Long.parseLong(words[3]);
+                Lyrics lyrics = song.lyrics;
+                if (length != song.length) {
+                    lengthSince = System.nanoTime();
+                }
+                if (looked && Math.abs(length - lookedLength) > OTHER_LENGTH) {
+                    looked = false;
+                    lyrics = null;
+                }
+                song = new Song(song.title, song.artist, song.cover, lyrics, Boolean.parseBoolean(words[1]), Long.parseLong(words[2]), length,
+                    Boolean.parseBoolean(words[4]), Boolean.parseBoolean(words[5]), System.nanoTime());
+            }
             case "none" -> song = null;
             case "problem" -> AreteUi.LOG.info("Music: {}", words[1]);
             default -> {

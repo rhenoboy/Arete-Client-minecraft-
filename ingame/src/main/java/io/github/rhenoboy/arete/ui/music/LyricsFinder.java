@@ -50,12 +50,15 @@ final class LyricsFinder {
     private LyricsFinder() {
     }
 
-    /** Then gets the lyrics on the game's own thread, or null when there are none. Length in milliseconds, 0 if not known. */
-    static void find(String title, String artist, long length, Consumer<Lyrics> then) {
+    /**
+     * Then gets the lyrics on the game's own thread, empty when there are none and null when it could not ask. Length in
+     * milliseconds, 0 if not known.
+     */
+    static void find(String title, String artist, long length, Consumer<Optional<Lyrics>> then) {
         String key = artist + "\n" + title + "\n" + length / 1000;
         Optional<Lyrics> known = FOUND.get(key);
         if (known != null) {
-            then.accept(known.orElse(null));
+            then.accept(known);
             return;
         }
         if (thread == null) {
@@ -74,17 +77,16 @@ final class LyricsFinder {
                     found = online(title, artist, length / 1000.0);
                 }
             } catch (IOException | RuntimeException e) {
-                // No internet, or the site is down: the next time this song plays it tries again
+                // No internet, or the site is down: it tries again later
                 AreteUi.LOG.info("Could not look for lyrics: {}", e.toString());
                 sure = false;
             } catch (InterruptedException e) {
                 return;
             }
-            Lyrics lyrics = found;
-            boolean remember = sure;
+            Optional<Lyrics> lyrics = sure ? Optional.ofNullable(found) : null;
             Minecraft.getInstance().execute(() -> {
-                if (remember) {
-                    FOUND.put(key, Optional.ofNullable(lyrics));
+                if (lyrics != null) {
+                    FOUND.put(key, lyrics);
                     if (FOUND.size() > KEEP) {
                         FOUND.remove(FOUND.keySet().iterator().next());
                     }
