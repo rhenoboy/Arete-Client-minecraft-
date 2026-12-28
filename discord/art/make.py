@@ -47,6 +47,7 @@ BANNERS = {
     "screenshots": ("Screenshots", "#4C4A2A", "#E0A030", "26.2", 0.50, 0.48, 1.0),
     "ideas": ("Ideas", "#4A3A8C", "#D78AC8", "default", 0.0, 0.55, 1.3),
     "help": ("Help", "#24508F", "#5FB4C9", "1.21.11", 0.75, 0.30, 1.2),
+    "ask": ("Ask Arete", "#1F4E6B", "#8FB8D8", "26.4.1", 0.25, 0.60, 1.3),
     "admin": ("Admin panel", "#2E3350", "#C99A4A", "26.2", 0.62, 0.62, 1.15),
     "trap": ("Don't type here", "#4A1F2E", "#C9473F", "1.21.1", 0.30, 0.55, 1.3),
     "ticketlogs": ("Ticket logs", "#24406E", "#7FA9D8", "1.21.11", 0.25, 0.60, 1.25),
@@ -263,6 +264,7 @@ ROLE_ICONS = {
     "creator": ("#5FAE4E", "#BFE07A", '<path d="M38 28 L74 50 L38 72 Z"/>'),
     "bughunter": ("#E0584F", "#FF9E7A", '<ellipse cx="50" cy="56" rx="15" ry="20" stroke-width="4"/><g fill="none" stroke-width="7"><path d="M42 32 L35 22 M58 32 L65 22 M36 46 L23 38 M64 46 L77 38 M34 58 L20 58 M66 58 L80 58 M37 69 L25 78 M63 69 L75 78"/></g>'),
     "early": ("#2FB8A6", "#A5EBCB", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
+    "shakespeare": ("#B08A5E", "#F0DCB4", '<g fill="none" stroke-width="7"><path d="M57 68 A8 8 0 0 1 51 71 L31 71 L31 51 A8 8 0 0 1 33 45 L51 27 A17 17 0 0 1 75 51 Z" fill="#121214"/><path d="M31 71 L22 80"/><path d="M66 36 L36 66 M64 55 L48 55" stroke="#E2C99A" stroke-width="5"/></g>'),
     "booster": ("#AEBBD0", "#F4F7FC", '<path d="M35 31 L65 31 L79 47 L50 77 L21 47 Z"/>'),
 }
 
@@ -278,7 +280,7 @@ def role_icons():
 def emoji():
     """The gold icons on the buttons, in one file: the bot may only do so many requests."""
     icons = {}
-    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "bugs", "channels", "crash", "event", "game", "help", "ideas", "launcher", "lock", "members", "mods", "numbers", "other", "releases", "signin", "tag")):
+    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "bugs", "channels", "crash", "event", "feather", "game", "help", "ideas", "launcher", "lock", "members", "mods", "numbers", "other", "releases", "signin", "tag")):
         image = Image.new("RGBA", (128, 128))
         drawing = icon(file.stem, GOLD, 116)
         image.paste(drawing, (6, 6), drawing)
