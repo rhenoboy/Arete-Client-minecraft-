@@ -115,6 +115,12 @@ test('the video is posted once, and again only when Discord refused it', async (
   assert.deepEqual(world.refused, []);
 });
 
+test('everyone has one vote for an idea', async (t) => {
+  const { live } = await start(t);
+  const vote = async (idea, user) => (await (await live.fetch(new Request('https://live/vote', { method: 'POST', body: JSON.stringify({ idea, user }) }))).json()).amount;
+  assert.deepEqual([await vote('1', 'a'), await vote('1', 'b'), await vote('2', 'a'), await vote('1', 'a')], [1, 2, 1, 1]);
+});
+
 test('it remembers what was made once', async (t) => {
   const { live } = await start(t);
   const made = async (body) => (await (await live.fetch(new Request('https://live/made', { method: 'POST', body: JSON.stringify(body) }))).json()).made;

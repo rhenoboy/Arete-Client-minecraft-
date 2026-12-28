@@ -9,6 +9,7 @@ const PUBLIC_THREAD_DAYS = 10_080; // a week, in minutes
 const INVITE = /discord(?:app)?\.(?:gg|com\/invite)/i;
 
 export const AREAS = { launcher: 'The launcher', game: 'In the game', other: 'Something else' };
+export const PLACES = { launcher: 'For the launcher', game: 'For in the game', other: 'For something else' };
 export const TOPICS = {
   crash: { name: 'Crash or won\'t start', ask: 'What do you see when it goes wrong?' },
   signin: { name: 'Signing in', ask: 'What happens when you sign in?' },
@@ -34,6 +35,20 @@ export const bugForm = (area) => ({
       field('What did you do?', input('did', 2, 1000, 'Step by step, so we can do the same')),
       field('What happened?', input('happened', 2, 1000, 'And what did you expect?')),
       files,
+    ],
+  },
+});
+
+export const ideaForm = (area) => ({
+  type: 9,
+  data: {
+    custom_id: `idea-send:${area}`, title: 'Share an idea',
+    components: [
+      field('Your idea, in a few words', { ...input('title', 1, 80, 'A list of my friends in the launcher'), min_length: 8 }),
+      field('What is it?', { ...input('what', 2, 900, 'What does it add or change, and where in Arete is it?'), min_length: 60 }, 'At least two sentences.'),
+      field('How does it work, step by step?', { ...input('how', 2, 1200, 'Where do you click, what do you see, and what happens then? Give an example.'), min_length: 120 }, 'As if you explain it to someone who has never seen it.'),
+      field('Why do you want it?', { ...input('why', 2, 700, 'What is hard or missing now, and when would you use this?'), min_length: 60 }, 'At least two sentences.'),
+      field('Pictures', { type: 19, custom_id: 'files', min_values: 0, max_values: 5, required: false }, 'A drawing, or an example from somewhere else.'),
     ],
   },
 });
@@ -72,60 +87,108 @@ export async function takeFiles(discord, attachments) {
   };
 }
 
-const STATES = {
-  new: { name: 'New', color: COLORS.red },
-  working: { name: 'We are working on it', color: COLORS.gold },
-  fixed: { name: 'Fixed', color: COLORS.green },
-  closed: { name: 'Closed', color: COLORS.gray },
+// Everything that people send in with a form: how far it can be, and what the bot says about it.
+// `by` is also how the bot finds back who sent it
+const KINDS = {
+  bug: {
+    by: 'Reported by', color: COLORS.red, name: 'Bug report', first: 'new',
+    states: {
+      new: { name: 'New', color: COLORS.red },
+      working: { name: 'We are working on it', color: COLORS.gold, button: ['Working on it', 2], tell: 'we are working on this.' },
+      fixed: { name: 'Fixed', color: COLORS.green, button: ['Fixed', 3], tell: 'this is fixed! You get it in the next version.', ends: true },
+      closed: { name: 'Closed', color: COLORS.gray, button: ['Close', 2], tell: 'the team closed this report.', ends: true },
+    },
+  },
+  idea: {
+    by: 'Idea of', color: COLORS.violet, name: 'Idea', first: 'open',
+    states: {
+      open: { name: 'Open for votes', color: COLORS.violet },
+      planned: { name: 'Planned', color: COLORS.gold, button: ['Planned', 2], tell: 'your idea is planned!' },
+      done: { name: 'Done', color: COLORS.green, button: ['Done', 2], tell: 'your idea is in Arete! You get it in the next version.', ends: true },
+      no: { name: 'Not now', color: COLORS.gray, button: ['Not now', 2], tell: 'the team is not going to do this now. Thank you for thinking along.', ends: true },
+    },
+  },
 };
 const STATE = 70; // the number of the line that says how far it is
-const stateLine = (state) => ({ ...text(`**Status**  ${STATES[state].name}`), id: STATE });
+const VOTE = 71; // and of the button to vote
+const stateLine = (kind, state) => ({ ...text(`**Status**  ${KINDS[kind].states[state].name}`), id: STATE });
+const teamButtons = (kind) => Object.entries(KINDS[kind].states).filter(([, s]) => s.button).map(([state, { button: [label, style] }]) => button(`${kind}-state:${state}`, label, null, style));
+const voteButton = (amount) => ({ ...button('idea-vote', amount ? `I want this  ${amount}` : 'I want this'), id: VOTE });
 
-export async function sendBug(discord, { interaction, area, answer }) {
+export const isState = (kind, state) => Boolean(KINDS[kind]?.states[state]?.button);
+
+/** Puts the card in the channel, with a thread under it for the files and the talking. */
+async function sendIn(discord, { interaction, answer, kind, title, words, files: attached, parts, buttons = [], thanks }) {
+  const { by, states, first, color } = KINDS[kind];
   const { user } = interaction.member;
   const channelId = interaction.channel.id;
-  const { title, version: about, did, happened, files: attached } = answersOf(interaction.data);
-  if (INVITE.test(`${title} ${did} ${happened}`)) return answer('Please leave the server invite out of your report.');
+  if (INVITE.test(words)) return answer('Please leave the server invite out of it.');
   const recent = await discord.get(`/channels/${channelId}/messages?limit=20`);
-  const mine = recent.find((m) => JSON.stringify(m.components ?? []).includes(`Reported by <@${user.id}>`));
+  const mine = recent.find((m) => JSON.stringify(m.components ?? []).includes(`${by} <@${user.id}>`));
   if (mine && Date.now() - Date.parse(mine.timestamp) < 60_000) return answer('You just sent one. Wait a minute before the next.');
 
-  const card = message(
-    STATES.new.color,
-    text(`### ${title.replace(/\s+/g, ' ')}\n${AREAS[area]}, Minecraft ${about}`),
-    line,
-    text(`**What they did**\n${did}`),
-    text(`**What happened**\n${happened}`),
-    line,
-    stateLine('new'),
-    text(`-# Reported by <@${user.id}>`),
-    row(button('bug-state:working', 'Working on it', null, 2), button('bug-state:fixed', 'Fixed', null, 3), button('bug-state:closed', 'Close', null, 2)),
-  );
-  const sent = await discord.send(channelId, card);
+  const sent = await discord.send(channelId, message(
+    states[first].color, ...parts, line, stateLine(kind, first), text(`-# ${by} <@${user.id}>`), row(...buttons, ...teamButtons(kind)),
+  ));
   const thread = await discord.post(`/channels/${channelId}/messages/${sent.id}/threads`, { name: title.slice(0, 90), auto_archive_duration: PUBLIC_THREAD_DAYS });
-  const { taken, missing, parts } = await takeFiles(discord, attached);
+  const { taken, missing, parts: shown } = await takeFiles(discord, attached);
   await discord.send(thread.id, message(
-    COLORS.red,
-    text(`Thank you <@${user.id}>! The team can ask you more here. Do you have this too? Tell us here.`),
+    color,
+    text(`Thank you <@${user.id}>! ${thanks}`),
     ...(missing ? [text(`-# ${missing} of the files did not fit. Send them here.`)] : []),
-    ...parts,
+    ...shown,
   ), { users: [user.id] }, taken);
-  return answer(`Your report is in: <#${thread.id}>`);
+  return answer(`It is in: <#${thread.id}>`);
 }
 
-/** The team says how far a bug is. Gives the changed card. */
-export function changeBug({ message: old }, state) {
-  const [card] = old.components;
-  const parts = card.components.map((part) => (part.id === STATE ? stateLine(state) : part));
-  return { flags: old.flags, components: [{ ...card, accent_color: STATES[state].color, components: parts }] };
+const heading = (title) => `### ${title.replace(/\s+/g, ' ')}`;
+
+export function sendBug(discord, { interaction, area, answer }) {
+  const { title, version: about, did, happened, files: attached } = answersOf(interaction.data);
+  return sendIn(discord, {
+    interaction, answer, kind: 'bug', title, words: `${title} ${did} ${happened}`, files: attached,
+    parts: [text(`${heading(title)}\n${AREAS[area]}, Minecraft ${about}`), line, text(`**What they did**\n${did}`), text(`**What happened**\n${happened}`)],
+    thanks: 'The team can ask you more here. Do you have this too? Tell us here.',
+  });
 }
-export async function tellBug(discord, { message: old, guild_id: guildId }, state) {
+
+export function sendIdea(discord, { interaction, area, answer }) {
+  const { title, what, how, why, files: attached } = answersOf(interaction.data);
+  return sendIn(discord, {
+    interaction, answer, kind: 'idea', title, words: `${title} ${what} ${how} ${why}`, files: attached,
+    parts: [text(`${heading(title)}\n${PLACES[area]}`), line, text(`**What it is**\n${what}`), text(`**How it works**\n${how}`), text(`**Why**\n${why}`)],
+    buttons: [voteButton(0)], thanks: 'Here everyone can talk about it.',
+  });
+}
+
+/** The ideas in these messages, oldest first, without who sent them. */
+export const readIdeas = (messages, botId) => messages.filter((m) => m.author.id === botId && JSON.stringify(m.components ?? []).includes(`${KINDS.idea.by} <@`))
+  .map((m) => {
+    const parts = m.components[0].components;
+    const votes = parts.flatMap((p) => p.components ?? []).find((c) => c.custom_id === 'idea-vote')?.label.match(/\d+$/)?.[0] ?? '0';
+    const end = parts.findIndex((p) => p.content?.startsWith('**Status**'));
+    return { time: Date.parse(m.timestamp), votes, words: parts.slice(0, end).filter((p) => p.type === 10).map((p) => p.content).join('\n') };
+  }).reverse();
+
+const changed = (part, id, now) => (part.id === id ? now : part.components ? { ...part, components: part.components.map((one) => changed(one, id, now)) } : part);
+
+/** The team says how far it is. Gives the changed card. */
+export function changeState({ message: old }, kind, state) {
+  const card = changed(old.components[0], STATE, stateLine(kind, state));
+  return { flags: old.flags, components: [{ ...card, accent_color: KINDS[kind].states[state].color }] };
+}
+
+/** The card with the new number of votes. */
+export const changeVotes = ({ message: old }, amount) => ({ flags: old.flags, components: [changed(old.components[0], VOTE, voteButton(amount))] });
+
+export async function tellState(discord, { message: old, guild_id: guildId }, kind, state) {
+  const { by, name, states } = KINDS[kind];
   // A thread has the same number as the message it is under
-  const user = JSON.stringify(old.components).match(/Reported by <@(\d+)>/)?.[1];
+  const user = JSON.stringify(old.components).match(new RegExp(`${by} <@(\\d+)>`))?.[1];
   if (!user) return;
-  const said = { working: 'we are working on this.', fixed: 'this is fixed! You get it in the next version.', closed: 'the team closed this report.' }[state];
-  await discord.send(old.id, message(STATES[state].color, text(`<@${user}> ${said}`)), { users: [user] });
-  if (state !== 'working') await discord.patch(`/channels/${old.id}`, { archived: true }, `Bug report in ${guildId}`);
+  const { color, tell, ends } = states[state];
+  await discord.send(old.id, message(color, text(`<@${user}> ${tell}`)), { users: [user] });
+  if (ends) await discord.patch(`/channels/${old.id}`, { archived: true }, `${name} in ${guildId}`);
 }
 
 export const QUICK = message(

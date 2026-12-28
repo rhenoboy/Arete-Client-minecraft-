@@ -8,7 +8,7 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 | Build the server | An empty server is built within a few minutes after the bot is added: roles, channels, messages, pings and AutoMod from [`src/layout.js`](src/layout.js). The owner can type `/setup` to add what is missing later. Nothing is ever deleted |
 | Welcome | Discord's own welcome messages, in `#general` |
 | Pings | Buttons in `#pings` turn the release and news pings on and off |
-| Bug reports | Buttons in `#bug-reports` open a form. Every report gets its own thread, and the team sets how far it is |
+| Bug reports and ideas | Buttons in `#bug-reports` and `#ideas` open a form. Everything that is sent in gets its own thread, and the team sets how far it is. Everyone has one vote for an idea |
 | Profile | The bot has its own role with a color (and the logo, when the server may have role icons), a moving banner and a text about Arete. All from `src/layout.js` |
 | Support | Buttons in `#help` open a form, and then a private channel with the team. There are quick answers too. Closing it deletes the channel and sends the conversation as a PDF to the person and to `#ticket-logs` |
 | Admin panel | Buttons in `#admin-panel`, only for the team: news, events (needs the permission Create Events), members, roles, channels, tickets, stats, and an emergency lock. Adding someone to the team needs an administrator. Nobody can give a role that is not below their own, and roles that can do harm are only for the owner. Changes are written in `#bot-log` |
