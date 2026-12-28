@@ -23,6 +23,18 @@ afterEach(() => {
   open = [];
 });
 
+// The memory of the live connection: what the bot made before
+function remember(env) {
+  const made = {};
+  env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async (url, { body } = {}) => {
+    if (!url.endsWith('/made')) return Response.json({ connected: false, lostFor: 0 });
+    const { name, done } = JSON.parse(body);
+    if (done) made[name] = true;
+    return Response.json({ made: Boolean(made[name]) });
+  } }) };
+  return made;
+}
+
 // Runs the Worker behind a normal web server, connected to the fake Discord
 async function start({ permissions = BOT_PERMISSIONS, token = 'good', out = true } = {}) {
   forgetApp();
@@ -185,10 +197,22 @@ test('a server with the first look gets the new one, and keeps its channels', as
 });
 
 test('the roles get their icons and their order, and what a person made stays', async () => {
-  const { world, build, tick, role, channel } = await start();
+  const { world, env, build, tick, role, channel } = await start();
+  const made = remember(env);
   const order = () => [...world.roles].sort((a, b) => b.position - a.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1)).map((r) => r.name);
   await build();
+  const bot = role('Arete Client');
+  bot.tags = { bot_id: BOT };
   const ours = ['Founder', 'Artist', 'Team', 'Official bot', 'Creator', 'Bug hunter', 'Early access', 'Release pings', 'News pings'];
+  // As long as one of them is above the bot, it does not try
+  const top = bot.position;
+  const before = order();
+  role('Founder').position = top + 1;
+  await tick(1);
+  assert.equal(order()[0], 'Founder');
+  assert.deepEqual(made, {});
+  role('Founder').position = before.length - 1 - before.indexOf('Founder');
+  await tick(1);
   assert.deepEqual(order(), ['Arete Client', ...ours, '@everyone']);
   assert.ok(world.roles.every((r) => !r.icon), 'not enough boosts');
   for (const name of ['Artist', 'Creator', 'Bug hunter', 'Early access']) assert.equal(role(name).permissions, '0');
@@ -198,12 +222,20 @@ test('the roles get their icons and their order, and what a person made stays', 
   world.roles = world.roles.filter((r) => r.name !== 'Early access');
   role('Artist').colors = { primary_color: 1 };
   world.roles.push({ id: '90', name: 'Friends', position: 4.5, permissions: '0' }, { id: '91', name: 'Server Booster', position: 0.7, permissions: '0', managed: true, tags: { bot_id: undefined, premium_subscriber: null }, colors: { primary_color: 0xf47fff } });
+  bot.position += 2;
   const above = order().slice(0, order().indexOf('Friends')).length;
   channel('bot-log').topic = 'An older look';
+  for (const name of Object.keys(made)) delete made[name];
   for (let run = 0; run < 4; run++) await tick();
+  await tick(1);
   assert.deepEqual(world.refused, []);
   assert.deepEqual(order().filter((name) => ours.includes(name)), ours);
   assert.equal(order().indexOf('Friends'), above);
+  // It does that once: what a person changes later stays
+  [role('Artist').position, role('Creator').position] = [role('Creator').position, role('Artist').position];
+  const chosen = order();
+  await tick(6);
+  assert.deepEqual(order(), chosen);
   for (const name of ['Founder', 'Team', 'Official bot', 'Early access', 'Server Booster']) assert.ok(role(name).icon, name);
   assert.equal(role('Artist').colors.primary_color, 1);
   assert.equal(role('Artist').icon, undefined);
@@ -629,13 +661,7 @@ test('coming soon runs until the launch, and "is out" waits until Arete is reall
   const { world, env, build, tick } = await start();
   await build();
   env.OUT = false;
-  const made = {};
-  env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async (url, { body } = {}) => {
-    if (!url.endsWith('/made')) return Response.json({ connected: false, lostFor: 0 });
-    const { name, done } = JSON.parse(body);
-    if (done) made[name] = true;
-    return Response.json({ made: Boolean(made[name]) });
-  } }) };
+  const made = remember(env);
   const launch = Date.parse(LAUNCH);
   let now = launch - 40 * 3_600_000;
   t.mock.method(Date, 'now', () => now);

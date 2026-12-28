@@ -7,10 +7,10 @@ import {
 } from './forms.js';
 import { count, guard } from './guard.js';
 import {
-  BOT_PERMISSIONS, COLORS, COMMANDS, GITHUB, OUT, ROLES, TEXT_CHANNEL, message, text,
+  BOT_PERMISSIONS, COLORS, COMMANDS, GITHUB, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, message, text,
 } from './layout.js';
 import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
-import { buildServer, findChannels, needsBuild } from './setup.js';
+import { buildServer, findChannels, needsBuild, orderOfRoles } from './setup.js';
 import { askToClose, closeTicket, openTicket, ticketOf } from './tickets.js';
 
 export { Live } from './live.js';
@@ -216,12 +216,23 @@ async function tick(env, minute) {
     const moved = await launchEvents(discord, { guild, app: application, files: filesFrom(env), live: (path, body) => askLive(env, path, body), out: env.OUT ?? OUT })
       .catch((error) => console.error(`Event: ${error.message}`));
     for (const what of moved ?? []) console.log(what);
+    if (minute % 5 === 1) await sortRoles(discord, env, { guild, app: application }).catch((error) => console.error(`Order of the roles: ${error.message}`));
     if (minute % 60 === 7) await renewEvents(discord, { guildId: id, botId: application.id }).catch((error) => console.error(`Events: ${error.message}`));
     if (!releases.length) continue;
     const channel = channels.find((c) => c.type === TEXT_CHANNEL && c.name.endsWith('releases'));
     const role = guild.roles.find((r) => r.name === ROLES.releases.name);
     if (channel) await postReleases(discord, releases, { channelId: channel.id, roleId: role?.id, botId: application.id });
   }
+}
+
+// Once, as soon as the bot can: later the order is up to people
+async function sortRoles(discord, env, { guild, app }) {
+  const order = orderOfRoles(guild.roles, guild.id, app.id);
+  const name = `order of ${ROLE_ORDER.length} roles`;
+  if (!order || (await askLive(env, '/made', { name }))?.made !== false) return;
+  if (order.length) await discord.patch(`/guilds/${guild.id}/roles`, order, 'Arete setup');
+  await askLive(env, '/made', { name, done: true });
+  console.log(`The roles are in order: ${order.length ? 'changed' : 'they were already'}`);
 }
 
 export default {

@@ -10,10 +10,15 @@ export class Discord {
     this.deadline = Date.now() + seconds * 1000;
   }
 
+  /** Counts something that costs a request. */
+  spend() {
+    if (this.requests-- <= 0 || Date.now() > this.deadline) throw new OutOfTime('This run is full');
+  }
+
   async call(method, path, body, reason) {
     const isForm = body instanceof FormData;
     for (;;) {
-      if (this.requests-- <= 0 || Date.now() > this.deadline) throw new OutOfTime('This run is full');
+      this.spend();
       const response = await fetch(this.base + path, {
         method,
         headers: {
@@ -62,7 +67,7 @@ export class Discord {
 
   // A file that someone posted, or null. Without the token: this is not the API.
   async download(url) {
-    if (this.requests-- <= 0 || Date.now() > this.deadline) throw new OutOfTime('This run is full');
+    this.spend();
     try {
       const response = await fetch(url);
       return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;

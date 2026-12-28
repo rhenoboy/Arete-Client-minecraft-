@@ -91,8 +91,28 @@ async function panel(discord, channelId, botId, key, body, isNew) {
   }
 }
 
+/**
+ * The new order of the roles, for Discord. Only the roles of this bot trade places. An empty list when it is good already,
+ * and null as long as the bot can't do it: all of them have to be under its own role, each on a place of its own.
+ */
+export function orderOfRoles(roles, guildId, botId) {
+  const now = [...roles].sort(byRank);
+  const ours = (r) => ROLE_ORDER.findIndex((name) => sameName(name, r.name));
+  const top = now.findIndex((r) => r.tags?.bot_id === botId);
+  const below = now.slice(top + 1).filter((r) => r.id !== guildId);
+  const sorted = below.filter((r) => ours(r) >= 0).sort((a, b) => ours(a) - ours(b));
+  if (top < 0 || sorted.length < now.filter((r) => ours(r) >= 0).length || now[top].position <= below.length) return null;
+  const wanted = below.map((r) => (ours(r) >= 0 ? sorted.shift() : r));
+  return wanted.every((r, i) => r === below[i]) ? [] : wanted.map(({ id }, i) => ({ id, position: wanted.length - i }));
+}
+
 /** Returns what was added, what did not work, and whether the build is finished. */
-export async function buildServer(discord, { guild, channels, app, origin, files }) {
+export async function buildServer(discord, { guild, channels, app, origin, files: given }) {
+  // A file of the bot itself counts for the free plan too
+  const files = Object.fromEntries(Object.entries(given).map(([name, get]) => [name, (...args) => {
+    discord.spend();
+    return get(...args);
+  }]));
   const done = [];
   const problems = [];
   try {
@@ -247,23 +267,8 @@ export async function buildServer(discord, { guild, channels, app, origin, files
       const booster = guild.roles.find((r) => r.tags && 'premium_subscriber' in r.tags);
       // Only when nobody has chosen a color or an icon for it yet
       if (booster && !booster.icon && [0, 0xf47fff].includes(booster.colors?.primary_color ?? 0)) await recolor(booster, BOOSTER_ROLE);
-      await attempt('order of the roles', sortRoles, false);
       await attempt('profile banner', async () => discord.patch('/users/@me', { banner: await files.picture('profile.gif') }));
       if (app.description !== ABOUT()) await attempt('about me', () => discord.patch('/applications/@me', { description: ABOUT() }));
-    }
-
-    // Only trades places between the roles of this bot, right after it made one. Later the order is up to people
-    async function sortRoles() {
-      const now = (await discord.get(`${base}/roles`)).sort(byRank);
-      const ours = (r) => ROLE_ORDER.findIndex((name) => sameName(name, r.name));
-      if (!now.some((r) => ours(r) >= 0 && Date.now() - bornAt(r.id) < 3_600_000)) return;
-      const top = now.findIndex((r) => me.roles.includes(r.id) && r.managed);
-      const below = now.slice(top + 1).filter((r) => r.id !== guild.id);
-      const sorted = below.filter((r) => ours(r) >= 0).sort((a, b) => ours(a) - ours(b));
-      const wanted = below.map((r) => (ours(r) >= 0 ? sorted.shift() : r));
-      if (top < 0 || wanted.every((r, i) => r === below[i])) return;
-      await discord.patch(`${base}/roles`, wanted.map(({ id }, i) => ({ id, position: wanted.length - i })), REASON);
-      done.push('order of the roles');
     }
 
     async function settings() {
