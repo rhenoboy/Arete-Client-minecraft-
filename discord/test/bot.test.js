@@ -72,8 +72,9 @@ async function start({ permissions = BOT_PERMISSIONS, token = 'good', out = true
   return {
     discord, world, env, address, home, settle,
     tick: (minute = 0) => worker.scheduled({ scheduledTime: minute * 60_000 }, env),
-    // A whole server takes three runs, and the last one puts the numbers in
+    // A whole server takes four runs, and the last one puts the numbers in
     build: async () => {
+      await worker.scheduled({}, env);
       await worker.scheduled({}, env);
       await worker.scheduled({}, env);
       await worker.scheduled({}, env);
@@ -353,6 +354,7 @@ test('a server that rheno filled is only changed by /setup', async () => {
   assert.match(await command('setup', PLAYER), /Only the owner/);
   assert.equal(world.channels.length, 1);
   assert.match(await command('setup', OWNER), /go on by myself/);
+  await tick();
   await tick();
   await tick();
   assert.match(await command('setup', OWNER), /already in place[\s\S]*ready/);
@@ -1087,5 +1089,33 @@ test('someone applies for Shakespeare, the AI gives an opinion and the team deci
   await choose('no');
   assert.equal(asked.at(-1), 'no');
   assert.match(JSON.stringify(world.messages.at(-1).components), /Not this time/);
+  assert.deepEqual(world.refused, []);
+});
+
+test('a sneak peek is posted once, with its pictures', async () => {
+  const { world, env, build, channel, address } = await start();
+  await build();
+  env.IDEAS_KEY = createHash('sha256').update('secret').digest('hex');
+  env.GITHUB_RAW = `${env.DISCORD_API}/files`;
+  remember(env);
+  const read = async (path) => (await fetch(`${address}/ideas/secret/${path}`)).text();
+  const commit = 'a'.repeat(40);
+  const put = (post, name = 'one.png') => {
+    world.files[`/files/rhenoboy/Arete-Client-minecraft-/${commit}/peek/post.json`] = JSON.stringify(post);
+    world.files[`/files/rhenoboy/Arete-Client-minecraft-/${commit}/peek/${name}`] = Buffer.from('picture');
+  };
+  assert.equal(await read('peeks'), 'NOTHING YET');
+  assert.equal(await read('peek/main'), 'Give a commit');
+  assert.match(await read(`peek/${commit}`), /no peek/);
+  put({ title: 'Music', words: 'Hi', pictures: ['../one.png'] });
+  assert.match(await read(`peek/${commit}`), /1 to 4 pictures/);
+  put({ title: 'Music', words: 'In the game @everyone', pictures: ['one.png'] });
+  assert.equal(await read(`peek/${commit}`), 'Posted');
+  assert.equal(await read(`peek/${commit}`), 'It was there already');
+  const posted = world.messages.filter((m) => m.channel_id === channel('sneak-peeks').id).at(-1);
+  assert.deepEqual(posted.allowed_mentions, { parse: [] });
+  assert.match(JSON.stringify(posted.components), /Music.*attachment:.*one\.png.*Work in progress/);
+  assert.equal(world.uploads.at(-1).name, 'one.png');
+  assert.match(await read('peeks'), /### Music\nIn the game/);
   assert.deepEqual(world.refused, []);
 });

@@ -11,6 +11,7 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 | Bug reports and ideas | Buttons in `#bug-reports` and `#ideas` open a form. Everything that is sent in gets its own thread, and the team sets how far it is. Everyone has one vote for an idea |
 | AI helper | Answers questions in `#ask-arete`, only from `src/knowledge.js`, on Cloudflare's free models. Something new in Arete has to be written there too |
 | Shakespeare | A role for good ideas. Wear the tag of the server for a day, apply with the button in `#ideas`, the AI gives an opinion and the team decides |
+| Sneak peeks | Posts what is in the folder `peek/` of one commit in `#sneak-peeks`: `post.json` with a title, words and pictures. Such a commit does not go to main |
 | Profile | The bot has its own role with a color (and the logo, when the server may have role icons), a moving banner and a text about Arete. All from `src/layout.js` |
 | Support | Buttons in `#help` open a form, and then a private channel with the team. There are quick answers too. Closing it deletes the channel and sends the conversation as a PDF to the person and to `#ticket-logs` |
 | Admin panel | Buttons in `#admin-panel`, only for the team: news, events (needs the permission Create Events), members, roles, channels, tickets, stats, and an emergency lock. Adding someone to the team needs an administrator. Nobody can give a role that is not below their own, and roles that can do harm are only for the owner. Changes are written in `#bot-log` |

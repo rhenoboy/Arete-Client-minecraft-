@@ -2,6 +2,7 @@ import { admin } from './admin.js';
 import { Discord, isFromDiscord, ownerOf } from './discord.js';
 import { judge, think } from './ask.js';
 import { askForMercy, earlyAnswer, earlyPage } from './early.js';
+import { peek, peeks } from './peeks.js';
 import { filesFrom } from './files.js';
 import { launchEvents, renewEvents } from './events.js';
 import {
@@ -314,7 +315,7 @@ async function ideas({ pathname, searchParams }, env) {
     // /server tells how far the bot is with the server, /all shows every idea, and /answer/<id>/<state>?say= answers one. Only after rheno decided about that idea
     const answers = action === 'answer' && /^\d{17,20}$/.test(time ?? '') && isState('idea', state) && searchParams.get('say')?.trim();
     if (action === 'answer' && !answers) return say('Give an idea, a state and the words', 400);
-    const { seen } = answers || ['all', 'server'].includes(action) ? { seen: 0 } : await askLive(env, '/ideas', {}) ?? {};
+    const { seen } = answers || ['all', 'server', 'peek', 'peeks'].includes(action) ? { seen: 0 } : await askLive(env, '/ideas', {}) ?? {};
     if (seen === undefined) return say('FAILED: the live connection does not answer', 503);
     const discord = new Discord(env, { requests: 10 });
     const app = await loadApp(discord);
@@ -322,6 +323,12 @@ async function ideas({ pathname, searchParams }, env) {
     for (const { id } of await discord.get('/users/@me/guilds')) {
       if ((await discord.get(`/guilds/${id}`)).owner_id !== ownerOf(app)) continue;
       const channels = await discord.get(`/guilds/${id}/channels`);
+      // What is being made: /peeks shows what was posted, and /peek/<commit> posts what is in that commit
+      if (action === 'peeks' || action === 'peek') {
+        const place = findChannels(channels).peeks;
+        if (!place) return say('The channel is not there yet', 503);
+        return say(await (action === 'peek' ? peek : peeks)(discord, { channelId: place.id, botId: app.id, commit: time, env, live: (path, body) => askLive(env, path, body) }));
+      }
       const channel = findChannels(channels).ideas;
       if (action === 'server') {
         const { ask, log } = findChannels(channels);
