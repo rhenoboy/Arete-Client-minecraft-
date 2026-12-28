@@ -1,6 +1,7 @@
 package io.github.rhenoboy.arete.ui.music;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.rhenoboy.arete.ui.AreteUi;
 import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.draw.SkyText;
 import java.util.ArrayList;
@@ -19,11 +20,11 @@ import org.joml.Vector3f;
  */
 public final class SkyLyrics {
     /** Seen from the player: how wide a line may be and how high the letters are, as a part of the distance. */
-    private static final float WIDEST = 1.3f;
-    private static final float LETTERS = 0.2f;
+    private static final float WIDEST = 1.2f;
+    private static final float LETTERS = 0.17f;
     private static final float SMALLEST = 0.07f;
     /** Letters smaller than this go on two rows. */
-    private static final float TOO_SMALL = 0.12f;
+    private static final float TOO_SMALL = 0.11f;
     /** How high the line stands. The first where the land leaves enough of it to read. */
     private static final float[] HEIGHTS = {0.12f, 0.22f, 0.34f, 0.48f, 0.66f};
     private static final int LOOKS = 9;
@@ -49,14 +50,14 @@ public final class SkyLyrics {
 
     /** The line that is sung now, when it can't stand in the sky. Null when it does. */
     static String elsewhere(Music.Song song) {
-        Lyrics.Line line = song.lyrics() == null ? null : song.lyrics().at(song.now());
+        Lyrics.Line line = song.lyrics() == null || !AreteUi.SETTINGS.lyrics ? null : song.lyrics().at(song.now());
         return line == null || laid != null && laid.line == line && height > 0 ? null : line.text();
     }
 
     public static void draw(PoseStack pose, SubmitNodeCollector out) {
         Minecraft mc = Minecraft.getInstance();
         Music.Song song = Music.song();
-        if (song == null || song.lyrics() == null || mc.level == null || mc.player == null) {
+        if (song == null || song.lyrics() == null || !AreteUi.SETTINGS.lyrics || mc.level == null || mc.player == null) {
             return;
         }
         long now = song.now();

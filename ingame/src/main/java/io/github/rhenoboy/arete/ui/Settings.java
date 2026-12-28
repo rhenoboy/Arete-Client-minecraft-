@@ -32,6 +32,8 @@ public final class Settings {
     public boolean ownName = true;
     /** Friends and the party. Off: your friends don't see you, and nothing is sent. */
     public boolean friends = true;
+    /** The words of the song in the sky. Off at first, because it sends the name of the song to a website. */
+    public boolean lyrics = false;
     /** Things on the screen while you play, by name. */
     public Map<String, Place> hud = new HashMap<>();
     /** What has a star in the Mods screen. */

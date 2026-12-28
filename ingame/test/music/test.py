@@ -44,7 +44,7 @@ def order(text):
 
 start = time.monotonic()
 music = subprocess.Popen(
-    ["java", "-Xmx48m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "--enable-native-access=ALL-UNNAMED", "-cp", classes,
+    ["java", "-Xms4m", "-Xmx40m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=12m", "--enable-native-access=ALL-UNNAMED", "-cp", classes,
      "io.github.rhenoboy.arete.music.Main"],
     stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8")
 follow(music, "music")

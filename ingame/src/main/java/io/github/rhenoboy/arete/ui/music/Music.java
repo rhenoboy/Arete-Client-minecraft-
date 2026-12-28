@@ -9,12 +9,10 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
@@ -31,8 +29,9 @@ public final class Music {
     private static final String STAND_IN = System.getProperty("arete.music.program", "");
     private static final boolean EXISTS = !STAND_IN.isEmpty()
         || System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
-    private static final Path LYRICS = FabricLoader.getInstance().getGameDir().resolve("lyrics");
     private static final long AGAIN = 30_000;
+    /** The length of a song often comes a moment after its name. In nanoseconds. */
+    private static final long WITHOUT_LENGTH = 3_000_000_000L;
 
     /** What is known of the song. Times in milliseconds, a length of 0 when the player does not tell it. */
     public record Song(String title, String artist, Pixels cover, Lyrics lyrics, boolean playing, long position, long length,
@@ -43,6 +42,10 @@ public final class Music {
             return Math.clamp(at, 0, this.length);
         }
 
+        private Song with(Lyrics lyrics) {
+            return new Song(this.title, this.artist, this.cover, lyrics, this.playing, this.position, this.length, this.next, this.previous, this.told);
+        }
+
         private Song with(Pixels cover) {
             return new Song(this.title, this.artist, cover, this.lyrics, this.playing, this.position, this.length, this.next, this.previous, this.told);
         }
@@ -51,6 +54,8 @@ public final class Music {
     private static Process program;
     private static Song song;
     private static long started;
+    private static long since;
+    private static boolean looked;
 
     private Music() {
     }
@@ -75,6 +80,17 @@ public final class Music {
         }
         if (!wanted && program != null) {
             stop();
+        }
+        if (!AreteUi.SETTINGS.lyrics) {
+            looked = false;
+        } else if (song != null && !looked && (song.length > 0 || System.nanoTime() - since > WITHOUT_LENGTH)) {
+            looked = true;
+            long asked = since;
+            LyricsFinder.find(song.title, song.artist, song.length, found -> {
+                if (song != null && since == asked) {
+                    song = song.with(found);
+                }
+            });
         }
         press(PAUSE, "pause");
         press(NEXT, "next");
@@ -104,7 +120,7 @@ public final class Music {
         try {
             Process fresh = new ProcessBuilder(STAND_IN.isEmpty() ? List.of(
                 ProcessHandle.current().info().command().orElseGet(() -> Path.of(System.getProperty("java.home"), "bin", "java").toString()),
-                "-Xmx48m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "--enable-native-access=ALL-UNNAMED",
+                "-Xms4m", "-Xmx40m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=12m", "--enable-native-access=ALL-UNNAMED",
                 "-cp", Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
                 Main.class.getName()) : List.of(STAND_IN))
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
@@ -154,7 +170,11 @@ public final class Music {
 
     private static void hear(String[] words, Pixels cover) {
         switch (words[0]) {
-            case "song" -> song = new Song(words[1], words[2], null, lyrics(words[1], words[2]), song == null || song.playing, 0, 0, true, true, System.nanoTime());
+            case "song" -> {
+                since = System.nanoTime();
+                looked = false;
+                song = new Song(words[1], words[2], null, null, song == null || song.playing, 0, 0, true, true, System.nanoTime());
+            }
             case "cover" -> song = song == null ? null : song.with(cover);
             case "state" -> song = song == null ? null : new Song(song.title, song.artist, song.cover, song.lyrics, Boolean.parseBoolean(words[1]),
                 Long.parseLong(words[2]), Long.parseLong(words[3]), Boolean.parseBoolean(words[4]), Boolean.parseBoolean(words[5]),
@@ -163,17 +183,6 @@ public final class Music {
             case "problem" -> AreteUi.LOG.info("Music: {}", words[1]);
             default -> {
             }
-        }
-    }
-
-    /** From a file that the player put there: `artist - title.lrc`. */
-    private static Lyrics lyrics(String title, String artist) {
-        try {
-            Path file = LYRICS.resolve((artist + " - " + title).replaceAll("[\\\\/:*?\"<>|]", "_") + ".lrc");
-            return Files.isRegularFile(file) ? Lyrics.parse(Files.readString(file)) : null;
-        } catch (IOException | RuntimeException e) {
-            AreteUi.LOG.warn("Could not read the lyrics of {}", title, e);
-            return null;
         }
     }
 

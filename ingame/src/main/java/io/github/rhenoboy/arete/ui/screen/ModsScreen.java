@@ -494,6 +494,10 @@ public class ModsScreen extends Screen {
                     canvas.pill(-51 + i * 37, -14, 28, 28, i == 0 ? Look.TEXT : Look.TEXT_SOFT);
                 }
             }
+            case "lyrics" -> {
+                canvas.text("la la la", 0, 4, 32, Letters.WIDE, Look.TEXT, Canvas.Align.CENTER);
+                canvas.pill(-5, -34, 10, 10, Look.GOLD);
+            }
             case "round" -> {
                 canvas.pill(-62, -34, 124, 30, Look.GOLD);
                 canvas.pill(-62, 4, 59, 30, Look.GLASS);
