@@ -54,7 +54,7 @@ public final class Player {
         if (skin == null) {
             skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
         }
-        return skin.get();
+        return io.github.rhenoboy.arete.ui.wear.Skins.own(skin.get());
     }
 
     /** Raises a hand. */
