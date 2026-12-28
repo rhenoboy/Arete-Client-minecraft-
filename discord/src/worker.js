@@ -325,9 +325,12 @@ async function ideas({ pathname, searchParams }, env) {
       const channel = findChannels(channels).ideas;
       if (action === 'server') {
         const { ask, log } = findChannels(channels);
-        const { roles } = await discord.get(`/guilds/${id}`);
+        const { roles, owner_id: owner } = await discord.get(`/guilds/${id}`);
+        // Whether the live connection still hears who comes online, and since when
+        const { status, since } = await askLive(env, `/stats?user=${owner}`) ?? {};
+        const numbers = channels.filter((c) => c.type === 2 && /\d/.test(c.name)).map((c) => c.name);
         const said = ask ? await discord.get(`/channels/${ask.id}/messages?limit=5`) : [];
-        return Response.json({ look: log?.topic, ask: ask?.name, panel: said.some((m) => m.author.id === app.id), role: roles.some((r) => sameName(r.name, WRITER.name)), ...await askLive(env, '/tags') });
+        return Response.json({ numbers, owner: status, since, look: log?.topic, ask: ask?.name, panel: said.some((m) => m.author.id === app.id), role: roles.some((r) => sameName(r.name, WRITER.name)), ...await askLive(env, '/tags') });
       }
       if (channel && answers) return say(await answerIdea(discord, { channelId: channel.id, id: time, guildId: id, botId: app.id, state, words: answers.slice(0, 600) }));
       if (channel) fresh.push(...readIdeas(await discord.get(`/channels/${channel.id}/messages?limit=100`), app.id).filter((one) => one.time > seen));
