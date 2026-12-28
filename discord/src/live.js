@@ -58,7 +58,7 @@ export class Live {
       this.setFact(name, 1); // first, so that it is never there twice
       try {
         const bytes = await filesFrom(this.env).video(VIDEO);
-        const { id } = await new Discord(this.env, { requests: 2, seconds: 50 }).send(channelId, videoMessage(), {}, [{ name: VIDEO, bytes, type: 'video/mp4' }]);
+        const { id } = await new Discord(this.env, { requests: 2, seconds: 50 }).send(channelId, videoMessage(), { parse: ['everyone'] }, [{ name: VIDEO, bytes, type: 'video/mp4' }]);
         return Response.json({ id });
       } catch (error) {
         // Discord said no, so it is not there. Without an answer nobody knows

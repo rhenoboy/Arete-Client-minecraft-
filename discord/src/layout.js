@@ -185,6 +185,7 @@ export const videoMessage = () => message(
   { type: 12, items: [{ media: { url: `attachment://${VIDEO}` }, description: 'A short film about Arete, with real Minecraft worlds' }] },
   text(`**It comes out <t:${Date.parse(LAUNCH) / 1000}:R>**\n<t:${Date.parse(LAUNCH) / 1000}:F>. Free, for Windows.`),
   row(link('See the website', WEBSITE)),
+  text('-# @everyone'),
 );
 
 export const bannerFile = (key) => `banner-${key}.gif`;

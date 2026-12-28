@@ -110,6 +110,7 @@ test('the video is posted once, and again only when Discord refused it', async (
   assert.deepEqual(await ask(), {});
   assert.equal(world.messages.length, 1);
   assert.ok(world.uploads[0].bytes.length < 10 * 1024 * 1024, 'Discord takes 10 MB');
+  assert.deepEqual(world.messages[0].allowed_mentions, { parse: ['everyone'] });
   assert.match(JSON.stringify(world.messages[0].components), /attachment:.*coming-soon\.mp4.*See the website/);
   assert.deepEqual(world.refused, []);
 });
