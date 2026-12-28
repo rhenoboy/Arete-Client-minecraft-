@@ -1,0 +1,19 @@
+name: Early access
+
+# The installer for testers. It stays in this run and never becomes a release: release.sh only
+# takes installers from the "Windows build" workflow. It reads the mod list of the branch
+# "early-access", so a new test version of a mod only has to be put there.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/early-access.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/windows.yml
+    with:
+      early_access: true

@@ -22,10 +22,10 @@ use crate::components::{
 use crate::hooks::{
     BROWSE_PAGE_SIZE, BrowserUiState, bundle_overrides_map, bundles_with_status_items,
     category_list, cluster_content_items, content_type_for_slug, pick_version_metadata,
-    search_items, search_pending, search_total, settled_or_loading, use_browser_compat,
-    use_browser_state_store, use_browser_type, use_bundle_overrides, use_bundles_with_status,
-    use_cluster_content, use_clusters, use_debounced, use_package_categories, use_package_search,
-    use_versions, use_view_state, versions_metadata,
+    query_error, search_items, search_pending, search_total, settled_or_loading,
+    use_browser_compat, use_browser_state_store, use_browser_type, use_bundle_overrides,
+    use_bundles_with_status, use_cluster_content, use_clusters, use_debounced,
+    use_package_categories, use_package_search, use_versions, use_view_state, versions_metadata,
 };
 use crate::hooks::{SearchOverride, use_cluster};
 use crate::i18n::{t, tf};
@@ -229,15 +229,15 @@ impl Component for BrowserBody {
         let state_key = state_key(cluster_id, &package_type, self.pick_cluster);
         let saved = store.peek().get(&state_key).cloned().unwrap_or_default();
 
-        let query = use_state(|| saved.query.clone());
+        let mut query = use_state(|| saved.query.clone());
         let mut provider = use_state(|| saved.provider);
         let view_mode = use_view_state(&format!("browser.{package_type}")).layout;
         let compatible_only = use_browser_compat();
-        let selected_categories = use_state(|| saved.categories.clone());
+        let mut selected_categories = use_state(|| saved.categories.clone());
         let sort = use_state(|| saved.sort);
-        let loader = use_state(|| saved.loader);
-        let side = use_state(|| saved.side);
-        let search_override = use_state(|| saved.search_override.clone());
+        let mut loader = use_state(|| saved.loader);
+        let mut side = use_state(|| saved.side);
+        let mut search_override = use_state(|| saved.search_override.clone());
         let page = use_state(|| saved.page);
 
         {
@@ -266,6 +266,12 @@ impl Component for BrowserBody {
 
         let cluster = use_cluster(cluster_id);
         let compat = *compatible_only.read();
+        // Every site has its own categories so one picked on the other finds nothing and can't be seen
+        let mut categories_from = use_state(|| saved.provider);
+        if *categories_from.peek() != *provider.read() {
+            categories_from.set(*provider.peek());
+            selected_categories.set(Vec::new());
+        }
         let cats = selected_categories.read().clone();
 
         let targets_cluster = content_type != ContentType::Modpack;
@@ -439,7 +445,38 @@ impl Component for BrowserBody {
                 }),
             }
         } else {
-            sa.children([empty_state().into_element()])
+            let empty = if query_error(&search).is_some() {
+                empty_state(
+                    t("oneclient.browser.index.failed"),
+                    Some((
+                        t("oneclient.common.retry"),
+                        (move |()| search.invalidate()).into(),
+                    )),
+                )
+            } else {
+                let filtered = !debounced_query.read().trim().is_empty()
+                    || !cats.is_empty()
+                    || picked_loader.is_some()
+                    || picked_side.is_some()
+                    || overridden.is_some();
+                empty_state(
+                    t("oneclient.browser.index.no_results"),
+                    filtered.then(|| {
+                        (
+                            t("oneclient.browser.index.clear_filters"),
+                            (move |()| {
+                                query.set(String::new());
+                                selected_categories.set(Vec::new());
+                                loader.set(None);
+                                side.set(None);
+                                search_override.set(None);
+                            })
+                            .into(),
+                        )
+                    }),
+                )
+            };
+            sa.children([empty.into_element()])
         }
         .into_element();
 

@@ -604,15 +604,25 @@ fn downloads_row(downloads: u64) -> impl IntoElement {
         )
 }
 
-pub(super) fn empty_state() -> impl IntoElement {
+pub(super) fn empty_state(
+    text: &'static str,
+    action: Option<(&'static str, EventHandler<()>)>,
+) -> impl IntoElement {
     rect()
         .width(Size::fill())
         .height(Size::fill())
         .center()
+        .spacing(14.)
         .child(
             label()
-                .text(t("oneclient.browser.index.no_results"))
+                .text(text)
                 .font_size(text_size(14.))
                 .color(colors::fg_secondary()),
         )
+        .maybe_child(action.map(|(text, on_press)| {
+            Button::new()
+                .secondary()
+                .on_press(move |_| on_press.call(()))
+                .text(text)
+        }))
 }

@@ -6,19 +6,24 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 | What | How |
 |---|---|
 | Build the server | An empty server is built within a few minutes after the bot is added: roles, channels, messages, pings and AutoMod from [`src/layout.js`](src/layout.js). The owner can type `/setup` to add what is missing later. Nothing is ever deleted |
-| Welcome | Discord's own welcome messages, in `#general` |
+| Welcome | Everyone who joins gets a card in `#new-members` ([`src/hello.js`](src/hello.js)) with a Minecraft picture, their own face and a button to wave. Not in a raid, and not again for who comes back within 30 days. Discord's own welcome messages are off |
 | Pings | Buttons in `#pings` turn the release and news pings on and off |
-| Bug reports | Buttons in `#bug-reports` open a form. Every report gets its own thread, and the team sets how far it is |
+| Bug reports and ideas | Buttons in `#bug-reports` and `#ideas` open a form. Everything that is sent in gets its own thread, and the team sets how far it is. Everyone has one vote for an idea |
+| AI helper | Answers questions in `#ask-arete`, only from `src/knowledge.js`, on Cloudflare's free models. Something new in Arete has to be written there too |
+| Shakespeare | A role for good ideas. Wear the tag of the server for a day, apply with the button in `#ideas`, the AI gives an opinion and the team decides |
+| Sneak peeks | Posts what is in the folder `peek/` of one commit in `#sneak-peeks`: `post.json` with a title, words and pictures. Such a commit does not go to main |
 | Profile | The bot has its own role with a color (and the logo, when the server may have role icons), a moving banner and a text about Arete. All from `src/layout.js` |
 | Support | Buttons in `#help` open a form, and then a private channel with the team. There are quick answers too. Closing it deletes the channel and sends the conversation as a PDF to the person and to `#ticket-logs` |
-| Admin panel | Buttons in `#admin-panel`, only for the team: news, events (needs the permission Create Events), members, channels, tickets, stats, and an emergency lock. Adding someone to the team needs an administrator. Changes are written in `#bot-log` |
+| Admin panel | Buttons in `#admin-panel`, only for the team: news, events (needs the permission Create Events), members, roles, channels, tickets, stats, and an emergency lock. Adding someone to the team needs an administrator. Nobody can give a role that is not below their own, and roles that can do harm are only for the owner. Changes are written in `#bot-log` |
 | Status | The bot's profile shows how many people have Arete open (binding `PLAYERS`, the service of the party), else how often the installer was downloaded, else the slogan |
 | Stats | Messages, voice time and emoji of the last 30 days, of everyone or of one member. Only ids and counts are kept, not what people write |
 | Numbers | Locked voice channels at the top show the members, who is online and who is in voice. Discord allows a new name about every 5 minutes |
 | Protection | AutoMod stops spam, scams, invites and mass pings. Whoever types in `#dont-type-here` or floods the chat is muted. When 10 people join within 2 minutes, the invites are paused for an hour |
 | Community | When the owner turns Community on, the bot fills in the channels, the welcome screen and the rules |
 | New versions | Looks at the GitHub releases every 5 minutes and posts new ones in `#releases` |
-| Coming soon | As long as `OUT` in `src/layout.js` is false, the server says that Arete is not out yet and no release is posted. On the day itself: make it true and raise `LOOK`. The bot makes the event that counts down to `LAUNCH` once, as soon as its role has Create Events, and moves it when `LAUNCH` changes |
+| Coming soon | As long as `OUT` in `src/layout.js` is false, the server says that Arete is not out yet and no release is posted. On the day itself: make it true and raise `LOOK`. When its role has Create Events, the bot makes two events: "Arete is coming soon" runs until `LAUNCH`, and "Arete is out" starts then. They move when `LAUNCH` changes. As long as `OUT` is false the second one never starts: the bot moves it on by 15 minutes each time |
+| Video | As long as `OUT` is false, the bot posts `VIDEO` once in `#announcements`, with the time of the launch |
+| Early access | Whoever gets the role gets a DM with the newest early version, and `/early-access` sends it again. The owner puts versions in through the admin panel. They are in the Durable Object, and a link works for one person and one hour |
 | `/download` | The newest public version |
 
 Discord calls the bot when something happens, and one Durable Object ([`src/live.js`](src/live.js)) stays connected
@@ -34,7 +39,7 @@ there is no room for a second one. When it is not connected, the bot looks every
 3. Open the address of the Worker once. That connects it to Discord and shows the link to add the bot to a server.
 
 The bot asks for exactly the permissions in `P` in `src/layout.js`, not for Administrator. It turns on
-**Message Content** and **Presence** for itself, for the PDF, the stats and the numbers. It only builds servers of its owner.
+**Message Content**, **Presence** and **Server Members** for itself, for the PDF, the stats, the numbers and early access. It only builds servers of its owner.
 
 ## Change it
 

@@ -1,12 +1,17 @@
 use std::cell::Cell;
 
 use cargo_packager_updater::Update;
-use oneclient_cli::update::{can_self_update, check_for_update};
+use cargo_packager_updater::semver::Version;
+use oneclient_cli::update::{UPDATER_PUBKEY, can_self_update, check_for_update};
 use oneclient_events::{Choice, EventBus, Prompt};
+use oneclient_net::{NetConfig, RequestClient};
 use uuid::Uuid;
 
-use crate::constants::RELEASES_URL;
+use crate::constants::{EARLY_ACCESS, RELEASES_URL};
 use crate::i18n::{t, tf};
+
+/// The file players download, under this name in every release
+const INSTALLER: &str = "Arete-Client-Setup.exe";
 
 pub const UPDATE_CHOICE_INSTALL: &str = "update.install";
 
@@ -30,7 +35,13 @@ const PROGRESS_STEP: u64 = 256 * 1024;
 
 pub fn spawn_update_check(auto_install: bool, events: EventBus) {
     tokio::spawn(async move {
-        if let Err(err) = run_check(auto_install, events).await {
+        // Without a signing key nothing can install itself, so players only hear about it
+        let result = if UPDATER_PUBKEY.is_empty() {
+            tell_about_newer_release(&events).await
+        } else {
+            run_check(auto_install, events).await
+        };
+        if let Err(err) = result {
             tracing::warn!("update check failed: {err:#}");
         }
     });
@@ -74,6 +85,59 @@ async fn run_simulated_update() -> anyhow::Result<()> {
     );
 
     Ok(())
+}
+
+async fn tell_about_newer_release(events: &EventBus) -> anyhow::Result<()> {
+    if std::env::var_os("ARETE_DISABLE_AUTOUPDATE").is_some_and(|val| val == "1") {
+        return Ok(());
+    }
+
+    // Its own client: this also runs when the launcher could not start, to offer a repaired version
+    let client = RequestClient::new(NetConfig::default())?;
+    let current = env!("CARGO_PKG_VERSION").parse()?;
+    if let Some(version) = newer_release(&client, RELEASES_URL, &current, EARLY_ACCESS).await? {
+        tracing::info!("newer release available: {version}");
+        events
+            .notify(t("oneclient.updater.available.title"))
+            .body(tf("oneclient.updater.newer.body", &[&version]))
+            .link(RELEASES_URL)
+            .send();
+    }
+    Ok(())
+}
+
+/// GitHub sends the address of the latest release on to the page of its tag, so the version can be
+/// read from there without the API and its limit per hour
+async fn newer_release(
+    client: &RequestClient,
+    latest_url: &str,
+    current: &Version,
+    early_access: bool,
+) -> anyhow::Result<Option<Version>> {
+    let request = client.http().get(latest_url).build()?;
+    let mut page = client
+        .send(request)
+        .await?
+        .error_for_status()?
+        .url()
+        .clone();
+
+    let path = page.path().to_owned();
+    let Some((releases, tag)) = path.rsplit_once("/tag/") else {
+        return Ok(None);
+    };
+    let Ok(latest) = tag.strip_prefix('v').unwrap_or(tag).parse::<Version>() else {
+        return Ok(None);
+    };
+    if latest < *current || (latest == *current && !early_access) {
+        return Ok(None);
+    }
+
+    // A release can be announced a while before its installer is there
+    page.set_path(&format!("{releases}/download/{tag}/{INSTALLER}"));
+    let request = client.http().head(page).build()?;
+    let installer = client.send(request).await?;
+    Ok(installer.status().is_success().then_some(latest))
 }
 
 async fn run_check(auto_install: bool, events: EventBus) -> anyhow::Result<()> {
@@ -283,6 +347,8 @@ fn install(update: &Update, bytes: Vec<u8>) -> anyhow::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::{Read, Write};
+
     use super::*;
 
     #[cfg(windows)]
@@ -312,5 +378,76 @@ mod tests {
         assert!(!leftover.exists());
         assert!(unrelated.exists());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Answers like GitHub does: the latest release is a redirect to its tag
+    fn github(target: &str, installer: bool) -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let target = target.to_owned();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut request = [0u8; 4096];
+                let read = stream.read(&mut request).unwrap();
+                let request = String::from_utf8_lossy(&request[..read]).into_owned();
+                let file = format!(
+                    "HEAD {} ",
+                    target.replace("/tag/", "/download/") + "/" + INSTALLER
+                );
+                let reply = if request.starts_with("GET /releases/latest ") {
+                    format!("302 Found\r\nLocation: {target}")
+                } else if request.starts_with("GET /releases")
+                    || (installer && request.starts_with(&file))
+                {
+                    "200 OK".to_owned()
+                } else {
+                    "404 Not Found".to_owned()
+                };
+                write!(
+                    stream,
+                    "HTTP/1.1 {reply}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                )
+                .unwrap();
+            }
+        });
+        format!("http://{address}/releases/latest")
+    }
+
+    async fn check(target: &str, installer: bool, early_access: bool) -> Option<String> {
+        let client = RequestClient::new(NetConfig::default()).unwrap();
+        let url = github(target, installer);
+        newer_release(&client, &url, &Version::new(0, 1, 0), early_access)
+            .await
+            .unwrap()
+            .map(|version| version.to_string())
+    }
+
+    #[tokio::test]
+    async fn only_a_newer_release_is_reported() {
+        for (tag, expected) in [
+            ("v0.1.1", Some("0.1.1")),
+            ("v0.10.0", Some("0.10.0")),
+            ("v0.1.0", None),
+            ("v0.0.9", None),
+            ("test-build", None),
+        ] {
+            let found = check(&format!("/releases/tag/{tag}"), true, false).await;
+            assert_eq!(found.as_deref(), expected, "{tag}");
+        }
+        assert_eq!(check("/releases", true, false).await, None);
+    }
+
+    #[tokio::test]
+    async fn early_access_hears_about_the_release_with_its_own_version() {
+        let same = "/releases/tag/v0.1.0";
+        assert_eq!(check(same, true, true).await.as_deref(), Some("0.1.0"));
+        assert_eq!(check("/releases/tag/v0.0.9", true, true).await, None);
+    }
+
+    #[tokio::test]
+    async fn a_release_without_its_installer_is_not_reported_yet() {
+        assert_eq!(check("/releases/tag/v0.1.1", false, false).await, None);
+        assert_eq!(check("/releases/tag/v0.1.0", false, true).await, None);
     }
 }

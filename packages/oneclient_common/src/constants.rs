@@ -29,10 +29,10 @@ pub const MCLOGS_API_URL: &str = "https://api.mclo.gs/1";
 pub const SKYCLIENT_BASE_URL: &str =
     "https://raw.githubusercontent.com/SkyblockClient/SkyblockClient-REPO/refs/heads/main/v1";
 /// Our own mod lists and version cards, the `data` folder of the repository. A test build can
-/// point this at a local server
+/// point this at a local server, and the early access build at the branch with the test versions
 pub const META_URL_BASE: &str = match option_env!("ARETE_META_URL_BASE") {
-    Some(url) => url,
-    None => "https://raw.githubusercontent.com/rhenoboy/Arete-Client-minecraft-/main/data",
+    Some(url) if !url.is_empty() => url,
+    _ => "https://raw.githubusercontent.com/rhenoboy/Arete-Client-minecraft-/main/data",
 };
 pub const TOS_URL: &str = "https://polyfrost.org/legal/terms";
 pub const PRIVACY_URL: &str = "https://polyfrost.org/legal/privacy";

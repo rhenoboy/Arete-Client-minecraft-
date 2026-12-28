@@ -24,8 +24,9 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       id: BOT, name: 'Arete Client', owner: { id: OWNER }, team: null, interactions_endpoint_url: null, flags: 1 << 23,
       verify_key: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex'),
     },
+    joined: {},
     guild: { id: GUILD, name: 'Arete test', owner_id: OWNER, features: ['BANNER', 'ENHANCED_ROLE_COLORS'], banner: null, system_channel_id: null, system_channel_flags: 1 },
-    roles: [role(GUILD, '@everyone', (1n << 17n) | (1n << 20n) | (1n << 10n) | (1n << 11n)), role(BOT_ROLE, 'Arete Client', allowed)],
+    roles: [role(GUILD, '@everyone', (1n << 17n) | (1n << 20n) | (1n << 10n) | (1n << 11n)), { ...role(BOT_ROLE, 'Arete Client', allowed), managed: true }],
     channels: [], messages: [], rules: [], threads: [], replies: [], commands: [], requests: [], refused: [], releases: [], emojis: [], events: [],
     members: { [OWNER]: [], [PLAYER]: [], [HELPER]: [], [BOT]: [BOT_ROLE] },
     timeouts: {}, incidents: {}, files: {}, uploads: [], closedDms: new Set(), slowDown: 0,
@@ -128,7 +129,14 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       if (p[2] === 'scheduled-events') {
         if (method === 'GET') return [200, world.events];
         if (!world.mayMakeEvents) return [403, { code: 50013, message: 'Missing Permissions' }];
-        if (method === 'PATCH') return [200, Object.assign(world.events.find((e) => e.id === p[3]), body)];
+        if (method === 'PATCH') {
+          const event = world.events.find((e) => e.id === p[3]);
+          if (body.scheduled_start_time && (event.status !== 1 || Date.parse(body.scheduled_start_time) <= Date.now())) return refuse('start of an event');
+          if (body.status && ![[1, 2], [2, 3], [1, 4]].some(([from, to]) => event.status === from && body.status === to)) return refuse('status of an event');
+          const next = { ...event, ...body };
+          if (Date.parse(next.scheduled_end_time) <= Date.parse(next.scheduled_start_time)) return refuse('end of an event');
+          return [200, Object.assign(event, body)];
+        }
         if (Date.parse(body.scheduled_start_time) <= Date.now() || body.scheduled_end_time <= body.scheduled_start_time) return refuse('event time');
         if (body.name.length > 100 || body.entity_metadata.location.length > 100 || !body.image.startsWith('data:image/jpeg;base64,/9j/')) return refuse('event');
         world.events.push({ ...body, id: id(), status: 1, creator_id: BOT });
@@ -136,17 +144,25 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       }
       if (p[2] === 'roles') {
         if (method === 'GET') return [200, world.roles];
+        if (body.icon && !body.icon.startsWith?.('data:image/png;base64,iVBOR')) return refuse('role icon');
         if (method === 'POST' && BigInt(body.permissions) & ~allowed) return refuse(`role ${body.name}`);
         if (method === 'POST') {
-          // New roles come at the bottom, under the one of the bot
-          world.roles.push({ ...body, id: id(), position: 0.5 });
+          // New roles come at the bottom, and all others move up
+          for (const one of world.roles.slice(1)) one.position += 1;
+          world.roles.push({ ...body, id: String((BigInt(Date.now() - 1420070400000) << 22n) + BigInt(id())), position: 1 });
           return [200, world.roles.at(-1)];
         }
-        const found = world.roles.find((r) => r.id === p[3]);
-        if (body.colors) {
-          found.colors = body.colors;
-          return [200, found];
+        if (!p[3]) {
+          for (const { id: rid, position } of body) {
+            const moved = world.roles.find((r) => r.id === rid);
+            if (moved.position >= world.roles.find((r) => r.id === BOT_ROLE).position) return refuse(`move ${moved.name}`);
+            moved.position = position;
+          }
+          return [200, world.roles];
         }
+        const found = world.roles.find((r) => r.id === p[3]);
+        if (body.icon && !world.guild.features.includes('ROLE_ICONS')) return refuse('role icon');
+        if (body.colors || body.icon) return [200, Object.assign(found, body)];
         if ((BigInt(body.permissions) ^ BigInt(found.permissions)) & ~allowed) return refuse(`change ${found.name}`);
         found.permissions = body.permissions;
         return [200, found];
@@ -164,6 +180,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         return [201, world.channels.at(-1)];
       }
       if (p[2] === 'members') {
+        if (!p[3]) return [200, Object.entries(world.members).map(([mid, roles]) => ({ user: { id: mid, bot: mid === BOT, primary_guild: world.tags?.[mid] ?? null }, roles, joined_at: world.joined[mid] ?? '2026-01-01T00:00:00Z' }))];
         if (p[4] === 'roles') {
           world.members[p[3]] = world.members[p[3]].filter((r) => r !== p[5]);
           if (method === 'PUT') world.members[p[3]].push(p[5]);
@@ -199,8 +216,14 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         world.threads.push({ ...body, id: p[3], parent_id: p[1], members: [] });
         return [201, world.threads.at(-1)];
       }
+      if (p[2] === 'typing') return [204];
+      if (p[4] === 'reactions') {
+        world.reactions = [...(world.reactions ?? []), decodeURIComponent(p[5])];
+        return [204];
+      }
       if (p[2] === 'messages') {
         // Newest first, like the real one, and empty without the right to read them
+        if (method === 'GET' && p[3]) return [200, world.messages.find((m) => m.id === p[3])];
         if (method === 'GET') {
           const may = world.app.flags & (1 << 19);
           const all = world.messages.filter((m) => m.channel_id === p[1]).reverse();
@@ -285,7 +308,9 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
     const team = world.roles.find((r) => r.name === 'Team');
     return world.members[who].includes(team?.id) ? team.permissions : '0';
   };
-  const interact = (type, who, channelId, data, message) => deliver({
+  const interact = (type, who, channelId, data, message) => deliver(channelId === 'dm' ? {
+    type, data, message, id: id(), token: 'tok', application_id: BOT, channel: { id: `dm-${who}` }, user: { id: who, username: 'player' },
+  } : {
     type, data, message, id: id(), token: 'tok', application_id: BOT, guild_id: GUILD, channel: { id: channelId, name: world.channels.find((c) => c.id === channelId)?.name },
     member: { user: { id: who, username: who === OWNER ? 'owner' : 'player' }, roles: world.members[who], permissions: powerOf(who) },
   }).then((r) => r.json());
