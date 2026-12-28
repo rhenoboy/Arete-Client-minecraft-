@@ -5,7 +5,7 @@
 import { OutOfTime, allowIntents } from './discord.js';
 import { RELEASE_PAGE } from './releases.js';
 import {
-  ABOUT, BOT_ROLE, CATEGORIES, CATEGORY, FOUNDER, LOOK, OUT, P, PANELS, ROLES, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
+  ABOUT, BOOSTER_ROLE, BOT_ROLE, CATEGORIES, CATEGORY, EXTRA_ROLES, FOUNDER, LOOK, OUT, P, PANELS, ROLES, ROLE_ORDER, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
 } from './layout.js';
 
 const REASON = 'Arete setup';
@@ -38,6 +38,10 @@ const isBare = (name) => !/\p{Extended_Pictographic}/u.test(name);
 const roleBody = (spec, guild) => ({
   name: spec.name, permissions: String(spec.permissions ?? 0n), hoist: spec.hoist ?? false, colors: colorsOf(spec, guild),
 });
+
+// With the same position, the oldest role is the highest
+export const byRank = (a, b) => b.position - a.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1);
+export const bornAt = (id) => Number((BigInt(id) >> 22n) + 1420070400000n);
 
 const LOG = CATEGORIES.flatMap((c) => c.channels).find((c) => c.key === 'log');
 const isSpec = (channel, spec) => channel.type === (spec.type ?? TEXT_CHANNEL)
@@ -113,8 +117,7 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     for (const [key, spec] of Object.entries(ROLES)) {
       let role = guild.roles.find((r) => sameName(r.name, spec.name));
       if (!role) {
-        role = await discord.post(`${base}/roles`, roleBody(spec, guild), REASON);
-        done.push(`role ${spec.name}`);
+        role = await makeRole(spec);
       } else if (old) await recolor(role, spec);
       roles[key] = role.id;
     }
@@ -224,8 +227,7 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     // Last, because this role is the sign that everything above is there
     let founder = guild.roles.find((r) => sameName(r.name, FOUNDER.name));
     if (!founder) {
-      founder = await discord.post(`${base}/roles`, roleBody(FOUNDER, guild), REASON);
-      done.push(`role ${FOUNDER.name}`);
+      founder = await makeRole(FOUNDER);
       await discord.put(`${base}/members/${guild.owner_id}/roles/${founder.id}`, undefined, REASON);
     } else if (old) await recolor(founder, FOUNDER);
     if (found.log.topic !== lookTopic(LOG.topic, guild)) await dress();
@@ -236,16 +238,32 @@ export async function buildServer(discord, { guild, channels, app, origin, files
 
     // The bot's own name and profile. What does not work here is not worth stopping for
     async function dress() {
-      let role = guild.roles.find((r) => sameName(r.name, BOT_ROLE.name));
-      if (!role) {
-        await attempt(`role ${BOT_ROLE.name}`, async () => {
-          const icon = guild.features.includes('ROLE_ICONS') ? { icon: await files.picture(BOT_ROLE.icon) } : {};
-          role = await discord.post(`${base}/roles`, { ...roleBody(BOT_ROLE, guild), ...icon }, REASON);
-          await discord.put(`${base}/members/${app.id}/roles/${role.id}`, undefined, REASON);
-        });
-      } else await recolor(role, BOT_ROLE);
+      const role = guild.roles.find((r) => sameName(r.name, BOT_ROLE.name));
+      if (!role) await attempt('the bot has its role', async () => discord.put(`${base}/members/${app.id}/roles/${(await makeRole(BOT_ROLE)).id}`, undefined, REASON));
+      else await recolor(role, BOT_ROLE);
+      for (const spec of EXTRA_ROLES) {
+        if (!guild.roles.some((r) => sameName(r.name, spec.name))) await attempt(`role ${spec.name}`, () => makeRole(spec), false);
+      }
+      const booster = guild.roles.find((r) => r.tags && 'premium_subscriber' in r.tags);
+      // Only when nobody has chosen a color or an icon for it yet
+      if (booster && !booster.icon && [0, 0xf47fff].includes(booster.colors?.primary_color ?? 0)) await recolor(booster, BOOSTER_ROLE);
+      await attempt('order of the roles', sortRoles, false);
       await attempt('profile banner', async () => discord.patch('/users/@me', { banner: await files.picture('profile.gif') }));
       if (app.description !== ABOUT()) await attempt('about me', () => discord.patch('/applications/@me', { description: ABOUT() }));
+    }
+
+    // Only trades places between the roles of this bot, right after it made one. Later the order is up to people
+    async function sortRoles() {
+      const now = (await discord.get(`${base}/roles`)).sort(byRank);
+      const ours = (r) => ROLE_ORDER.findIndex((name) => sameName(name, r.name));
+      if (!now.some((r) => ours(r) >= 0 && Date.now() - bornAt(r.id) < 3_600_000)) return;
+      const top = now.findIndex((r) => me.roles.includes(r.id) && r.managed);
+      const below = now.slice(top + 1).filter((r) => r.id !== guild.id);
+      const sorted = below.filter((r) => ours(r) >= 0).sort((a, b) => ours(a) - ours(b));
+      const wanted = below.map((r) => (ours(r) >= 0 ? sorted.shift() : r));
+      if (top < 0 || wanted.every((r, i) => r === below[i])) return;
+      await discord.patch(`${base}/roles`, wanted.map(({ id }, i) => ({ id, position: wanted.length - i })), REASON);
+      done.push('order of the roles');
     }
 
     async function settings() {
@@ -280,10 +298,22 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     return attempt(`#${changes.name}`, () => discord.patch(`/channels/${channel.id}`, changes, REASON));
   }
 
+  // Pictures behind a name are only for servers with enough boosts
+  async function iconOf({ icon }) {
+    return icon && guild.features.includes('ROLE_ICONS') ? { icon: await files.picture(icon) } : {};
+  }
+
+  async function makeRole(spec) {
+    const role = await discord.post(`/guilds/${guild.id}/roles`, { ...roleBody(spec, guild), ...await iconOf(spec) }, REASON);
+    done.push(`role ${spec.name}`);
+    return role;
+  }
+
   async function recolor(role, spec) {
     const colors = colorsOf(spec, guild);
-    if (role.colors?.primary_color === colors.primary_color && (role.colors.secondary_color ?? null) === colors.secondary_color) return;
-    await attempt(`color of ${spec.name}`, () => discord.patch(`/guilds/${guild.id}/roles/${role.id}`, { colors }, REASON));
+    const same = role.colors?.primary_color === colors.primary_color && (role.colors.secondary_color ?? null) === colors.secondary_color;
+    const change = { ...(same ? {} : { colors }), ...(role.icon || role.unicode_emoji ? {} : await iconOf(spec)) };
+    if (Object.keys(change).length) await attempt(`look of ${spec.name}`, () => discord.patch(`/guilds/${guild.id}/roles/${role.id}`, change, REASON));
   }
 
   // The app has its own emoji, which work in every server. Without them the messages are still fine.
@@ -302,10 +332,10 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     return icons;
   }
 
-  async function attempt(name, action) {
+  async function attempt(name, action, tell = true) {
     try {
       await action();
-      done.push(name);
+      if (tell) done.push(name);
     } catch (error) {
       if (error instanceof OutOfTime) throw error;
       problems.push(`${name}: ${error.message}`);

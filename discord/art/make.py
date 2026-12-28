@@ -255,10 +255,30 @@ def profile():
         raise SystemExit("ffmpeg could not write the profile")
 
 
+# The icon behind the name of a role: a round one like the logo, in the color of the role. Drawn on 100 by 100
+ROLE_ICONS = {
+    "founder": ("#F4B942", "#FF8A4C", '<path d="M25 69 L20 36 L37 48 L50 27 L63 48 L80 36 L75 69 Z"/>'),
+    "artist": ("#9B7BE8", "#CDB2FF", '<g transform="rotate(45 50 50)"><path d="M50 8 C60 20 63 27 63 36 C63 43 60 47 57 50 L43 50 C40 47 37 43 37 36 C37 27 40 20 50 8Z"/><path d="M50 65 L50 86" stroke-width="17"/></g>'),
+    "team": ("#4F9BE8", "#9FDCF7", '<path d="M50 23 L74 32 L74 50 C74 65 63 75 50 80 C37 75 26 65 26 50 L26 32 Z"/>'),
+    "creator": ("#5FAE4E", "#BFE07A", '<path d="M38 28 L74 50 L38 72 Z"/>'),
+    "bughunter": ("#E0584F", "#FF9E7A", '<ellipse cx="50" cy="56" rx="15" ry="20" stroke-width="4"/><g fill="none" stroke-width="7"><path d="M42 32 L35 22 M58 32 L65 22 M36 46 L23 38 M64 46 L77 38 M34 58 L20 58 M66 58 L80 58 M37 69 L25 78 M63 69 L75 78"/></g>'),
+    "early": ("#2FB8A6", "#A5EBCB", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
+    "booster": ("#AEBBD0", "#F4F7FC", '<path d="M35 31 L65 31 L79 47 L50 77 L21 47 Z"/>'),
+}
+
+
+def role_icons():
+    for name, (color, second, shape) in ROLE_ICONS.items():
+        svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="{color}"/><stop offset="1" stop-color="{second}"/></linearGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g)"/>
+            <g fill="#121214" stroke="#121214" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">{shape}</g></svg>'''
+        cairosvg.svg2png(bytestring=svg.encode(), output_width=128, output_height=128, write_to=str(PUBLIC / f"role-{name}.png"))
+
+
 def emoji():
     """The gold icons on the buttons, in one file: the bot may only do so many requests."""
     icons = {}
-    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "bugs", "channels", "crash", "event", "game", "help", "ideas", "launcher", "lock", "members", "mods", "numbers", "other", "releases", "signin")):
+    for file in (HERE / f"icons/{name}.svg" for name in ("announcements", "bugs", "channels", "crash", "event", "game", "help", "ideas", "launcher", "lock", "members", "mods", "numbers", "other", "releases", "signin", "tag")):
         image = Image.new("RGBA", (128, 128))
         drawing = icon(file.stem, GOLD, 116)
         image.paste(drawing, (6, 6), drawing)
@@ -274,4 +294,5 @@ if __name__ == "__main__":
         banner(banner_name)
     cover()
     profile()
+    role_icons()
     emoji()
