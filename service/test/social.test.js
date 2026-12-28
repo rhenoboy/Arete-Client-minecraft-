@@ -241,6 +241,31 @@ test("the server is forgotten when the leader's game stops", async () => {
   await two.until(() => two.state.party.server === "");
 });
 
+test("what you write reaches your party and nobody else", async () => {
+  const [one, two, stranger] = await games(3);
+  await together(one, two);
+  await befriend(one, stranger);
+  const heard = (game) => game.got.filter((message) => message.said).map((message) => message.said);
+  two.say("say", { text: "  hi\n\u00a7cthere \u{1F600} " });
+  await one.until(() => heard(one).length === 1);
+  await two.until(() => heard(two).length === 1);
+  assert.deepEqual(heard(one), [{ party: one.state.party.id, by: two.id, text: "hicthere \u{1F600}" }]);
+  assert.deepEqual(heard(stranger), []);
+
+  stranger.say("say", { text: "let me in" });
+  await stranger.no("no-party");
+  for (const text of ["", " \n ", 5, null, "a".repeat(201)]) {
+    two.say("say", { text });
+    await two.no("wrong");
+  }
+  for (let i = 0; i < 20; i++) {
+    one.say("say", { text: `${i}` });
+  }
+  await two.until(() => heard(two).length === 21);
+  one.say("say", { text: "one too many" });
+  await one.no("too-fast");
+});
+
 test("an invite that is refused or forgotten ends an empty party", async () => {
   const [one, two] = await games(2);
   await befriend(one, two);
