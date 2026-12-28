@@ -11,6 +11,11 @@ const INVITE_STAYS = 10 * MINUTE;
 const PARTY_WAITS = 3 * MINUTE;
 const LOGIN_WAITS = MINUTE;
 const MOST_ACTIONS = 40;
+const MOST_WEARS = 120;
+const MOST_NEAR = 100;
+const MOST_PIECES = 12;
+/** The name of a piece or an emote. The game knows what it looks like, so nobody can send a picture. */
+const NAME = /^[a-z_]{1,32}$/;
 
 /** Something the player asked for that can't be done. The game shows a sentence for each reason. */
 class No extends Error {}
@@ -20,10 +25,15 @@ class No extends Error {}
  * `{ text, signature }` with that nonce in the signed text, and from then on gets its whole `{ state }` after every change.
  *
  * What is kept: ids of players, who is friends with whom, and when someone was last here. No names and no addresses.
+ *
+ * Each game names the players it sees around it. When two games name each other, they get what the other wears and which
+ * emote they do. So nobody can ask from afar whether someone is here. All of this is kept with the connection only: it is
+ * gone as soon as the game stops.
  */
 export function social(mojangKeys) {
   return class Social extends DurableObject {
     #actions = new Map();
+    #wears = new Map();
 
     constructor(state, env) {
       super(state, env);
@@ -57,7 +67,8 @@ export function social(mojangKeys) {
       const nonce = crypto.randomUUID();
       this.ctx.acceptWebSocket(ours);
       ours.serializeAttachment({ nonce, since: Date.now() });
-      ours.send(JSON.stringify({ nonce }));
+      // `wear` says that this service knows what players wear, so that a newer game can also talk to an older one
+      ours.send(JSON.stringify({ nonce, wear: true }));
       await this.soon();
       return new Response(null, { status: 101, webSocket: theirs });
     }
@@ -80,7 +91,15 @@ export function social(mojangKeys) {
       }
       const touched = new Set([player]);
       try {
-        this.count(player);
+        if (message.do === "wear" || message.do === "near") {
+          if (this.count(this.#wears, player, MOST_WEARS)) {
+            this[message.do](socket, message);
+          }
+          return;
+        }
+        if (!this.count(this.#actions, player, MOST_ACTIONS)) {
+          throw new No("too-fast");
+        }
         this.ctx.storage.transactionSync(() => this.act(player, message, touched));
       } catch (e) {
         if (!(e instanceof No)) {
@@ -134,6 +153,7 @@ export function social(mojangKeys) {
       }
       socket.serializeAttachment({ replaced: true, since: 0 });
       this.#actions.delete(player);
+      this.#wears.delete(player);
       this.sql.exec("INSERT OR REPLACE INTO player VALUES (?, ?)", player, Date.now());
       this.tell(this.around(player));
       await this.soon();
@@ -156,13 +176,61 @@ export function social(mojangKeys) {
       return here;
     }
 
-    count(player) {
+    /** Whether the player may do one more thing this minute. */
+    count(counts, player, most) {
       const now = Date.now();
-      const counted = this.#actions.get(player);
+      const counted = counts.get(player);
       if (!counted || now - counted.since > MINUTE) {
-        this.#actions.set(player, { since: now, times: 1 });
-      } else if (++counted.times > MOST_ACTIONS) {
-        throw new No("too-fast");
+        counts.set(player, { since: now, times: 1 });
+        return true;
+      }
+      return ++counted.times <= most;
+    }
+
+    /** Keeps what the player wears and does, and passes it on to the players around. */
+    wear(socket, { pieces, emote }) {
+      if (!Array.isArray(pieces) || pieces.length > MOST_PIECES || !pieces.every(isName) || emote !== null && !isName(emote)) {
+        throw new No("wrong");
+      }
+      const self = { ...socket.deserializeAttachment(), wear: { pieces, emote } };
+      socket.serializeAttachment(self);
+      const text = JSON.stringify({ wear: { [self.player]: self.wear } });
+      this.eachNear(self, this.here(), (other) => other.send(text));
+    }
+
+    /** Keeps who the player sees, and lets those who are new and see the player too know what the other wears. */
+    near(socket, { players }) {
+      if (!Array.isArray(players) || players.length > MOST_NEAR || !players.every(isPlayer)) {
+        throw new No("wrong");
+      }
+      const before = socket.deserializeAttachment();
+      const self = { ...before, near: [...new Set(players)].filter((other) => other !== before.player) };
+      socket.serializeAttachment(self);
+      const found = {};
+      this.eachNear(self, this.here(), (other, { player, wear }) => {
+        if (before.near?.includes(player)) {
+          return;
+        }
+        if (wearsAny(wear)) {
+          found[player] = wear;
+        }
+        if (wearsAny(self.wear)) {
+          other.send(JSON.stringify({ wear: { [self.player]: self.wear } }));
+        }
+      });
+      if (Object.keys(found).length > 0) {
+        socket.send(JSON.stringify({ wear: found }));
+      }
+    }
+
+    /** Everyone that the player sees and who sees the player. */
+    eachNear({ player, near = [] }, here, then) {
+      for (const id of near) {
+        const socket = here.get(id);
+        const other = socket?.deserializeAttachment();
+        if (other?.near?.includes(player)) {
+          then(socket, other);
+        }
       }
     }
 
@@ -406,6 +474,14 @@ export function social(mojangKeys) {
       await this.soon();
     }
   };
+}
+
+function isName(name) {
+  return typeof name === "string" && NAME.test(name);
+}
+
+function wearsAny(wear) {
+  return wear !== undefined && (wear.pieces.length > 0 || wear.emote !== null);
 }
 
 /** The word that opens the voice call of a party. Only its members get it. */

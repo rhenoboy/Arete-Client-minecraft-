@@ -71,6 +71,7 @@ public final class Mine {
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         Wear wear = wear();
+        Share.tick();
         if (!busy) {
             return;
         }

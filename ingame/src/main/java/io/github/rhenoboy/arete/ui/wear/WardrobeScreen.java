@@ -4,6 +4,7 @@ import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
+import io.github.rhenoboy.arete.ui.party.Social;
 import io.github.rhenoboy.arete.ui.screen.Backdrop;
 import io.github.rhenoboy.arete.ui.screen.RoundButton;
 import io.github.rhenoboy.arete.ui.screen.RoundButton.Style;
@@ -228,6 +229,8 @@ public class WardrobeScreen extends Screen {
             canvas.glow(this.stageX, this.gridY, STAGE, this.stageH, Look.fade(tab.color, 0.45f));
             float floor = this.gridY + this.stageH * 0.5f + this.stageHigh() / 2 + 6;
             canvas.glow(this.stageX + 50, floor - 22, STAGE - 100, 44, 0xCC000000);
+            canvas.text(Words.get(Social.shares() ? "arete.wardrobe.shared" : "arete.wardrobe.alone"), this.stageX + STAGE / 2, this.gridY + 26, 13,
+                Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.CENTER);
             canvas.clip(this.gridX - 5, this.gridY - 5, this.gridW + 10, this.gridH + 5);
         }
         for (Card card : this.cards) {

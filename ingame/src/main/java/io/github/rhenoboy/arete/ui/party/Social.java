@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import io.github.rhenoboy.arete.ui.AreteUi;
+import io.github.rhenoboy.arete.ui.wear.Share;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -172,6 +173,18 @@ public final class Social {
         say("leave", "party", "");
     }
 
+    /** Whether what you wear reaches other players now. */
+    public static boolean shares() {
+        return line != null && status == Status.ON && line.shares;
+    }
+
+    /** For what players wear and do, see {@link Share}. */
+    public static void share(JsonObject message) {
+        if (shares()) {
+            line.send(message.toString());
+        }
+    }
+
     private static void say(String what, String key, String value) {
         if (line != null && status == Status.ON) {
             line.send(GSON.toJson(Map.of("do", what, key, value)));
@@ -183,8 +196,13 @@ public final class Social {
             State before = state;
             state = GSON.fromJson(message.get("state"), State.class);
             wait = FIRST_WAIT;
+            if (status != Status.ON) {
+                Share.start();
+            }
             set(Status.ON);
             News.compare(before, state);
+        } else if (message.has("wear")) {
+            Share.hear(message.getAsJsonObject("wear"));
         } else if (message.has("no")) {
             var player = message.get("player");
             News.no(message.get("no").getAsString(),
@@ -197,6 +215,7 @@ public final class Social {
         private final StringBuilder text = new StringBuilder();
         private volatile ProfileKeyPair keys;
         private volatile WebSocket socket;
+        private volatile boolean shares;
         private volatile long heard = System.currentTimeMillis();
         private long pinged = System.currentTimeMillis();
         private CompletableFuture<?> sending = CompletableFuture.completedFuture(null);
@@ -226,6 +245,7 @@ public final class Social {
             try {
                 JsonObject message = GSON.fromJson(all, JsonObject.class);
                 if (message.has("nonce")) {
+                    this.shares = message.has("wear");
                     this.send(login(message.get("nonce").getAsString(), this.keys));
                 } else {
                     Minecraft.getInstance().execute(() -> {

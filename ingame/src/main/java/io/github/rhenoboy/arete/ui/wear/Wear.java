@@ -31,6 +31,10 @@ public final class Wear {
         return PLAYERS.computeIfAbsent(player, id -> new Wear());
     }
 
+    static void forget(UUID player) {
+        PLAYERS.remove(player);
+    }
+
     /** Puts a piece on, in the place of what was there. */
     public void put(Piece piece) {
         this.pieces.put(piece.slot, piece);
@@ -54,6 +58,15 @@ public final class Wear {
 
     public boolean moves() {
         return this.emote != null && now() < this.until;
+    }
+
+    /** What the player does now, or null. */
+    Emote emote() {
+        return this.moves() ? this.emote : null;
+    }
+
+    double since() {
+        return this.since;
     }
 
     public void emote(Emote emote) {

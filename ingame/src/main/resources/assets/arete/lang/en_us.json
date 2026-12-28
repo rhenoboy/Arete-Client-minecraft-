@@ -36,6 +36,8 @@
   "key.arete.emotes": "Emotes",
   "arete.wardrobe": "Wardrobe",
   "arete.wardrobe.off": "Take everything off",
+  "arete.wardrobe.shared": "Other Arete players see this too",
+  "arete.wardrobe.alone": "Only you see this right now",
   "arete.wardrobe.cape": "Capes",
   "arete.wardrobe.wings": "Wings",
   "arete.wardrobe.head": "Head",

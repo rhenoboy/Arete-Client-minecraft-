@@ -114,6 +114,16 @@ public enum Emote {
         return this.name().toLowerCase(java.util.Locale.ROOT);
     }
 
+    /** Null when this version does not have it. */
+    static Emote of(String id) {
+        for (Emote emote : values()) {
+            if (emote.id().equals(id)) {
+                return emote;
+            }
+        }
+        return null;
+    }
+
     public float seconds() {
         return this.seconds;
     }

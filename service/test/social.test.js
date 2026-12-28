@@ -252,6 +252,138 @@ test("a second game takes over from the first", async () => {
   await second.no("no-arete");
 });
 
+/** Lets these games see each other in Minecraft. */
+async function meet(...all) {
+  for (const game of all) {
+    game.say("near", { players: all.filter((other) => other !== game).map((other) => other.id) });
+    await quiet(game);
+  }
+}
+
+/** Waits until everything this game said before was handled. */
+async function quiet(game) {
+  const count = game.got.length;
+  game.say("leave");
+  await game.until(() => game.got.slice(count).some((message) => message.state));
+}
+
+const worn = (game) => game.got.filter((message) => message.wear).map((message) => message.wear);
+
+test("players who see each other see what the other wears and does", async () => {
+  const [one, two, three] = await games(3);
+  const wear = { pieces: ["ember_wings", "laurel"], emote: "sit" };
+  one.say("wear", wear);
+  await quiet(one);
+  await meet(one, two);
+  await two.until(() => worn(two).length === 1);
+  assert.deepEqual(worn(two), [{ [one.id]: wear }]);
+  // Nothing to tell about someone who wears nothing
+  assert.deepEqual(worn(one), []);
+
+  const later = { pieces: [], emote: null };
+  one.say("wear", later);
+  await two.until(() => worn(two).length === 2);
+  assert.deepEqual(worn(two)[1], { [one.id]: later });
+
+  // A third one comes, and then both others know
+  two.say("wear", { pieces: ["orbit"], emote: null });
+  three.say("wear", { pieces: ["petals"], emote: null });
+  await Promise.all([two, three].map(quiet));
+  await meet(one, two, three);
+  await three.until(() => worn(three).length === 1);
+  await two.until(() => worn(two).length === 3);
+  assert.deepEqual(worn(three), [{ [two.id]: { pieces: ["orbit"], emote: null } }]);
+  assert.deepEqual(worn(two)[2], { [three.id]: { pieces: ["petals"], emote: null } });
+  // Two was there already, so nobody hears about two again
+  assert.deepEqual(worn(one), [
+    { [two.id]: { pieces: ["orbit"], emote: null } },
+    { [three.id]: { pieces: ["petals"], emote: null } },
+  ]);
+});
+
+test("nobody learns from afar what someone wears or that they are here", async () => {
+  const [one, stranger] = await games(2);
+  one.say("near", { players: [randomUUID()] });
+  one.say("wear", { pieces: ["laurel"], emote: null });
+  await quiet(one);
+  stranger.say("near", { players: [one.id] });
+  stranger.say("wear", { pieces: ["orbit"], emote: "wave" });
+  await quiet(stranger);
+  one.say("wear", { pieces: ["orbit"], emote: null });
+  await Promise.all([one, stranger].map(quiet));
+  assert.deepEqual([...worn(one), ...worn(stranger)], []);
+});
+
+test("what you wear is forgotten when your game stops, and is there again when it is back", async () => {
+  const player = real.player();
+  const [one] = await games(1);
+  const start = async () => {
+    const game = await connect(player);
+    await game.until(() => game.state);
+    return game;
+  };
+  const first = await start();
+  first.say("wear", { pieces: ["laurel"], emote: null });
+  await quiet(first);
+  await meet(one, first);
+  await one.until(() => worn(one).length === 1);
+  first.socket.close();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+
+  const again = await start();
+  again.say("near", { players: [one.id] });
+  await quiet(again);
+  assert.equal(worn(one).length, 1);
+  again.say("wear", { pieces: ["orbit"], emote: null });
+  await one.until(() => worn(one).length === 2);
+});
+
+test("a full crowd fits", async () => {
+  const [one, two] = await games(2);
+  const crowd = Array.from({ length: 98 }, () => randomUUID());
+  one.say("wear", { pieces: Array(12).fill("a".repeat(32)), emote: "a".repeat(32) });
+  one.say("near", { players: [...crowd, two.id, one.id] });
+  await quiet(one);
+  two.say("near", { players: [...crowd, one.id] });
+  await two.until(() => worn(two).length === 1);
+});
+
+test("only short names of pieces and emotes are passed on", async () => {
+  const [one, two] = await games(2);
+  await meet(one, two);
+  for (const wrong of [
+    { pieces: ["<b>"], emote: null },
+    { pieces: ["https://example.com/a.png"], emote: null },
+    { pieces: ["a".repeat(33)], emote: null },
+    { pieces: Array(13).fill("laurel"), emote: null },
+    { pieces: "laurel", emote: null },
+    { pieces: [], emote: 3 },
+    { pieces: [] },
+  ]) {
+    one.say("wear", wrong);
+    await one.no("wrong");
+  }
+  for (const players of [["x"], Array(101).fill(two.id), "x", undefined]) {
+    one.say("near", { players });
+    await one.no("wrong");
+  }
+  await quiet(two);
+  assert.deepEqual(worn(two), []);
+});
+
+test("wearing things has its own limit", async () => {
+  const [one, two] = await games(2);
+  await meet(one, two);
+  for (let i = 0; i < 125; i++) {
+    one.say("wear", { pieces: ["laurel"], emote: null });
+  }
+  one.say("add", { player: two.id });
+  await two.until(() => two.state.askedYou.length === 1);
+  // One of the 120 was to say who is near
+  assert.equal(worn(two).length, 119);
+  assert.equal(one.got.filter((message) => message.no).length, 0);
+});
+
 test("too much and nonsense is refused", async () => {
   const [one, two] = await games(2);
   for (let i = 0; i < 41; i++) {
