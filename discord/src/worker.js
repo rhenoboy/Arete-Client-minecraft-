@@ -256,7 +256,7 @@ async function tick(env, minute) {
     });
     // The live connection does this at once. Without it, once a minute has to do
     if (!live?.connected) await guard(discord, { guild, channels, app: application });
-    await count(discord, { guild, channels, live, minute });
+    await count(discord, { guild, channels, live, minute, mayName: async (channel) => (await askLive(env, '/name', { channel }))?.may });
     const moved = await launchEvents(discord, { guild, app: application, files: filesFrom(env), live: (path, body) => askLive(env, path, body), out: env.OUT ?? OUT })
       .catch((error) => console.error(`Event: ${error.message}`));
     for (const what of moved ?? []) console.log(what);

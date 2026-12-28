@@ -84,6 +84,17 @@ export class Live {
       if (seen) this.setFact('ideas seen', seen);
       return Response.json({ seen: this.fact('ideas seen') ?? 0 });
     }
+    // May this channel get a new name now? Discord allows two in 10 minutes: a change shows at once, and the next one a bit later
+    if (pathname === '/name') {
+      const { channel } = await request.json();
+      const [last, before] = [this.fact(`named ${channel}`) ?? 0, this.fact(`named before ${channel}`) ?? 0];
+      const may = Date.now() - last > 170_000 && Date.now() - before > 610_000;
+      if (may) {
+        this.setFact(`named before ${channel}`, last);
+        this.setFact(`named ${channel}`, Date.now());
+      }
+      return Response.json({ may });
+    }
     if (pathname === '/made') {
       const { name, done } = await request.json();
       if (done) this.setFact(`made ${name}`, 1);
