@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 11;
+export const LOOK = 12;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -103,6 +103,7 @@ export const CATEGORIES = [
       { key: 'rules', name: '📜・rules', access: 'read', topic: 'Five short rules.' },
       { key: 'roles', name: '🔔・pings', access: 'read', topic: 'Choose what you want to hear about.' },
       { key: 'announcements', name: '📣・announcements', access: 'read', topic: 'News about Arete Client.' },
+      { key: 'peeks', name: '👀・sneak-peeks', access: 'read', topic: 'What we are making right now. Nothing here is finished.' },
       { key: 'releases', name: '🚀・releases', access: 'read', topic: 'New versions, straight from GitHub.' },
       { key: 'safe', name: '🔒・is-it-safe', access: 'read', topic: 'What Arete does with your account and your PC.' },
     ],
@@ -237,6 +238,10 @@ export const PANELS = {
   announcements: {
     color: COLORS.blue,
     parts: ({ channels }) => [text(`News about Arete Client comes here. Want a ping for it? Turn it on in <#${channels.roles}>.`)],
+  },
+  peeks: {
+    color: COLORS.gold,
+    parts: ({ channels }) => [text(`**See what we are making right now**\nPictures straight from our work. Nothing here is finished, so it can still change. Got an idea yourself? Share it in <#${channels.ideas}>.`)],
   },
   releases: {
     color: COLORS.copper,
