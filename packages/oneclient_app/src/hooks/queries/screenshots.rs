@@ -38,7 +38,8 @@ impl QueryCapability for ClusterScreenshotsQuery {
     }
 }
 
-/// The screenshots of every version together, the newest first, each with the name of its version
+/// The screenshots of every version together, the newest first, with the name of the version where
+/// that is known
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct AllScreenshotsQuery;
 
@@ -46,7 +47,7 @@ pub struct AllScreenshotsQuery;
 pub struct AllScreenshotsKeys;
 
 impl QueryCapability for AllScreenshotsQuery {
-    type Ok = Vec<(ScreenshotInfo, String)>;
+    type Ok = Vec<(ScreenshotInfo, Option<String>)>;
     type Err = LauncherError;
     type Keys = AllScreenshotsKeys;
 

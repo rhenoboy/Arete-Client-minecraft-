@@ -55,10 +55,8 @@ public final class PhotosScreen extends Screen {
     private final Screen parent;
     private final List<Tile> tiles = new ArrayList<>();
     private final List<Heading> headings = new ArrayList<>();
-    /** Null until they are read. */
-    private List<Photo> all;
     private List<Photo> photos = List.of();
-    private boolean onlyHere;
+    private boolean read;
     /** The one that is shown big. */
     private Photo open;
     /** Opened from the card in the game: going back goes to the game. */
@@ -101,24 +99,15 @@ public final class PhotosScreen extends Screen {
     private void read() {
         Path game = this.minecraft.gameDirectory.toPath();
         CompletableFuture.supplyAsync(() -> Photo.all(game), Util.ioPool()).thenAcceptAsync(found -> {
-            this.all = found;
+            this.photos = found;
+            this.read = true;
             if (this.open != null && !found.contains(this.open)) {
                 this.open = found.stream().filter(photo -> photo.file().equals(this.open.file())).findFirst().orElse(null);
             }
-            this.choose();
+            if (this.width > 0) {
+                this.rebuildWidgets();
+            }
         }, this.minecraft);
-    }
-
-    /** Fills the list again after something changed. */
-    private void choose() {
-        this.photos = this.all == null ? List.of() : this.all.stream().filter(photo -> !this.onlyHere || photo.here()).toList();
-        if (this.width > 0) {
-            this.rebuildWidgets();
-        }
-    }
-
-    private boolean moreVersions() {
-        return this.all != null && this.all.stream().map(Photo::version).distinct().count() > 1;
     }
 
     @Override
@@ -144,15 +133,6 @@ public final class PhotosScreen extends Screen {
         RoundButton folder = RoundButton.text(Style.SOFT, "folder", Words.of("arete.photos.folder"), () -> this.openFolder(null));
         float wide = folder.wants();
         this.addRenderableWidget(folder.place(right - wide, this.y + 22, wide, 44));
-        if (this.moreVersions()) {
-            RoundButton which = RoundButton.text(Style.SOFT, "mods", Words.of(this.onlyHere ? "arete.photos.here" : "arete.photos.all"), () -> {
-                this.onlyHere ^= true;
-                this.scroll = this.scrollTo = 0;
-                this.choose();
-            });
-            float whichWide = which.wants();
-            this.addRenderableWidget(which.place(right - wide - 10 - whichWide, this.y + 22, whichWide, 44));
-        }
         this.addTiles();
     }
 
@@ -254,15 +234,14 @@ public final class PhotosScreen extends Screen {
         int at = this.photos.indexOf(photo);
         Photos.trash(photo, worked -> {
             this.say(worked ? "arete.photos.deleted" : "arete.photos.delete.failed", worked);
-            if (!worked || this.all == null) {
+            if (!worked) {
                 return;
             }
-            this.all = this.all.stream().filter(other -> !other.equals(photo)).toList();
-            List<Photo> left = this.photos.stream().filter(other -> !other.equals(photo)).toList();
+            this.photos = this.photos.stream().filter(other -> !other.equals(photo)).toList();
             if (photo.equals(this.open)) {
-                this.open = at < 0 || left.isEmpty() ? null : left.get(Math.min(at, left.size() - 1));
+                this.open = at < 0 || this.photos.isEmpty() ? null : this.photos.get(Math.min(at, this.photos.size() - 1));
             }
-            this.choose();
+            this.rebuildWidgets();
         });
         this.rebuildWidgets();
     }
@@ -421,7 +400,7 @@ public final class PhotosScreen extends Screen {
         if (count > 0) {
             canvas.text(count == 1 ? Words.get("arete.photos.count.one") : Words.get("arete.photos.count", count),
                 left + 58 + canvas.textWidth(title, 28, Letters.WIDE), middle + 2, 15, Letters.SEMI, Look.TEXT_DIM, Canvas.Align.LEFT);
-        } else if (this.all != null) {
+        } else if (this.read) {
             float middleX = this.x + this.w / 2, at = this.y + this.h / 2 - 20;
             canvas.pill(middleX - 48, at - 48, 96, 96, Look.CARD);
             canvas.icon("camera", middleX, at, 44, Look.TEXT_SOFT);
@@ -568,7 +547,7 @@ public final class PhotosScreen extends Screen {
                 canvas.icon("close", x + this.wide / 2, y + this.high / 2, 22, Look.TEXT_DIM);
             }
             String time = TIME.format(this.photo.when());
-            String version = PhotosScreen.this.moreVersions() ? canvas.fit(this.photo.version(), 13, Letters.SEMI, this.wide - 110) : "";
+            String version = canvas.fit(this.photo.version(), 13, Letters.SEMI, this.wide - 110);
             float first = canvas.textWidth(time, 13, Letters.SEMI), second = version.isEmpty() ? 0 : canvas.textWidth(version, 13, Letters.SEMI) + 8;
             canvas.pill(x + 9, y + this.high - 35, first + second + 22, 26, Look.GLASS);
             canvas.text(time, x + 20, y + this.high - 22, 13, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);

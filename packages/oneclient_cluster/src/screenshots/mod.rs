@@ -95,15 +95,19 @@ pub fn list_cluster_screenshots(cluster: &Cluster) -> ClusterResult<Vec<Screensh
 
 /// The screenshots of all these clusters together, the newest first, with the name of the cluster
 ///
-/// Clusters that share one game folder share their screenshots too, those are listed once
+/// Clusters that share one game folder share their screenshots too. Those are listed once, and
+/// without a name, because nobody knows which cluster made them
 #[tracing::instrument(level = "debug", skip(clusters), fields(clusters = clusters.len()))]
-pub fn list_all_screenshots(clusters: &[Cluster]) -> ClusterResult<Vec<(ScreenshotInfo, String)>> {
+pub fn list_all_screenshots(
+    clusters: &[Cluster],
+) -> ClusterResult<Vec<(ScreenshotInfo, Option<String>)>> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for cluster in clusters {
         if seen.insert(cluster.game_dir()?) {
+            let name = cluster.uses_dedicated_dir().then(|| cluster.name.clone());
             let shots = list_cluster_screenshots(cluster)?;
-            out.extend(shots.into_iter().map(|shot| (shot, cluster.name.clone())));
+            out.extend(shots.into_iter().map(|shot| (shot, name.clone())));
         }
     }
 

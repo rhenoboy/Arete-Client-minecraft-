@@ -11,34 +11,53 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 
-/** A screenshot: its file, the version it was made in, and when. */
-public record Photo(Path file, String version, boolean here, long time, long size) {
-    /** Photos of the version that you play, and of the launcher's other versions, the newest first. */
+/** A screenshot: its file, the version it was made in when that is known, and when. */
+public record Photo(Path file, String version, long time) {
+    /** Photos of the version that you play and of all others in the launcher, the newest first. */
     static List<Photo> all(Path game) {
         List<Photo> found = new ArrayList<>();
-        Path own = game.toAbsolutePath().normalize(), beside = own.getParent();
-        read(own, true, found);
-        // The launcher keeps every version in a folder of its own in `clusters`. Started in another way, only this one counts
-        if (!System.getProperty("arete.dir", "").isEmpty() && beside != null && beside.endsWith("clusters")) {
-            try (DirectoryStream<Path> folders = Files.newDirectoryStream(beside)) {
-                for (Path folder : folders) {
-                    if (!folder.equals(own)) {
-                        read(folder, false, found);
-                    }
-                }
-            } catch (IOException e) {
-                AreteUi.LOG.warn("Could not look for photos in {}", beside, e);
-            }
+        for (Path folder : folders(game.toAbsolutePath().normalize())) {
+            read(folder, found);
         }
         found.sort(Comparator.comparingLong(Photo::time).reversed());
         return found;
     }
 
-    private static void read(Path game, boolean here, List<Photo> into) {
+    /**
+     * The launcher lets versions share the folder `.minecraft` or a named one in `shared`, or gives them their own in `clusters`.
+     * Started in another way, only the folder of this game counts.
+     */
+    private static Set<Path> folders(Path own) {
+        Set<Path> all = new LinkedHashSet<>();
+        all.add(own);
+        Path launcher = own.getParent();
+        if (launcher != null && !own.endsWith(".minecraft")) {
+            launcher = launcher.getParent();
+        }
+        if (System.getProperty("arete.dir", "").isEmpty() || launcher == null || !Files.isDirectory(launcher.resolve("clusters"))) {
+            return all;
+        }
+        all.add(launcher.resolve(".minecraft"));
+        for (String more : new String[] {"clusters", "shared"}) {
+            Path in = launcher.resolve(more);
+            if (Files.isDirectory(in)) {
+                try (DirectoryStream<Path> found = Files.newDirectoryStream(in)) {
+                    found.forEach(all::add);
+                } catch (IOException e) {
+                    AreteUi.LOG.warn("Could not look for photos in {}", in, e);
+                }
+            }
+        }
+        return all;
+    }
+
+    private static void read(Path game, List<Photo> into) {
         Path folder = game.resolve("screenshots");
         if (!Files.isDirectory(folder)) {
             return;
@@ -47,7 +66,7 @@ public record Photo(Path file, String version, boolean here, long time, long siz
             for (Path file : files) {
                 String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
                 if (name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg")) {
-                    add(file, game, here, into);
+                    add(file, game, into);
                 }
             }
         } catch (IOException e) {
@@ -55,11 +74,13 @@ public record Photo(Path file, String version, boolean here, long time, long siz
         }
     }
 
-    private static void add(Path file, Path game, boolean here, List<Photo> into) {
+    private static void add(Path file, Path game, List<Photo> into) {
         try {
             BasicFileAttributes about = Files.readAttributes(file, BasicFileAttributes.class);
             if (about.isRegularFile() && about.size() > 0) {
-                into.add(new Photo(file, game.getFileName().toString(), here, about.lastModifiedTime().toMillis(), about.size()));
+                // In a shared folder it can be from any version
+                String version = game.getParent() != null && game.getParent().endsWith("clusters") ? game.getFileName().toString() : "";
+                into.add(new Photo(file, version, about.lastModifiedTime().toMillis()));
             }
         } catch (IOException e) {
             // Gone in the meantime
@@ -70,7 +91,7 @@ public record Photo(Path file, String version, boolean here, long time, long siz
     static Photo of(Path file) {
         Path game = Minecraft.getInstance().gameDirectory.toPath().toAbsolutePath().normalize();
         List<Photo> found = new ArrayList<>();
-        add(file.toAbsolutePath().normalize(), game, true, found);
+        add(file.toAbsolutePath().normalize(), game, found);
         return found.isEmpty() ? null : found.getFirst();
     }
 

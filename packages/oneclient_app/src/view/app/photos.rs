@@ -25,7 +25,7 @@ impl Component for Photos {
 
         let versions: HashMap<PathBuf, String> = found
             .iter()
-            .map(|(shot, version)| (shot.path.clone(), version.clone()))
+            .filter_map(|(shot, version)| Some((shot.path.clone(), version.clone()?)))
             .collect();
         let shots: Vec<ScreenshotInfo> = found.into_iter().map(|(shot, _)| shot).collect();
 

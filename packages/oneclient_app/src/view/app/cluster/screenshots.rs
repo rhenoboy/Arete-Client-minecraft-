@@ -71,7 +71,7 @@ impl Component for ClusterScreenshots {
 pub(crate) struct ScreenshotLibrary {
     pub title: Option<Element>,
     pub shots: Vec<ScreenshotInfo>,
-    /// The name of the version of a screenshot, only there when they come from more than one
+    /// The name of the version of a screenshot, where that says something new
     pub versions: HashMap<PathBuf, String>,
     pub loading: bool,
     pub folder: Option<PathBuf>,
