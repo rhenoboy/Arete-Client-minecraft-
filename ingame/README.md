@@ -50,7 +50,8 @@ Raise `VERSION` for every change that goes to players. The mod list on `main` is
 
 ## Where things come from
 
-The code is GPL-3.0-only, like the launcher. Everything in the wardrobe is drawn for Arete by the scripts in `wear`. The letters are Google Sans Flex (SIL Open Font License, copied from the
+The code is GPL-3.0-only, like the launcher, with [an extra permission](LICENSE-EXCEPTION.md) for Discord's library.
+Everything in the wardrobe is drawn for Arete by the scripts in `wear`. The letters are Google Sans Flex (SIL Open Font License, copied from the
 launcher together with its licence), the places in `scenes` are pictures made in the game itself for this mod, and
 `icons.py` makes the icons from the launcher's.
 
