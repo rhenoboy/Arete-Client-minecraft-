@@ -14,5 +14,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }],
   // How many people have Arete open (service/ in this repository). A deploy fails when that Worker does not exist
   "services": [{ "binding": "PLAYERS", "service": "arete-players" }],
+  // The AI helper. On the free plan it stops when the free amount of the day is used up
+  "ai": { "binding": "AI" },
   "observability": { "enabled": true }
 }
