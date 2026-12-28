@@ -67,8 +67,8 @@ export function social(mojangKeys) {
       const nonce = crypto.randomUUID();
       this.ctx.acceptWebSocket(ours);
       ours.serializeAttachment({ nonce, since: Date.now() });
-      // `wear` says that this service knows what players wear, so that a newer game can also talk to an older one
-      ours.send(JSON.stringify({ nonce, wear: true }));
+      // `shares` says that this service passes on what players wear, so that a newer game can also talk to an older one
+      ours.send(JSON.stringify({ nonce, shares: true }));
       await this.soon();
       return new Response(null, { status: 101, webSocket: theirs });
     }

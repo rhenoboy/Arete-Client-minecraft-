@@ -245,7 +245,7 @@ public final class Social {
             try {
                 JsonObject message = GSON.fromJson(all, JsonObject.class);
                 if (message.has("nonce")) {
-                    this.shares = message.has("wear");
+                    this.shares = message.has("shares");
                     this.send(login(message.get("nonce").getAsString(), this.keys));
                 } else {
                     Minecraft.getInstance().execute(() -> {
