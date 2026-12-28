@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -85,7 +86,7 @@ public final class SkyLyrics {
         SkyText.Sheet sheet = new SkyText.Sheet(middle, new Vector3f((float) -Math.cos(turn), 0, (float) -Math.sin(turn)));
 
         long day = Math.floorMod(mc.level.getOverworldClockTime(), 24000L);
-        boolean dark = day > 12800 && day < 23200;
+        boolean dark = mc.level.dimension() != Level.OVERWORLD || day > 12800 && day < 23200;
         int light = Disc.color(song.cover());
         int color = Look.fade(dark ? light : Look.mix(light, 0xFF170A1E, 0.86f), Math.min(in, gone));
         float step = size * 1.12f, top = (laid.rows.size() - 1) * step;
@@ -96,6 +97,10 @@ public final class SkyLyrics {
     }
 
     private static float far(Minecraft mc) {
+        if (mc.level.dimension() != Level.OVERWORLD) {
+            // The fog of the Nether and the End swallows what is further away
+            return 40;
+        }
         return Math.clamp(mc.options.getEffectiveRenderDistance() * 16 * 0.45f, 48, 128);
     }
 
