@@ -254,3 +254,90 @@ test('who gets early access or falls in the trap hears it in a DM', async (t) =>
   assert.ok(world.app.flags & (1 << 15), 'Discord tells the bot about roles');
   assert.deepEqual(world.refused, []);
 });
+
+test('the AI helper answers in its own channel, and knows its limits', async (t) => {
+  const { look, join, say, world, place, live } = await start(t);
+  place.askId = '4';
+  await look();
+  join();
+  const asked = [];
+  let answer = 'Press Play. @everyone';
+  live.env.AI = { run: async (model, { messages }) => {
+    asked.push(messages);
+    if (answer instanceof Error) throw answer;
+    return { choices: [{ message: { content: answer } }] };
+  } };
+  const answers = () => world.messages.filter((m) => m.message_reference);
+  const ask = async (words, more) => {
+    const before = answers().length;
+    for (const talk of live.helper.talks.values()) talk.last = 0;
+    say(PLAYER, words, { channel_id: '4', ...more });
+    await until(() => answers().length > before);
+    await sleep(20);
+    return JSON.stringify(answers().at(-1).components);
+  };
+  say(PLAYER, 'How do I start?');
+  assert.match(await ask('How do I start?'), /Press Play\.".*AI answer.*Open a ticket/);
+  assert.deepEqual(answers()[0].allowed_mentions, { parse: [], replied_user: false });
+  await ask('And then?');
+  assert.deepEqual(asked[1].map((m) => m.role), ['system', 'user', 'assistant', 'user'], 'it remembers what it just said');
+  // Too fast, and people who talk to each other
+  say(PLAYER, 'Hello?', { channel_id: '4' });
+  await until(() => world.reactions?.length);
+  say(HELPER, 'I know that', { channel_id: '4', referenced_message: { author: { id: PLAYER } } });
+  answer = new Error('4006: you have used up your daily free allocation');
+  assert.match(await ask('One more'), /out of answers for today/);
+  answer = new Error('no capacity');
+  assert.match(await ask('One more, please'), /can't answer right now/);
+  assert.equal(asked.length, 4);
+  live.add(PLAYER, 'ask', '', 11);
+  assert.match(await ask('Again'), /a lot of questions/);
+  for (const talk of live.helper.talks.values()) talk.last = 0;
+  say(PLAYER, 'And again', { channel_id: '4' });
+  await sleep(50);
+  assert.equal(asked.length, 4);
+  assert.deepEqual(world.refused, []);
+});
+
+test('the role Shakespeare needs a day with the tag, and goes away with it', async (t) => {
+  const { look, join, world, sockets, place, live } = await start(t);
+  Object.assign(place, { writerId: '90', tags: true });
+  const tag = (guild, on = true) => ({ identity_guild_id: guild, identity_enabled: on, tag: 'ART' });
+  world.tags = { [PLAYER]: tag(GUILD), [HELPER]: tag('other') };
+  await look();
+  join();
+  await look();
+  const write = async (action, id = PLAYER) => (await live.fetch(new Request('https://live/writer', { method: 'POST', body: JSON.stringify({ user: { id }, action }) }))).json();
+  const change = (primary_guild, roles = ['90'], id = PLAYER) => sockets.at(-1).event('GUILD_MEMBER_UPDATE', { guild_id: GUILD, user: { id, primary_guild }, roles });
+  await until(() => live.fact(`tag ${PLAYER}`));
+  assert.equal(live.fact(`tag ${HELPER}`), undefined);
+  assert.equal((await write('ask')).ready, false);
+  live.setFact(`tag ${PLAYER}`, Date.now() - 25 * 3_600_000);
+  change(tag(GUILD), []);
+  assert.equal((await write('apply')).ready, true);
+  assert.equal((await write('apply')).ready, false, 'one application at a time');
+  assert.equal((await write('take')).asked, true);
+  assert.equal((await write('take')).asked, false, 'one decision');
+  await write('yes');
+  world.members[PLAYER] = ['90'];
+  // Discord says nothing, or took the tags of the whole server away
+  change(undefined);
+  change(tag(null, null));
+  live.place.tags = false;
+  change(null);
+  assert.equal((await write('ask')).has, true);
+  live.place.tags = true;
+  change(tag(GUILD, false));
+  await until(() => world.messages.some((m) => m.channel_id === '3'));
+  assert.deepEqual(world.members[PLAYER], []);
+  assert.match(JSON.stringify(world.messages.find((m) => m.channel_id === `dm-${PLAYER}`).components), /took the tag ART off/);
+  // The five days count, also with the tag on again
+  change(tag(GUILD), []);
+  live.setFact(`tag ${PLAYER}`, Date.now() - 25 * 3_600_000);
+  const state = await write('ask');
+  assert.equal(state.ready, false);
+  assert.ok(state.from - Date.now() > 4.9 * 86_400_000);
+  live.setFact(`wait ${PLAYER}`, Date.now() - 1);
+  assert.equal((await write('ask')).ready, true);
+  assert.deepEqual(world.refused, []);
+});

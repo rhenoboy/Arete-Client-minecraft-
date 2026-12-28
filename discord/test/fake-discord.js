@@ -179,6 +179,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         return [201, world.channels.at(-1)];
       }
       if (p[2] === 'members') {
+        if (!p[3]) return [200, Object.entries(world.members).map(([mid, roles]) => ({ user: { id: mid, bot: mid === BOT, primary_guild: world.tags?.[mid] ?? null }, roles }))];
         if (p[4] === 'roles') {
           world.members[p[3]] = world.members[p[3]].filter((r) => r !== p[5]);
           if (method === 'PUT') world.members[p[3]].push(p[5]);
@@ -213,6 +214,11 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       if (p[2] === 'messages' && p[4] === 'threads') {
         world.threads.push({ ...body, id: p[3], parent_id: p[1], members: [] });
         return [201, world.threads.at(-1)];
+      }
+      if (p[2] === 'typing') return [204];
+      if (p[4] === 'reactions') {
+        world.reactions = [...(world.reactions ?? []), decodeURIComponent(p[5])];
+        return [204];
       }
       if (p[2] === 'messages') {
         // Newest first, like the real one, and empty without the right to read them

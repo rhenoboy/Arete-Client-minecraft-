@@ -6,7 +6,7 @@ import {
 export const VERSIONS = ['26.4.1', '26.3', '26.2', '26.1.2', '1.21.11', '1.21.1', '1.8.9'];
 const MOST_BYTES = 8_000_000;
 const PUBLIC_THREAD_DAYS = 10_080; // a week, in minutes
-const INVITE = /discord(?:app)?\.(?:gg|com\/invite)/i;
+export const INVITE = /discord(?:app)?\.(?:gg|com\/invite)/i;
 
 export const AREAS = { launcher: 'The launcher', game: 'In the game', other: 'Something else' };
 export const PLACES = { launcher: 'For the launcher', game: 'For in the game', other: 'For something else' };
