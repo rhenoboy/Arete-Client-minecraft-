@@ -1,0 +1,176 @@
+[
+ {
+  "name": "opengl-12",
+  "plan": {
+   "seconds": 5,
+   "warm": 1.5,
+   "repeat": 2,
+   "file": {
+    "startedCleanly": "true",
+    "preferredGraphicsBackend": "\"opengl\"",
+    "renderDistance": "12",
+    "simulationDistance": "8",
+    "textureFiltering": "0"
+   },
+   "runs": [
+    {
+     "name": "base"
+    },
+    {
+     "name": "rgss",
+     "options": {
+      "textureFiltering": 1
+     }
+    },
+    {
+     "name": "clouds-off",
+     "options": {
+      "renderClouds": "false"
+     }
+    },
+    {
+     "name": "clouds-fast",
+     "options": {
+      "renderClouds": "fast"
+     }
+    },
+    {
+     "name": "arete-off",
+     "arete": false
+    },
+    {
+     "name": "arete-on",
+     "arete": true
+    },
+    {
+     "name": "leaves-fast",
+     "options": {
+      "cutoutLeaves": false
+     }
+    },
+    {
+     "name": "no-entity-shadows",
+     "options": {
+      "entityShadows": false
+     }
+    },
+    {
+     "name": "distance-8",
+     "options": {
+      "renderDistance": 8
+     }
+    },
+    {
+     "name": "distance-16",
+     "options": {
+      "renderDistance": 16
+     }
+    },
+    {
+     "name": "new-player",
+     "options": {
+      "renderDistance": 16,
+      "simulationDistance": 12,
+      "textureFiltering": 1
+     }
+    },
+    {
+     "name": "profile",
+     "profile": true
+    }
+   ]
+  }
+ },
+ {
+  "name": "vulkan-12",
+  "plan": {
+   "seconds": 5,
+   "warm": 1.5,
+   "repeat": 2,
+   "file": {
+    "startedCleanly": "true",
+    "preferredGraphicsBackend": "\"vulkan\"",
+    "renderDistance": "12",
+    "simulationDistance": "8",
+    "textureFiltering": "0"
+   },
+   "runs": [
+    {
+     "name": "base"
+    },
+    {
+     "name": "rgss",
+     "options": {
+      "textureFiltering": 1
+     }
+    },
+    {
+     "name": "new-player",
+     "options": {
+      "renderDistance": 16,
+      "simulationDistance": 12,
+      "textureFiltering": 1
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "no-world-map-12",
+  "java": "-Dfabric.debug.disableModIds=xaeroworldmap",
+  "plan": {
+   "seconds": 5,
+   "warm": 1.5,
+   "repeat": 2,
+   "file": {
+    "startedCleanly": "true",
+    "preferredGraphicsBackend": "\"opengl\"",
+    "renderDistance": "12",
+    "simulationDistance": "8",
+    "textureFiltering": "0"
+   },
+   "runs": [
+    {
+     "name": "base"
+    },
+    {
+     "name": "new-player",
+     "options": {
+      "renderDistance": 16,
+      "simulationDistance": 12,
+      "textureFiltering": 1
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "without-mods-12",
+  "withoutMods": true,
+  "plan": {
+   "seconds": 5,
+   "warm": 1.5,
+   "repeat": 2,
+   "file": {
+    "startedCleanly": "true",
+    "preferredGraphicsBackend": "\"opengl\"",
+    "renderDistance": "12",
+    "simulationDistance": "8",
+    "textureFiltering": "0"
+   },
+   "runs": [
+    {
+     "name": "base"
+    },
+    {
+     "name": "new-player",
+     "options": {
+      "renderDistance": 16,
+      "simulationDistance": 12,
+      "textureFiltering": 1
+     }
+    }
+   ]
+  }
+ }
+]

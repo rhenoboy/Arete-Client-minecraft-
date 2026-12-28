@@ -14,6 +14,9 @@ powershell -File measure.ps1 -Mod C:\fps\arete-fps.jar -Starts C:\fps\starts.jso
 Close Minecraft first and leave the mouse and keyboard alone. It takes about 15 minutes. The player's `options.txt` is put
 back and the test world is removed.
 
+`starts-near.json` does the same with a render distance of 12, where the other settings matter more. It takes about 30
+minutes, and needs `-MaxSeconds 1500`.
+
 | In `starts.json` | What it does |
 | --- | --- |
 | `java` | More Java arguments for this start |
