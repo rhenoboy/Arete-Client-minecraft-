@@ -12,7 +12,7 @@ $source.Save($photo, [System.Drawing.Imaging.ImageFormat]::Png)
 
 function Order([string] $what) {
     $start = [System.Diagnostics.ProcessStartInfo]::new('java')
-    foreach ($word in '-Xmx512m', '-Djava.awt.headless=false', '-cp', $Classes, 'io.github.rhenoboy.arete.photo.Main') { $start.ArgumentList.Add($word) }
+    foreach ($word in '-Xmx512m', '-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1', '-Djava.awt.headless=false', '-cp', $Classes, 'io.github.rhenoboy.arete.photo.Main') { $start.ArgumentList.Add($word) }
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $watch = [System.Diagnostics.Stopwatch]::StartNew()

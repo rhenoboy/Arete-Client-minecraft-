@@ -4,6 +4,7 @@ import java.awt.Desktop;
 import java.awt.Graphics2D;
 import java.awt.Toolkit;
 import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.SystemFlavorMap;
 import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.image.BufferedImage;
@@ -47,11 +48,18 @@ public final class Main {
         }
         say("done");
         // Windows and macOS keep a copy of their own. On Linux the picture lives in this program until something else is copied
-        String system = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        if (words[0].equals("copy") && !system.startsWith("windows") && !system.startsWith("mac")) {
+        if (words[0].equals("copy") && !isWindows() && !system().startsWith("mac")) {
             replaced.await(1, TimeUnit.HOURS);
         }
         System.exit(0);
+    }
+
+    private static String system() {
+        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean isWindows() {
+        return system().startsWith("windows");
     }
 
     private static void say(String line) {
@@ -69,6 +77,10 @@ public final class Main {
         Graphics2D graphics = plain.createGraphics();
         graphics.drawImage(read, 0, 0, null);
         graphics.dispose();
+        if (isWindows() && SystemFlavorMap.getDefaultFlavorMap() instanceof SystemFlavorMap formats) {
+            // Java makes the picture in five formats at once, that takes seconds. Every program on Windows can read this one
+            formats.setNativesForFlavor(DataFlavor.imageFlavor, new String[] {"DIB"});
+        }
         Transferable photo = new Transferable() {
             @Override
             public DataFlavor[] getTransferDataFlavors() {
