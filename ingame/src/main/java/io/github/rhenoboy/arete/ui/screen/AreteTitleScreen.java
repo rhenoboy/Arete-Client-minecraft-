@@ -16,6 +16,7 @@ import java.util.concurrent.Executors;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.CreditsAndAttributionScreen;
@@ -88,6 +89,11 @@ public class AreteTitleScreen extends TitleScreen {
 
     @Override
     protected void init() {
+        // Other mods add their buttons to Minecraft's menu
+        super.init();
+        List<AbstractButton> others = OtherButtons.of(this.children());
+        this.clearWidgets();
+
         float unit = Canvas.unitNow();
         float width = this.minecraft.getWindow().getWidth() / unit, height = this.minecraft.getWindow().getHeight() / unit;
 
@@ -124,6 +130,8 @@ public class AreteTitleScreen extends TitleScreen {
             //#endif
             this.minecraft.allowsMultiplayer());
         //#endif
+
+        OtherButtons.column(others, width - 28, 84, height * 0.7f).forEach(this::addRenderableWidget);
 
         boolean empty = this.recents == null || this.recents.isEmpty();
         RoundButton play = new RoundButton(Style.GOLD, empty ? "plus" : "play",

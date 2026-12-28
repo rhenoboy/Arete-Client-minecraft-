@@ -15,6 +15,7 @@ import io.github.rhenoboy.arete.ui.party.Social;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -61,6 +62,11 @@ public class AretePauseScreen extends PauseScreen {
 
     @Override
     protected void init() {
+        // Other mods add their buttons to Minecraft's menu
+        super.init();
+        List<AbstractButton> others = OtherButtons.of(this.children());
+        this.clearWidgets();
+
         float unit = Canvas.unitNow();
         float width = this.minecraft.getWindow().getWidth() / unit, height = this.minecraft.getWindow().getHeight() / unit;
         this.topStep = 80 + Canvas.textWidth(Words.get("menu.paused"), 20, Letters.WIDE, unit) + 32;
@@ -97,6 +103,8 @@ public class AretePauseScreen extends PauseScreen {
             float middle = width - this.bottomStep + 14 + (i + 0.5f) * SPACE;
             this.addRenderableWidget(new Labelled(choice).place(middle - BUBBLE / 2, top + 14, BUBBLE, BUBBLE));
         }
+        float free = HudPart.MUSIC.isOn() ? top - 40 - MusicPart.Card.HEIGHT : top - 20;
+        OtherButtons.column(others, width - Look.EDGE - 14, 80, free).forEach(this::addRenderableWidget);
         if (HudPart.MUSIC.isOn()) {
             this.musicX = width - Look.EDGE - 20 - MusicPart.Card.WIDTH;
             this.musicY = top - 20 - MusicPart.Card.HEIGHT;
