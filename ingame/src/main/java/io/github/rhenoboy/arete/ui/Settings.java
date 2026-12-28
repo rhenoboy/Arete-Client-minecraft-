@@ -3,6 +3,7 @@ package io.github.rhenoboy.arete.ui;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
+import io.github.rhenoboy.arete.ui.pvp.Pvp;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +35,8 @@ public final class Settings {
     public boolean friends = true;
     /** Things on the screen while you play, by name. */
     public Map<String, Place> hud = new HashMap<>();
+    /** The PvP modules. */
+    public Pvp pvp = new Pvp();
     /** What has a star in the Mods screen. */
     public Set<String> favourites = new HashSet<>();
     /** When you last joined a server, by address. */
@@ -68,6 +71,7 @@ public final class Settings {
                 settings.hud = settings.hud == null ? new HashMap<>() : settings.hud;
                 settings.favourites = settings.favourites == null ? new HashSet<>() : settings.favourites;
                 settings.servers = settings.servers == null ? new HashMap<>() : settings.servers;
+                settings.pvp = settings.pvp == null ? new Pvp() : settings.pvp;
                 return settings;
             }
         } catch (IOException e) {

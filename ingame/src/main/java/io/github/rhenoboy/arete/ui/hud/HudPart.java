@@ -8,6 +8,7 @@ import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.screen.AretePauseScreen;
 import io.github.rhenoboy.arete.ui.party.PartyPart;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.pvp.Shield;
 import java.util.Locale;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -92,6 +93,26 @@ public enum HudPart {
         @Override
         boolean empty() {
             return PartyPart.empty();
+        }
+    },
+    SHIELD(0.5f, 0.855f, 134, 38) {
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            Shield.draw(canvas, this.width, this.height, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            return Shield.missing();
+        }
+    },
+    TOTEMS(0.7f, 0.985f, 84, 38) {
+        @Override
+        void content(Canvas canvas, Minecraft mc, float x, float y) {
+            int count = Shield.totems();
+            int color = count == 0 ? Shield.RED : this.ink();
+            canvas.icon("totem", x + 27, y + this.height / 2, 21, color);
+            this.write(canvas, String.valueOf(count), x + 46, y + this.height / 2, 18, color, Canvas.Align.LEFT);
         }
     };
 

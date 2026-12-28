@@ -13,6 +13,7 @@ import io.github.rhenoboy.arete.ui.mods.Installed;
 import io.github.rhenoboy.arete.ui.mods.Launcher;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.pvp.Pvp;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -46,6 +47,7 @@ public class ModsScreen extends Screen {
         ALL("mods", entry -> entry.kind != Entry.Kind.HELPER),
         FAVOURITES("star", Entry::isFavourite),
         SCREEN("screen", entry -> entry.kind == Entry.Kind.SCREEN),
+        PVP("swords", entry -> entry instanceof Entry.Own own && own.isPvp()),
         LOOK("round", entry -> entry.kind == Entry.Kind.LOOK),
         MODS("mod", entry -> entry.kind == Entry.Kind.MOD),
         HELPERS("helpers", entry -> entry.kind == Entry.Kind.HELPER);
@@ -114,8 +116,8 @@ public class ModsScreen extends Screen {
 
         float railY = this.y + 84;
         for (Group each : Group.values()) {
-            this.addRenderableWidget(new GroupButton(each).place(this.x + PAD, railY, RAIL, 42));
-            railY += 46;
+            this.addRenderableWidget(new GroupButton(each).place(this.x + PAD, railY, RAIL, 38));
+            railY += 42;
         }
         if (this.minecraft.level != null) {
             this.addRenderableWidget(RoundButton.text(Style.SOFT, "move", Words.of("arete.move"),
@@ -437,14 +439,20 @@ public class ModsScreen extends Screen {
             own.part.preview(canvas, middleX - own.part.width * fit / 2, middleY - own.part.height * fit / 2, fit);
         } else {
             float fit = h / 104;
+            // An effect flies further than its card
+            canvas.clip(x, y, w, h);
             try (Canvas small = canvas.zoomed(middleX, middleY, fit)) {
                 drawLook(small, own.card);
             }
+            canvas.unclip();
         }
     }
 
     /** A small drawing around 0, 0. */
     private static void drawLook(Canvas canvas, String id) {
+        if (Pvp.draw(canvas, id)) {
+            return;
+        }
         switch (id) {
             case "title" -> {
                 canvas.round(-66, -40, 132, 80, 16, Look.GLASS);
@@ -506,7 +514,7 @@ public class ModsScreen extends Screen {
         }
     }
 
-    private static void drawSwitch(Canvas canvas, float x, float y, float w, float h, boolean on, float glow) {
+    static void drawSwitch(Canvas canvas, float x, float y, float w, float h, boolean on, float glow) {
         canvas.pill(x, y, w, h, on ? Look.mix(Look.GOLD, Look.GOLD_HOVER, glow) : Look.mix(Look.CARD_LIT, Look.HANDLE, glow));
         float in = h / 6, knob = h - 2 * in;
         canvas.pill(on ? x + w - in - knob : x + in, y + in, knob, knob, on ? Look.INK : Look.TEXT_SOFT);

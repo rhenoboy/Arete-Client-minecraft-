@@ -142,6 +142,11 @@ public final class Canvas implements AutoCloseable {
         this.blit(id, this.px(x), this.px(y), this.px(x + wide) - this.px(x), this.px(y + high) - this.px(y), 0, 0, w, h, w, h, -1);
     }
 
+    /** A white square picture in any size and color. */
+    public void tinted(Identifier id, int size, float x, float y, float wide, float high, int color) {
+        this.blit(id, this.px(x), this.px(y), this.pixels(wide), this.pixels(high), 0, 0, size, size, size, size, color);
+    }
+
     private static Identifier disc(int r) {
         return DISCS.computeIfAbsent(r, size -> Textures.upload(disc(size, false), false));
     }

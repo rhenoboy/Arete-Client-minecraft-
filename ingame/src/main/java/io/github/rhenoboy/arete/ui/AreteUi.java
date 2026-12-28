@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.rhenoboy.arete.ui.hud.Clicks;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.pvp.Fights;
 import io.github.rhenoboy.arete.ui.screen.Backdrop;
 import io.github.rhenoboy.arete.ui.screen.ModsScreen;
 import net.fabricmc.api.ClientModInitializer;
@@ -25,6 +26,7 @@ public final class AreteUi implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Backdrop.prepare();
+        Fights.prepare();
         KeyMapping menu = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.arete.menu", InputConstants.KEY_RSHIFT, KEYS));
         if (Social.exists()) {
@@ -41,6 +43,7 @@ public final class AreteUi implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             Clicks.tick();
             Social.tick();
+            Fights.tick();
             while (PartyScreen.KEY.consumeClick()) {
                 if (Social.on() && mc.gui.screen() == null) {
                     PartyScreen.open(null);

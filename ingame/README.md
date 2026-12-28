@@ -12,6 +12,7 @@ Minecraft's own screen comes back.
 | `screen` | Arete's own screens |
 | `hud` | What you see while you play, and the logo before names |
 | `party` | Friends and the party, with the small online service in [`service`](../service) |
+| `pvp` | The PvP modules: effects, crosshair, item sizes, shield and totems. They only listen and draw, and send nothing |
 | `mods` | The list of mods, their settings, and asking the launcher to turn them on or off |
 | `mixin` | Hangs all of it in Minecraft |
 
@@ -52,3 +53,4 @@ Raise `VERSION` for every change that goes to players. The mod list on `main` is
 The code is GPL-3.0-only, like the launcher. The letters are Google Sans Flex (SIL Open Font License, copied from the
 launcher together with its licence), the places in `scenes` are pictures made in the game itself for this mod, and
 `icons.py` makes the icons from the launcher's.
+`pvp/sprites.py` draws the pieces of the PvP effects.
