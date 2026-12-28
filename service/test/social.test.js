@@ -197,6 +197,8 @@ test("whoever is sent away does not know the new call", async () => {
   const old = one.state.party.voice;
   one.say("kick", { player: three.id });
   await three.until(() => three.state.party === null);
+  // Each of them gets the news by their own message
+  await one.until(() => one.state.party.members.length === 2);
   await two.until(() => two.state.party.members.length === 2);
   assert.notEqual(two.state.party.voice, old);
   assert.equal(one.state.party.voice, two.state.party.voice);
