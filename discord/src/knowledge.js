@@ -36,7 +36,7 @@ export const KNOWLEDGE = `
 - More mods, textures, shaders, data packs and modpacks: search Modrinth inside the launcher and install with one click. CurseForge search needs your own CurseForge API key in Settings. You can also drag files onto the window. Modpacks: .mrpack from Modrinth and .zip from CurseForge.
 - Your own mods come first: if one of ours can't run next to yours, ours stays out.
 - Importing from Prism Launcher, MultiMC, PolyMC or the Modrinth App: make a new instance and choose import. Accounts are not imported.
-- Sharing your setup: export the instance to a file in its settings, and a friend imports that file. Worlds are not in it.
+- Sharing your setup: open the version > Instance settings > Save as a file, and a friend imports that file. Worlds are not in it.
 - OptiFine is not in Arete. Sodium and Iris do that work on the Fabric versions.
 
 # Shaders
@@ -58,9 +58,9 @@ export const KNOWLEDGE = `
 
 # Crashes and problems
 - After a crash Arete shows a window with the mods that may be the cause. Turn those off or update them first.
-- Not sure which mod it is: open the version > the settings of the instance, and use the search for the problem mod. It turns your mods off in halves over a few starts, and puts them back when it is done.
-- Missing or broken game files: verify the files in the settings of the version. It downloads what is wrong again.
-- Start over: reset the instance in its settings. Worlds are kept.
+- Not sure which mod it is: open the version > Instance settings > Mod diagnostics. It turns your mods off in halves over a few starts, and puts them back when it is done.
+- Missing or broken game files: open the version > Instance settings > Verify files. It downloads what is wrong again.
+- Start over: open the version > Instance settings > Reset instance. Worlds are kept.
 - Two versions share one game folder, so only one of those can run at a time, unless one gets its own folder in its settings.
 - "This folder is synced by OneDrive": choose a folder outside OneDrive, because OneDrive can lock the files.
 - Logs: open your version and go to Logs. "Upload" puts a log on mclo.gs, where anyone with the link can read it. A log helps the team the most.
