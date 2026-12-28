@@ -11,6 +11,9 @@ const INVITE_STAYS = 10 * MINUTE;
 const PARTY_WAITS = 3 * MINUTE;
 const LOGIN_WAITS = MINUTE;
 const MOST_ACTIONS = 40;
+/** The address of a Minecraft server: a name or a number, maybe with a port. */
+const SERVER = /^(?:[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.?|\[[0-9a-f:.]+\])(?::\d{1,5})?$/i;
+const MAX_SERVER = 261;
 
 /** Something the player asked for that can't be done. The game shows a sentence for each reason. */
 class No extends Error {}
@@ -20,6 +23,9 @@ class No extends Error {}
  * `{ text, signature }` with that nonce in the signed text, and from then on gets its whole `{ state }` after every change.
  *
  * What is kept: ids of players, who is friends with whom, and when someone was last here. No names and no addresses.
+ *
+ * The leader of a party also says on which Minecraft server they play, so that the party can come along. Only the party gets
+ * to know, and it is kept with the leader's connection only: it is gone as soon as the game stops.
  */
 export function social(mojangKeys) {
   return class Social extends DurableObject {
@@ -185,6 +191,7 @@ export function social(mojangKeys) {
         case "decline": return this.decline(player, message.party, touched);
         case "leave": return this.leave(player, touched);
         case "kick": return this.kick(player, other, touched);
+        case "server": return this.server(player, message.address, touched);
         default: throw new No("wrong");
       }
     }
@@ -313,6 +320,26 @@ export function social(mojangKeys) {
       this.tidy(party);
     }
 
+    /** The leader plays on this server now, or on none when it is empty. */
+    server(player, address, touched) {
+      if (typeof address !== "string" || address.length > MAX_SERVER || address !== "" && !SERVER.test(address)) {
+        throw new No("wrong");
+      }
+      const party = this.partyOf(player);
+      if (!party || !this.has("SELECT 1 FROM party WHERE id = ? AND leader = ?", party, player)) {
+        throw new No("not-leader");
+      }
+      const socket = this.here().get(player);
+      socket?.serializeAttachment({ ...socket.deserializeAttachment(), plays: { party, address } });
+      this.touch(party, touched);
+    }
+
+    /** Where the leader of a party plays, or empty. */
+    serverOf(party, here) {
+      const plays = here.get(party.leader)?.deserializeAttachment()?.plays;
+      return plays?.party === party.id ? plays.address : "";
+    }
+
     /** Ends a party that nobody else is in or on their way to, and finds a new leader when the old one left. */
     tidy(party) {
       const members = this.members(party);
@@ -362,6 +389,7 @@ export function social(mojangKeys) {
           id: party.id,
           leader: party.leader,
           voice: party.voice,
+          server: this.serverOf(party, here),
           members: this.members(party.id).map((id) => ({ player: id, here: here.has(id) })),
           invited: this.all("SELECT player FROM invite WHERE party = ? AND until > ?", party.id, now).map((row) => row.player),
         } : null,

@@ -210,6 +210,37 @@ test("the next one leads when the leader leaves", async () => {
   assert.equal(three.state.party.leader, two.id);
 });
 
+test("the party hears where its leader plays, and nobody else can say so", async () => {
+  const [one, two, three] = await games(3);
+  await together(one, two, three);
+  assert.equal(two.state.party.server, "");
+  one.say("server", { address: "play.example.net:25566" });
+  await two.until(() => two.state.party.server === "play.example.net:25566");
+  two.say("server", { address: "other.example.net" });
+  await two.no("not-leader");
+  for (const address of ["a b", "https://example.net", "x@example.net", "example.net:", 5, null, "a".repeat(300)]) {
+    one.say("server", { address });
+    await one.no("wrong");
+  }
+  one.say("server", { address: "" });
+  await two.until(() => two.state.party.server === "");
+
+  one.say("server", { address: "play.example.net" });
+  await two.until(() => two.state.party.server !== "");
+  one.say("leave");
+  await three.until(() => three.state.party.members.length === 2);
+  assert.equal(three.state.party.server, "");
+});
+
+test("the server is forgotten when the leader's game stops", async () => {
+  const [one, two] = await games(2);
+  await together(one, two);
+  one.say("server", { address: "play.example.net" });
+  await two.until(() => two.state.party.server === "play.example.net");
+  one.socket.close();
+  await two.until(() => two.state.party.server === "");
+});
+
 test("an invite that is refused or forgotten ends an empty party", async () => {
   const [one, two] = await games(2);
   await befriend(one, two);
