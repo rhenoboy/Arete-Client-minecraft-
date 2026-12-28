@@ -8,8 +8,7 @@ import { findChannels, sameName } from './setup.js';
 const HOUR = 3_600_000;
 const LONGEST = 28 * 24 * HOUR - 60_000; // the longest that Discord allows
 const LOST = 10 * 60_000;
-const RAID = { joins: 10, within: 2 * 60_000 };
-const JOINED = 7; // the type of Discord's own welcome message
+export const RAID = { joins: 10, within: 2 * 60_000 };
 const REASON = 'Arete protection';
 
 // They can't write in the server any more, so a DM is the only way to tell them
@@ -25,13 +24,14 @@ const told = (sent) => (sent === false ? ' Their DMs are closed, so they did not
 
 const attempt = (name, action) => action().catch((error) => console.error(`${name}: ${error.message}`));
 
-export async function guard(discord, { guild, channels, app }) {
+/** `joined` is how many people the live connection just saw coming in. */
+export async function guard(discord, { guild, channels, app, joined = 0 }) {
   const found = findChannels(channels);
   const team = guild.roles.find((r) => sameName(r.name, ROLES.team.name));
   const tell = (body, pings) => found.log && discord.send(found.log.id, body, pings);
 
   if (found.trap) await attempt('Trap', trap);
-  if (guild.system_channel_id) await attempt('Raid', raid);
+  await attempt('Raid', raid);
 
   async function trap() {
     const typed = (await discord.get(`/channels/${found.trap.id}/messages?limit=50`)).filter((m) => m.author.id !== app.id);
@@ -64,15 +64,15 @@ export async function guard(discord, { guild, channels, app }) {
 
   async function raid() {
     if (Date.parse(guild.incidents_data?.invites_disabled_until ?? 0) > Date.now()) return;
-    const recent = await discord.get(`/channels/${guild.system_channel_id}/messages?limit=100`);
-    const joins = recent.filter((m) => m.type === JOINED && Date.now() - Date.parse(m.timestamp) < RAID.within);
-    if (joins.length < RAID.joins) return;
+    const joins = joined >= RAID.joins ? joined
+      : (await discord.get(`/guilds/${guild.id}/members?limit=1000`)).filter((m) => Date.now() - Date.parse(m.joined_at) < RAID.within).length;
+    if (joins < RAID.joins) return;
     const until = Date.now() + HOUR;
     const time = new Date(until).toISOString();
     await discord.put(`/guilds/${guild.id}/incident-actions`, { invites_disabled_until: time, dms_disabled_until: time }, REASON);
     await tell(message(
       COLORS.red,
-      text(`**This looks like a raid**\n${joins.length} people joined within 2 minutes. Nobody can join until <t:${Math.floor(until / 1000)}:t>, and members can't DM each other.${team ? `\n<@&${team.id}>` : ''}`),
+      text(`**This looks like a raid**\n${joins} people joined within 2 minutes. Nobody can join until <t:${Math.floor(until / 1000)}:t>, and members can't DM each other.${team ? `\n<@&${team.id}>` : ''}`),
       row(button('admin:invites:open', 'Let people in again')),
     ), team ? { roles: [team.id] } : {});
   }

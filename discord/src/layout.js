@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 12;
+export const LOOK = 13;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -111,6 +111,7 @@ export const CATEGORIES = [
   {
     name: '💬 Community',
     channels: [
+      { key: 'hello', name: '🌱・new-members', access: 'read', topic: 'Everyone who joins gets a welcome here. Give them a wave.' },
       { key: 'general', name: '💬・general', access: 'open', topic: 'Talk about Arete, Minecraft and everything around it.' },
       { key: 'screenshots', name: '📸・screenshots', access: 'open', topic: 'Your worlds, builds and shaders.' },
       { key: 'ideas', name: '💡・ideas', access: 'help', topic: 'What should Arete do next? Share it with a button, and vote.' },
@@ -264,6 +265,7 @@ export const PANELS = {
       beside('Look for yourself.', link('Read the code', GITHUB)),
     ],
   },
+  hello: { color: COLORS.gold, parts: () => [text('Everyone who joins gets a welcome here. Give them a wave.')] },
   general: { color: COLORS.green, parts: () => [text('Talk about Arete, Minecraft and everything around it.')] },
   screenshots: { color: COLORS.gold, parts: () => [text('Show your worlds, builds and shaders.')] },
   ideas: {

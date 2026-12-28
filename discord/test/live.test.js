@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { BOT_PERMISSIONS } from '../src/layout.js';
+import { changeWaves } from '../src/hello.js';
 import { Live } from '../src/live.js';
 import { BOT, GUILD, HELPER, OWNER, PLAYER, fakeDiscord } from './fake-discord.js';
 
@@ -52,7 +53,7 @@ async function start(t) {
     hello(sockets.at(-1));
     sockets.at(-1).event('READY', { session_id: 's1', resume_gateway_url: 'wss://again' });
     sockets.at(-1).event('GUILD_CREATE', {
-      id: GUILD, owner_id: OWNER, afk_channel_id: '9',
+      id: GUILD, owner_id: OWNER, afk_channel_id: '9', member_count: 12,
       presences: [{ user: { id: OWNER }, status: 'dnd' }, { user: { id: PLAYER }, status: 'online' }, { user: { id: BOT }, status: 'online' }],
       voice_states: [{ user_id: OWNER, channel_id: '5' }, { user_id: PLAYER, channel_id: '9' }],
     });
@@ -181,7 +182,7 @@ test('it knows who is online and in voice, and counts for the last 30 days', asy
 });
 
 test('the trap and floods are stopped at once, but never the team', async (t) => {
-  const { look, join, say, world } = await start(t);
+  const { look, join, say, world, sockets } = await start(t);
   await look();
   join();
   say(PLAYER, 'buy', { channel_id: '2' });
@@ -201,8 +202,34 @@ test('the trap and floods are stopped at once, but never the team', async (t) =>
   assert.ok(Date.parse(world.timeouts[PLAYER]) < Date.now() + 601_000);
   assert.match(JSON.stringify(world.messages.at(-1).components), /Stopped for spam/);
 
-  for (let i = 0; i < 10; i++) say(String(3000 + i), '', { type: 7 });
+  for (let i = 0; i < 10; i++) sockets[0].event('GUILD_MEMBER_ADD', { guild_id: GUILD, user: { id: String(3000 + i) }, roles: [] });
   await until(() => world.incidents.invites_disabled_until);
+  assert.deepEqual(world.refused, []);
+});
+
+test('everyone who joins gets one welcome, with their own face', async (t) => {
+  const { look, join, world, sockets, place } = await start(t);
+  world.channels.push({ id: '4', name: '🌱・new-members', type: 0, permission_overwrites: [] });
+  place.rooms = { hello: '4', rules: '5', roles: '6', general: '1' };
+  world.app.interactions_endpoint_url = 'https://bot.test/interactions';
+  await look();
+  join();
+  const cards = () => world.messages.filter((m) => m.channel_id === '4');
+  const come = (user) => sockets[0].event('GUILD_MEMBER_ADD', { guild_id: GUILD, user, roles: [] });
+  come({ id: '3001', avatar: 'abc' });
+  await until(() => cards().length === 1);
+  const words = JSON.stringify(cards()[0].components);
+  assert.match(words, /bot\.test\/hello-2\.jpg.*<@3001>.*member \*\*13\*\*.*<#5>.*<#6>.*<#1>.*avatars\/3001\/abc\.png.*"wave"/);
+  sockets[0].event('GUILD_MEMBER_REMOVE', { guild_id: GUILD, user: { id: '3001' } });
+  come({ id: '3001', avatar: 'abc' });
+  come({ id: '3002', bot: true });
+  await sleep(100);
+  assert.equal(cards().length, 1, 'not twice, and not for bots');
+  come({ id: '3003', avatar: null });
+  await until(() => cards().length === 2);
+  assert.match(JSON.stringify(cards()[1].components), /member \*\*15\*\*.*embed\/avatars\/0\.png/);
+  const { components, flags } = cards()[1];
+  assert.match(JSON.stringify(changeWaves({ message: { components, flags } }, 3).components), /Wave {2}3/);
   assert.deepEqual(world.refused, []);
 });
 
