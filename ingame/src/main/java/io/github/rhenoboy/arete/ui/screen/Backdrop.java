@@ -111,10 +111,10 @@ public final class Backdrop {
         return place.scene.height * place.picture.height() * scale(canvas);
     }
 
-    /** The shadow that the sun of this place gives you, from the game itself. */
-    static void shadow(Canvas canvas) {
+    /** The shadow that the sun of this place gives you, from the game itself. Others stand a bit further. */
+    static void shadow(Canvas canvas, float right, float down) {
         float[] part = place.scene.shadow;
-        canvas.picture(shadow, place.shadow.width(), place.shadow.height(), atX(canvas, part[0]), atY(canvas, part[1]),
+        canvas.picture(shadow, place.shadow.width(), place.shadow.height(), atX(canvas, part[0]) + right, atY(canvas, part[1]) + down,
             part[2] * place.picture.width() * scale(canvas), part[3] * place.picture.height() * scale(canvas));
     }
 

@@ -20,6 +20,7 @@
     "PlayerListMixin",
     "ScreenMixin",
     "SelectionListMixin",
+    "ServerListMixin",
     "SetScreenMixin",
     "TabButtonMixin"
   ],
