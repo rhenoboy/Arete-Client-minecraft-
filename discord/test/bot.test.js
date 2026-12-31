@@ -131,7 +131,7 @@ test('an empty server is built by itself, and no run costs more than the free pl
   assert.equal(world.guild.verification_level, 2);
   assert.ok(world.app.flags & (1 << 19) && world.app.flags & (1 << 13) && world.app.flags & (1 << 23));
   assert.match(world.guild.banner, /^data:image\/jpeg;base64,\/9j/);
-  assert.equal(world.guild.system_channel_id, channel('general').id);
+  assert.equal(world.guild.system_channel_id, channel('new-members').id);
   assert.equal(world.guild.system_channel_flags & 1, 1);
   assert.equal(BigInt(role('@everyone').permissions) & P.MentionEveryone, 0n);
   assert.deepEqual(world.members[OWNER], [role('Founder').id]);
@@ -144,7 +144,7 @@ test('an empty server is built by itself, and no run costs more than the free pl
   assert.ok(denied('help') & P.SendMessages);
   assert.ok(denied('team-chat') & P.ViewChannel);
   assert.ok(denied('bot-log') & P.ViewChannel);
-  assert.equal(denied('general'), 0n);
+  assert.equal(denied('mc-chat'), 0n);
   assert.equal(world.messages.length, Object.keys(PANELS).length);
   for (const key of Object.keys(PANELS)) {
     const url = panel(key).components[0].components[0].items[0].media.url;
@@ -158,8 +158,8 @@ test('an empty server is built by itself, and no run costs more than the free pl
 test('a finished server is left alone, and /setup adds nothing twice', async () => {
   const { world, tick, build, command, channel } = await start();
   await build();
-  channel('general').name = 'general🔥';
-  channel('screenshots').name = 'Screenshots';
+  channel('mc-chat').name = 'mc-chat🔥';
+  channel('mc-mods').name = 'MC mods';
   const count = () => [world.channels.length, world.roles.length, world.messages.length, world.rules.length];
   const before = count();
   world.requests.length = 0;
@@ -168,7 +168,7 @@ test('a finished server is left alone, and /setup adds nothing twice', async () 
   assert.match(await command('setup', OWNER), /already in place[\s\S]*ready/);
   assert.deepEqual(count(), before);
   assert.ok(!world.requests.some((r) => r.startsWith('DELETE')));
-  assert.ok(world.channels.some((c) => c.name === 'general🔥'), 'a name that rheno chose stays');
+  assert.ok(world.channels.some((c) => c.name === 'mc-chat🔥'), 'a name that rheno chose stays');
 });
 
 test('a server with the first look gets the new one, and keeps its channels', async () => {
@@ -240,6 +240,24 @@ test('the apps get their own categories, the old one becomes info, and the plans
   assert.equal(plans()[0].channel_id, channel('announcements').id);
   assert.ok(made['plans of the new apps']);
   assert.doesNotMatch(JSON.stringify(plans()), /undefined|null\//);
+  assert.deepEqual(world.refused, []);
+});
+
+test('the old Community category goes away, but not a channel where someone wrote', async () => {
+  const { world, build, channel } = await start();
+  await build();
+  const parent = { id: '600', name: '💬 Community', type: 4, position: 90 };
+  world.channels.push(parent, { id: '601', name: '💬・general', type: 0, parent_id: '600' }, { id: '602', name: '📸・screenshots', type: 0, parent_id: '600' }, { id: '603', name: 'general', type: 0 });
+  const by = (id, place, author, type = 0) => ({ id, channel_id: place, author, type });
+  world.messages.push(by('700', '601', { id: BOT, bot: true }), by('701', '601', { id: PLAYER }, 7), by('702', '602', { id: PLAYER }));
+  channel('bot-log').topic = 'Look 17.';
+  await build();
+  const has = (id) => world.channels.some((c) => c.id === id);
+  assert.deepEqual(['600', '601', '602', '603'].map(has), [true, false, true, true]);
+  world.messages = world.messages.filter((m) => m.id !== '702');
+  channel('bot-log').topic = 'Look 17.';
+  await build();
+  assert.deepEqual(['600', '602', '603'].map(has), [false, false, true]);
   assert.deepEqual(world.refused, []);
 });
 
@@ -540,7 +558,7 @@ test('without the live connection, the trap and raids are looked at every minute
     id: snowflake(1000, n), type, channel_id: place, content: 'spam', author: { id: who }, timestamp: new Date().toISOString(),
   });
   say(PLAYER, trap);
-  say(PLAYER, channel('general').id);
+  say(PLAYER, channel('mc-chat').id);
   say(HELPER, trap);
   say(OWNER, trap);
   await tick(1);
@@ -871,7 +889,7 @@ test('roles are given and taken, but nobody hands out more than they may', async
 
 test('cleaning up asks first, and keeps old, pinned and own messages', async () => {
   const { world, use, channel, logged } = await startAdmin();
-  const { id } = channel('screenshots');
+  const { id } = channel('mc-mods');
   const say = (age, n, extra) => world.messages.push({ id: snowflake(age, n), channel_id: id, author: { id: PLAYER }, ...extra });
   say(20 * 86_400_000, 1);
   say(5000, 2, { pinned: true });
@@ -886,7 +904,7 @@ test('cleaning up asks first, and keeps old, pinned and own messages', async () 
   assert.ok(world.messages.some((m) => m.channel_id === id && m.author.id === BOT));
   assert.match(logged(), /deleted 2 messages/);
   await use(`admin:slow:${id}:30`);
-  assert.equal(channel('screenshots').rate_limit_per_user, 30);
+  assert.equal(channel('mc-mods').rate_limit_per_user, 30);
 });
 
 test('the lock stops everyone but the team, and opens again', async () => {
@@ -894,17 +912,17 @@ test('the lock stops everyone but the team, and opens again', async () => {
   const of = (name, id) => channel(name).permission_overwrites.find((o) => o.id === id);
   const rules = JSON.stringify(channel('rules').permission_overwrites);
   assert.match((await use('admin:lock')).last, /admin:lock-now:on/);
-  assert.equal(of('general', GUILD), undefined);
+  assert.equal(of('mc-chat', GUILD), undefined);
   await use('admin:lock-now:on');
   assert.ok(BigInt(of('bug-reports', GUILD).deny) & P.SendMessagesInThreads);
   assert.ok(BigInt(of('ideas', GUILD).deny) & P.SendMessagesInThreads);
-  for (const name of ['general', 'screenshots']) {
+  for (const name of ['mc-chat', 'mc-mods']) {
     assert.ok(BigInt(of(name, GUILD).deny) & P.SendMessages, name);
     assert.ok(BigInt(of(name, role('Team').id).allow) & P.SendMessages, name);
   }
   assert.match((await use('admin:lock')).last, /admin:lock-now:off/);
   await use('admin:lock-now:off');
-  assert.equal(of('general', GUILD).deny, '0');
+  assert.equal(of('mc-chat', GUILD).deny, '0');
   assert.ok(BigInt(of('bug-reports', GUILD).deny) & P.SendMessages, 'only the bot posts there');
   assert.ok(BigInt(of('bug-reports', GUILD).allow) & P.SendMessagesInThreads);
   assert.equal(JSON.stringify(channel('rules').permission_overwrites), rules);
@@ -1062,7 +1080,7 @@ test('new ideas can be read with the key, without who sent them, and only once',
   const id = (await read('secret/all')).match(/status: Open for votes, id: (\d+)/)[1];
   assert.match(await read('wrong/all'), /Not found/);
   assert.match(await read('secret/server'), /Look \d+\..*ask-arete","panel":true,"role":true/);
-  assert.match(await read('secret/server'), /"missing":\[\],"order":\["📚 Info","⛏️ Arete Client MC"/);
+  assert.match(await read('secret/server'), /"missing":\[\],"old":\[\],"order":\["📚 Info","🛟 Support","⛏️ Arete Client MC"/);
   const long = id.padStart(18, '9');
   for (const m of [...world.messages, ...world.threads]) if (m.id === id) m.id = long;
   assert.match(await read(`secret/answer/${long}/planned`), /Give an idea/);

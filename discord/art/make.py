@@ -45,8 +45,6 @@ BANNERS = {
     "releases": ("Releases", "#6A2E3E", "#E0803C", "1.21.1", 0.50, 0.50, 1.0),
     "safe": ("Is it safe?", "#12505E", "#4FAE7C", "1.21.11", 0.50, 0.50, 1.0),
     "hello": ("New members", "#3E5A34", "#E0B25A", "26.1.2", 0.15, 0.60, 1.3),
-    "general": ("General", "#2B5F7A", "#7DB36A", "1.8.9", 0.80, 0.42, 1.35),
-    "screenshots": ("Screenshots", "#4C4A2A", "#E0A030", "26.2", 0.50, 0.48, 1.0),
     "ideas": ("Ideas", "#4A3A8C", "#D78AC8", "default", 0.0, 0.55, 1.3),
     "help": ("Help", "#24508F", "#5FB4C9", "1.21.11", 0.75, 0.30, 1.2),
     "ask": ("Ask Arete", "#1F4E6B", "#8FB8D8", "26.4.1", 0.25, 0.60, 1.3),

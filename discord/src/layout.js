@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 17;
+export const LOOK = 18;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -172,23 +172,17 @@ export const CATEGORIES = [
       { key: 'safe', name: '🔒・is-it-safe', access: 'read', topic: 'What Arete does with your account and your PC.' },
     ],
   },
-  ...APPS.map(appCategory),
-  {
-    name: '💬 Community',
-    channels: [
-      { key: 'general', name: '💬・general', access: 'open', topic: 'Talk about Arete, Minecraft and everything around it.' },
-      { key: 'screenshots', name: '📸・screenshots', access: 'open', topic: 'Your worlds, builds and shaders.' },
-      { key: 'ideas', name: '💡・ideas', access: 'help', topic: 'What should Arete do next? Share it with a button, and vote.' },
-    ],
-  },
+  // Close to the top, so that people reach it fast
   {
     name: '🛟 Support',
     channels: [
+      { key: 'ideas', name: '💡・ideas', access: 'help', topic: 'What should Arete do next? Share it with a button, and vote.' },
       { key: 'ask', name: '🤖・ask-arete', access: 'open', topic: 'Ask our AI anything about Arete. It answers right away.' },
       { key: 'help', name: '🎫・help', access: 'help', topic: 'Stuck? Open a private ticket with the team.' },
       { key: 'bugs', name: '🐛・bug-reports', access: 'help', topic: 'Something broken? Report it with a button.' },
     ],
   },
+  ...APPS.map(appCategory),
   {
     name: '🔊 Voice',
     channels: [
@@ -206,6 +200,10 @@ export const CATEGORIES = [
     ],
   },
 ];
+// What was here before. The bot takes it away, except a channel where someone wrote: deleting that is up to the owner
+export const GONE = { category: '💬 Community', channels: ['💬・general', '📸・screenshots'] };
+// The channels where everyone just talks
+export const TALKS = APPS.flatMap(({ key, talk }) => ['chat', ...Object.keys(talk ?? {})].map((kind) => `${kind}-${key}`));
 // With Community on there is more to set, so the bot then goes over everything once more
 export const lookTopic = (topic, guild) => `${topic} Look ${LOOK}.${guild.features.includes('COMMUNITY') ? ' Community.' : ''}`;
 
@@ -224,7 +222,7 @@ export const WELCOME = {
   description: `A clean and fast Minecraft launcher. ${OUT ? 'Pick a version and press Play.' : 'Coming soon.'}`,
   channels: [
     ['rules', '📜', 'Read these first'], ['roles', '🔔', 'Choose what you hear about'], ['releases', '🚀', OUT ? 'Get the newest version' : 'The first version comes here'],
-    ['general', '💬', 'Say hi'], ['help', '🎫', 'Private help from the team'],
+    ['chat-mc', '💬', 'Say hi'], ['help', '🎫', 'Private help from the team'],
   ],
 };
 
@@ -287,7 +285,7 @@ export const PANELS = {
           to('rules', 'Read these first'),
           to('roles', 'Choose what you hear about'),
           to('releases', OUT ? 'Every new version' : 'The first version comes here'),
-          to('general', 'Say hi'),
+          to('chat-mc', 'Say hi'),
           to('help', 'Private help from the team'),
         ].join('\n')),
         line,
@@ -366,8 +364,6 @@ export const PANELS = {
     ...Object.entries(talk).map(([kind, [, , words]]) => [`${kind}-${key}`, { color, parts: () => [text(words)] }]),
   ])),
   hello: { color: COLORS.gold, parts: () => [text('Everyone who joins gets a welcome here. Give them a wave.')] },
-  general: { color: COLORS.green, parts: () => [text('Talk about Arete, Minecraft and everything around it.')] },
-  screenshots: { color: COLORS.gold, parts: () => [text('Show your worlds, builds and shaders.')] },
   ideas: {
     color: COLORS.violet,
     parts: ({ icons }) => [
