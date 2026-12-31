@@ -5,6 +5,7 @@ use crate::hooks::ClusterBundles;
 use crate::i18n::{t, tf};
 use crate::routes::Route;
 use crate::theme::{colors, rounded, text_size};
+use crate::utils::version_sort_key;
 use crate::view::onboarding::{
     StepPicture, back_button, nav_button, nav_row, onboarding_slide, picture_column, step_heading,
 };
@@ -43,8 +44,10 @@ pub(super) fn summary_view(
         failure,
     } = view;
 
-    let version_rows: Vec<Element> = items
-        .iter()
+    let mut by_version: Vec<&ClusterBundles> = items.iter().collect();
+    by_version.sort_by_key(|cb| std::cmp::Reverse(version_sort_key(&cb.cluster.mc_version)));
+    let version_rows: Vec<Element> = by_version
+        .into_iter()
         .map(|cb| {
             let prefix = format!("{}|", cb.cluster.id);
             let count = selected.iter().filter(|k| k.starts_with(&prefix)).count();

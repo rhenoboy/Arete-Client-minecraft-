@@ -225,6 +225,8 @@ impl Component for PackageCard {
                                             ))
                                             .font_size(text_size(11.))
                                             .max_lines(1)
+                                            .text_overflow(TextOverflow::Ellipsis)
+                                            .max_width(Size::percent(92.))
                                             .color(colors::fg_primary().with_a(140)),
                                     )
                                     .child(Icon::new(self.item.provider).size(11.)),
