@@ -11,10 +11,10 @@ import {
 import { count, guard } from './guard.js';
 import { changeWaves } from './hello.js';
 import {
-  BOT_PERMISSIONS, CATEGORIES, COLORS, COMMANDS, EARLY, EARLY_ALL, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, VIDEO, WRITER, message, plansMessage, text,
+  BOT_PERMISSIONS, CATEGORIES, COLORS, COMMANDS, EARLY, EARLY_ALL, GITHUB, OUT, ROLES, ROLE_ORDER, WRITER, message, plansMessage, text,
 } from './layout.js';
 import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
-import { buildServer, findChannels, leftovers, needsBuild, orderOfRoles, sameName } from './setup.js';
+import { buildServer, findChannels, needsBuild, orderOfRoles, sameName } from './setup.js';
 import { askToClose, closeTicket, openTicket, ticketOf } from './tickets.js';
 import { apply, decide, notYet, writerForm } from './writer.js';
 
@@ -254,8 +254,13 @@ async function tick(env, minute) {
     if (guild.owner_id !== ownerOf(application)) continue;
     const channels = await discord.get(`/guilds/${id}/channels`);
     if (needsBuild(guild, channels)) {
-      console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env), live: (path, body) => askLive(env, path, body) })));
-      return;
+      try {
+        console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env), live: (path, body) => askLive(env, path, body) })));
+        return;
+      } catch (error) {
+        // The rest of the bot goes on, or one missing permission would stop the trap and the numbers too
+        console.error(`Building: ${error.message}`);
+      }
     }
     const { trap, log, announcements, ask, hello, rules, roles, 'chat-mc': general } = findChannels(channels);
     const live = await askLive(env, '/look', {
@@ -270,11 +275,6 @@ async function tick(env, minute) {
     const moved = await launchEvents(discord, { guild, app: application, files: filesFrom(env), live: (path, body) => askLive(env, path, body), out: env.OUT ?? OUT })
       .catch((error) => console.error(`Event: ${error.message}`));
     for (const what of moved ?? []) console.log(what);
-    if (minute % 5 === 3 && VIDEO && announcements && !(env.OUT ?? OUT) && Date.now() < Date.parse(LAUNCH ?? 0)) {
-      const { id: posted, error } = await askLive(env, '/video', { channelId: announcements.id }) ?? {};
-      if (posted) console.log(`The video is in announcements: ${posted}`);
-      if (error) console.error(`Video: ${error}`);
-    }
     if (minute % 5 === 2) await tellCommands(discord, env, application).catch((error) => console.error(`Commands: ${error.message}`));
     if (minute % 5 === 1) await sortRoles(discord, env, { guild, app: application }).catch((error) => console.error(`Order of the roles: ${error.message}`));
     if (minute % 5 === 4 && announcements) await tellPlans(discord, env, { guild, channels, app: application }).catch((error) => console.error(`Plans: ${error.message}`));
@@ -349,7 +349,7 @@ async function ideas({ pathname, searchParams }, env) {
       if (action === 'peeks' || action === 'peek') {
         const place = findChannels(channels).peeks;
         if (!place) return say('The channel is not there yet', 503);
-        return say(await (action === 'peek' ? peek : peeks)(discord, { channelId: place.id, botId: app.id, commit: time, env, live: (path, body) => askLive(env, path, body) }));
+        return say(await (action === 'peek' ? peek : peeks)(discord, { channelId: place.id, places: findChannels(channels), botId: app.id, commit: time, env, live: (path, body) => askLive(env, path, body) }));
       }
       const channel = findChannels(channels).ideas;
       if (action === 'server') {
@@ -367,8 +367,7 @@ async function ideas({ pathname, searchParams }, env) {
         ];
         const order = channels.filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name);
         const news = (await discord.get(`/channels/${there.announcements.id}/messages?limit=5`)).map((m) => [m.timestamp, JSON.stringify(m.components ?? []).match(/## ([^"\\]+)/)?.[1] ?? '']);
-        const old = (await leftovers(discord, channels)).map((one) => `${one.channel.name}: ${one.people.length} messages of people`);
-        return Response.json({ missing, old, order, news, numbers, owner: status, since, look: log?.topic, ask: ask?.name, panel: said.some((m) => m.author.id === app.id), role: roles.some((r) => sameName(r.name, WRITER.name)), ...await askLive(env, '/tags') });
+        return Response.json({ missing, order, news, numbers, owner: status, since, look: log?.topic, ask: ask?.name, panel: said.some((m) => m.author.id === app.id), role: roles.some((r) => sameName(r.name, WRITER.name)), ...await askLive(env, '/tags') });
       }
       if (channel && answers) return say(await answerIdea(discord, { channelId: channel.id, id: time, guildId: id, botId: app.id, state, words: answers.slice(0, 600) }));
       if (channel) fresh.push(...readIdeas(await discord.get(`/channels/${channel.id}/messages?limit=100`), app.id).filter((one) => one.time > seen));

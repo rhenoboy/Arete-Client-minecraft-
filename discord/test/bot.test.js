@@ -28,10 +28,10 @@ afterEach(() => {
 });
 
 // What the live connection remembers of the first messages in the channels
-function panels(env, { since, ready = [] }) {
+function panels(env, { ready = {} }) {
   env.ready ??= new Map();
-  for (const id of ready) env.ready.set(id, Date.now());
-  return Response.json({ ready: [...env.ready].filter(([, time]) => time > since).map(([id]) => id) });
+  for (const [id, print] of Object.entries(ready)) env.ready.set(id, { print, at: Date.now() });
+  return Response.json({ known: Object.fromEntries(env.ready) });
 }
 
 // The memory of the live connection: what the bot made before
@@ -148,7 +148,7 @@ test('an empty server is built by itself, and no run costs more than the free pl
   assert.equal(world.messages.length, Object.keys(PANELS).length);
   for (const key of Object.keys(PANELS)) {
     const url = panel(key).components[0].components[0].items[0].media.url;
-    assert.equal(url, `${address}/banner-${key}.gif?look=${LOOK}`);
+    assert.match(url, new RegExp(`^${address}/banner-${key}\\.gif\\?look=\\d+$`));
     assert.ok(existsSync(new URL(`../public/banner-${key}.gif`, import.meta.url)));
   }
   assert.ok(role('Founder').colors.secondary_color);
@@ -243,21 +243,6 @@ test('the apps get their own categories, the old one becomes info, and the plans
   assert.deepEqual(world.refused, []);
 });
 
-test('the old Community category goes away, but not a new channel with the same name', async () => {
-  const { world, build, channel } = await start();
-  await build();
-  const parent = { id: '600', name: '💬 Community', type: 4, position: 90 };
-  world.channels.push(parent, { id: '601', name: '💬・general', type: 0, parent_id: '600' }, { id: '602', name: '📸・screenshots', type: 0, parent_id: '600' }, { id: '603', name: 'general', type: 0, parent_id: channel('mc-chat').parent_id }, { id: '604', name: '💬・general', type: 0 }, { id: snowflake(1000), name: 'general', type: 0 });
-  const by = (id, place, author, type = 0) => ({ id, channel_id: place, author, type });
-  world.messages.push(by('700', '601', { id: BOT, bot: true }), by('701', '601', { id: PLAYER }, 7), by('702', '602', { id: PLAYER }));
-  channel('bot-log').topic = 'Look 17.';
-  await build();
-  const has = (id) => world.channels.some((c) => c.id === id);
-  assert.deepEqual(['600', '601', '602', '603', '604'].map(has), [false, false, false, true, false]);
-  assert.equal(world.channels.filter((c) => c.name === 'general').length, 2);
-  assert.deepEqual(world.refused, []);
-});
-
 test('the roles get their icons and their order, and what a person made stays', async () => {
   const { world, env, build, tick, role, channel } = await start();
   const made = remember(env);
@@ -344,7 +329,7 @@ test('an idea comes from a form, gets votes, and the team says how far it is', a
   const { world, env, build, press, channel, panel, discord, settle, role } = await start();
   await build();
   const { id } = channel('ideas');
-  assert.equal(buttons(panel('ideas')).length, 4);
+  assert.equal(buttons(panel('ideas')).length, 5);
   const form = await discord.press('idea-new:game', PLAYER, id);
   assert.ok(form.data.components.length <= 5 && form.data.components.every((c) => c.label.length <= 45 && (c.description ?? '').length <= 100));
   await discord.submit('idea-send:game', PLAYER, { title: 'More colors', what: 'Pick your own', how: 'Press one', why: 'It is mine', files: [] }, id);
@@ -432,6 +417,32 @@ test('/setup says which permission is missing', async () => {
   const { world, command } = await start({ permissions: BOT_PERMISSIONS & ~P.ManageRoles });
   assert.match(await command('setup', OWNER), /ManageRoles/);
   assert.equal(world.channels.length, 0);
+});
+
+test('a new look only changes the messages that are different', async () => {
+  const { world, env, build, channel, panel } = await start();
+  await build();
+  const [id] = [channel('rules').id];
+  env.ready.set(id, { print: 1, at: 0 });
+  panel('rules').components = [{ type: 17, components: [{ type: 10, content: 'old banner-rules.gif /banner-rules.gif' }] }];
+  channel('bot-log').topic = 'Look 1.';
+  world.requests.length = 0;
+  await build();
+  const about = (method) => world.requests.filter((one) => one.startsWith(method) && /\/messages/.test(one));
+  assert.equal(about('PATCH').length, 1);
+  assert.equal(about('POST').length, 0);
+  assert.match(JSON.stringify(panel('rules')), /1\. /);
+  assert.match(channel('bot-log').topic, new RegExp(`Look ${LOOK}\\.`));
+});
+
+test('a build that is not possible does not stop the rest of the bot', async () => {
+  const { world, build, tick, channel } = await start();
+  await build();
+  channel('bot-log').topic = 'Look 1.';
+  world.roles.find((r) => r.name === 'Arete Client').permissions = String(BOT_PERMISSIONS & ~P.ManageRoles);
+  world.messages.push({ id: snowflake(1000), type: 0, channel_id: channel('dont-type-here').id, content: 'spam', author: { id: PLAYER }, timestamp: new Date().toISOString() });
+  await tick(1);
+  assert.ok(world.timeouts[PLAYER]);
 });
 
 test('ping buttons turn a role on and off', async () => {
@@ -709,6 +720,12 @@ test('news is shown first, and then posted with or without a ping', async () => 
   await use('admin:news-post:ping', HELPER, { message });
   assert.deepEqual(posted().at(-1).allowed_mentions, { parse: [], roles: [role('News pings').id] });
   assert.match(logged(), /posted news/);
+  // Or about one app, for who follows that one
+  const app = await discord.submit('admin:news-preview', HELPER, { place: ['rblx'], title: 'Roblox', text: 'Hi', link: '' });
+  const ping = buttons(app.data).find((b) => b.label.includes('ping'));
+  await use(ping.custom_id, HELPER, { message: app.data });
+  assert.equal(world.messages.findLast((m) => JSON.stringify(m).includes('## Roblox')).channel_id, world.channels.find((c) => c.name.endsWith('rblx-news')).id);
+  assert.deepEqual(world.messages.findLast((m) => JSON.stringify(m).includes('## Roblox')).allowed_mentions, { parse: [], roles: [role('RBLX pings').id] });
   const wrong = await discord.submit('admin:news-preview', HELPER, { title: 'a', text: 'b', link: 'javascript:alert(1)' });
   assert.ok(!buttons(wrong.data).some((b) => b.style === 5));
 });
@@ -1077,7 +1094,7 @@ test('new ideas can be read with the key, without who sent them, and only once',
   const id = (await read('secret/all')).match(/status: Open for votes, id: (\d+)/)[1];
   assert.match(await read('wrong/all'), /Not found/);
   assert.match(await read('secret/server'), /Look \d+\..*ask-arete","panel":true,"role":true/);
-  assert.match(await read('secret/server'), /"missing":\[\],"old":\[\],"order":\["📚 Info","🛟 Support","⛏️ Arete Client MC"/);
+  assert.match(await read('secret/server'), /"missing":\[\],"order":\["📚 Info","🛟 Support","⛏️ Arete Client MC"/);
   const long = id.padStart(18, '9');
   for (const m of [...world.messages, ...world.threads]) if (m.id === id) m.id = long;
   assert.match(await read(`secret/answer/${long}/planned`), /Give an idea/);
@@ -1174,5 +1191,15 @@ test('a sneak peek is posted once, with its pictures', async () => {
   assert.match(JSON.stringify(posted.components), /Music.*attachment:.*one\.png.*Work in progress/);
   assert.equal(world.uploads.at(-1).name, 'one.png');
   assert.match(await read('peeks'), /### Music\nIn the game/);
+  // About one of the new apps
+  const other = 'b'.repeat(40);
+  for (const [name, file] of Object.entries(world.files)) if (name.includes(commit)) world.files[name.replace(commit, other)] = file;
+  const about = (app) => { world.files[`/files/rhenoboy/Arete-Client-minecraft-/${other}/peek/post.json`] = JSON.stringify({ title: 'Launcher', words: 'New', pictures: ['one.png'], app }); };
+  about('xyz');
+  assert.match(await read(`peek/${other}`), /do not know/);
+  about('rblx');
+  assert.equal(await read(`peek/${other}`), 'Posted');
+  assert.equal(world.messages.at(-1).channel_id, world.channels.find((c) => c.name.endsWith('rblx-sneak-peeks')).id);
+  assert.match(JSON.stringify(world.messages.at(-1).components), /Not made or approved by Roblox/);
   assert.deepEqual(world.refused, []);
 });

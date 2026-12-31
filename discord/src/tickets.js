@@ -53,7 +53,6 @@ export async function closeTicket(discord, { interaction, app, userId, files }) 
   const { channel, guild_id: guildId } = interaction;
   await allowIntents(discord, app);
   const [guild, channels] = await Promise.all([discord.get(`/guilds/${guildId}`), discord.get(`/guilds/${guildId}/channels`)]);
-  const teamId = guild.roles.find((r) => r.name === 'Team')?.id;
 
   const messages = [];
   for (let page = 0, before = ''; ; page++) {

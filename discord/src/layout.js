@@ -2,7 +2,9 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 20;
+export const LOOK = 21;
+// And this one after changing a banner in public/, or Discord goes on showing the old picture
+const ART = 20;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -23,9 +25,6 @@ export const HERE = {
   title: 'Arete is out',
   text: 'A clean and fast Minecraft launcher, with the performance mods already in place. Free, for Windows. Download it on the website.',
 };
-// A video in public/ that the bot posts once in announcements, as long as Arete is not out. 10 MB at most
-export const VIDEO = 'coming-soon.mp4';
-
 export const GREY = 2; // a button that is not the main one
 
 export const TEXT_CHANNEL = 0;
@@ -66,7 +65,7 @@ export const APPS = [
   },
   {
     key: 'rblx', name: 'Arete Client RBLX', icon: '🧱', color: COLORS.sky, what: 'For Roblox', game: 'Roblox', soon: true,
-    text: 'A launcher of our own for Roblox.', now: 'First in line. We are working on the plan, and nothing is built yet.', owner: 'Roblox Corporation',
+    text: 'A launcher of our own for Roblox.', now: 'Being made right now, as the first of the new apps. There is no date yet, and nobody can download it.', owner: 'Roblox Corporation',
     talk: { games: ['🎮', 'games', 'Which games do you play? Share your favorites, and find people to play with.'], fps: ['⚡', 'fps', 'Low FPS, or a tip that helped you? Tell it here, with your PC.'] },
   },
   {
@@ -200,9 +199,6 @@ export const CATEGORIES = [
     ],
   },
 ];
-// What was here before. The owner chose on 31 December 2026 to delete it for good, with the messages.
-// Only the channels from before that day: a new one with the same name stays
-export const GONE = { category: '💬 Community', channels: ['💬・general', '📸・screenshots'], before: '2026-12-31' };
 // The channels where everyone just talks
 export const TALKS = APPS.flatMap(({ key, talk }) => ['chat', ...Object.keys(talk ?? {})].map((kind) => `${kind}-${key}`));
 // With Community on there is more to set, so the bot then goes over everything once more
@@ -247,15 +243,6 @@ export const link = (label, url) => ({ type: 2, style: 5, label, url });
 const beside = (content, accessory) => ({ type: 9, components: [text(content)], accessory });
 export const message = (color, ...components) => ({ flags: V2, components: [{ type: 17, accent_color: color, components }] });
 
-export const videoMessage = () => message(
-  GOLD,
-  text('## Arete is coming soon\nThe ART of a Minecraft client.'),
-  { type: 12, items: [{ media: { url: `attachment://${VIDEO}` }, description: 'A short film about Arete, with real Minecraft worlds' }] },
-  text(`**It comes out <t:${Date.parse(LAUNCH) / 1000}:R>**\n<t:${Date.parse(LAUNCH) / 1000}:F>. Free, for Windows.`),
-  row(link('See the website', WEBSITE)),
-  text('-# @everyone'),
-);
-
 // What comes next. The bot posts it once in announcements
 export const plansMessage = ({ channels, roleId, origin }) => message(
   GOLD,
@@ -287,6 +274,7 @@ export const PANELS = {
           to('roles', 'Choose what you hear about'),
           to('releases', OUT ? 'Every new version' : 'The first version comes here'),
           to('chat-mc', 'Say hi'),
+          to('ask', 'Ask anything, and get an answer right away'),
           to('help', 'Private help from the team'),
         ].join('\n')),
         line,
@@ -335,7 +323,7 @@ export const PANELS = {
         '**Your account**\nYou sign in on Microsoft\'s own page. Arete never sees your password.',
         '**The code**\nEverything is open source, so anyone can check what it does.',
         OUT
-          ? '**The Windows warning**\nThe installer is not signed yet, so Windows shows a warning. Only download Arete from our GitHub.'
+          ? '**The Windows warning**\nThe installer is not signed yet, so Windows shows a warning. Only download Arete from our website or our GitHub.'
           : '**Arete is not out yet**\nDoes someone send you a file and say it is Arete? Don\'t open it, and tell the team.',
       ].join('\n\n')),
       line,
@@ -372,6 +360,7 @@ export const PANELS = {
       line,
       beside('**The launcher**\nSomething new in Arete itself.', button('idea-new:launcher', 'Share an idea', icons.launcher)),
       beside('**In the game**\nMenus, mods or how it looks.', button('idea-new:game', 'Share an idea', icons.game)),
+      beside('**The new apps**\nFor Roblox, Discord or Spotify.', button('idea-new:apps', 'Share an idea', icons.mods)),
       beside('**Something else**\nThe website, this server or anything else.', button('idea-new:other', 'Share an idea', icons.ideas)),
       line,
       beside(`**Full of ideas?**\nWear our tag ${WRITER.tag} for a full day, and apply for the role ${WRITER.name}.`, button('writer-new', 'Apply', icons.feather, GREY)),
@@ -443,7 +432,7 @@ export const iconName = (name) => `arete_${name}`;
 
 export function panelFor(key, { origin, ...ids }) {
   const { color, parts } = PANELS[key];
-  const banner = { type: 12, items: [{ media: { url: `${origin}/${bannerFile(key)}?look=${LOOK}` } }] };
+  const banner = { type: 12, items: [{ media: { url: `${origin}/${bannerFile(key)}?look=${ART}` } }] };
   return message(color, ...(origin ? [banner] : []), ...parts({ ...ids, origin }));
 }
 

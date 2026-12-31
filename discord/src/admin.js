@@ -1,7 +1,7 @@
 // The admin panel in #admin-panel. Every button answers with a message only the person who
 // pressed it can see, and everything that changes something is written in the bot's log channel.
 import {
-  BOT_ROLE, GOLD, GREY, P, ROLES, TALKS, TEXT_CHANNEL, button, line, link, message, row, text,
+  APPS, BOT_ROLE, GOLD, GREY, P, ROLES, TALKS, TEXT_CHANNEL, button, line, link, message, row, text,
 } from './layout.js';
 import { earlyCard, earlyForm, uploadCard, welcomeEarly } from './early.js';
 import { eventForm, eventPreview, makeEvent, readPreview } from './events.js';
@@ -50,11 +50,17 @@ const badgesOf = (user) => Object.entries(BADGES).filter(([bit]) => (user.public
 const pictureOf = ({ id, avatar }) => (avatar
   ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.png?size=128` : `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(id) >> 22n) % 6n)}.png`);
 
+// Where news can go, and who hears it. Without an app it is for everyone
+const PLACES = {
+  all: { name: 'Announcements, for everyone', channel: 'announcements', role: 'news' },
+  ...Object.fromEntries(APPS.map(({ key, name }) => [key, { name: `News of ${name}`, channel: `news-${key}`, role: `follow-${key}` }])),
+};
 const newsForm = {
   type: 9,
   data: {
     custom_id: 'admin:news-preview', title: 'Post news',
     components: [
+      { type: 18, label: 'Where', component: { type: 3, custom_id: 'place', required: true, options: Object.entries(PLACES).map(([value, { name }]) => ({ value, label: name, default: value === 'all' })) } },
       { type: 18, label: 'Title', component: { type: 4, custom_id: 'title', style: 1, max_length: 200, required: true } },
       { type: 18, label: 'Text', component: { type: 4, custom_id: 'text', style: 2, max_length: 3000, required: true } },
       { type: 18, label: 'Link for a button', description: 'Not needed. Starts with https://', component: { type: 4, custom_id: 'link', style: 1, max_length: 500, required: false } },
@@ -207,30 +213,33 @@ export function admin(interaction, { discord, app, ctx, live, files, origin }) {
   switch (action) {
     case 'news': return json(newsForm);
     case 'news-preview': {
-      const fields = Object.fromEntries(data.components.map(({ component }) => [component.custom_id, component.value?.trim() ?? '']));
+      const fields = Object.fromEntries(data.components.map(({ component }) => [component.custom_id, (component.value ?? component.values?.[0] ?? '').trim()]));
       const good = /^https:\/\/[^\s/]+\.\S+$/.test(fields.link);
+      const where = PLACES[fields.place] ? fields.place : 'all';
       const preview = card(text(`## ${fields.title}\n${fields.text}`), ...(good ? [row(link('Read more', fields.link))] : []));
       preview.components.push(
-        text(`-# Only you see this.${fields.link && !good ? ' The link did not start with https://, so I left it out.' : ''}`),
-        row(button('admin:news-post:quiet', 'Post it'), button('admin:news-post:ping', 'Post it with a ping', null, 1), button('admin:close', 'Throw away', null, GREY)),
+        text(`-# Only you see this. It goes to: ${PLACES[where].name}.${fields.link && !good ? ' The link did not start with https://, so I left it out.' : ''}`),
+        row(button(`admin:news-post:quiet:${where}`, 'Post it'), button(`admin:news-post:ping:${where}`, 'Post it with a ping', null, 1), button('admin:close', 'Throw away', null, GREY)),
       );
       return open(preview);
     }
     case 'news-post': return changeLater(async () => {
       const list = await channels();
-      if (!list.announcements) return note('I can\'t find the announcements channel.');
+      const where = PLACES[extra] ?? PLACES.all;
+      const place = list[where.channel];
+      if (!place) return note('I can\'t find that channel.');
       const news = withoutIds(interaction.message.components[0]);
       let pings = {};
       if (target === 'ping') {
-        const role = (await discord.get(`${base}/roles`)).find((r) => sameName(r.name, ROLES.news.name));
+        const role = (await discord.get(`${base}/roles`)).find((r) => sameName(r.name, ROLES[where.role].name));
         if (role) {
           news.components.push(text(`-# <@&${role.id}>`));
           pings = { roles: [role.id] };
         }
       }
-      await discord.send(list.announcements.id, { flags: interaction.message.flags & ~EPHEMERAL, components: [news] }, pings);
-      await log(`posted news in <#${list.announcements.id}>`, list);
-      return note(`Posted in <#${list.announcements.id}>.`);
+      await discord.send(place.id, { flags: interaction.message.flags & ~EPHEMERAL, components: [news] }, pings);
+      await log(`posted news in <#${place.id}>`, list);
+      return note(`Posted in <#${place.id}>.`);
     });
     case 'event': return json(eventForm());
     case 'event-preview': {
