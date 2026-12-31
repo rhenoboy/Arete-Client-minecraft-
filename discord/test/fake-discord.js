@@ -102,6 +102,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         world.app.description = body.description;
       }
       if (method === 'PATCH' && 'flags' in body) world.app.flags = body.flags;
+      if (method === 'PATCH' && body.integration_types_config) world.app.integration_types_config = body.integration_types_config;
       if (method === 'PATCH' && body.interactions_endpoint_url) {
         const before = world.app.interactions_endpoint_url;
         world.app.interactions_endpoint_url = body.interactions_endpoint_url;
@@ -121,10 +122,13 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       return [201, world.emojis.at(-1)];
     }
     if (p[0] === 'applications') {
+      if (body.some((c) => c.integration_types.some((type) => !(world.app.integration_types_config ?? { 0: {} })[type]))) return refuse('a command for a place where the app can not be');
       world.commands = body;
       return [200, body];
     }
     if (p[0] === 'webhooks') {
+      const wrong = wrongWith(body);
+      if (wrong) return refuse(wrong);
       world.replies.push(body);
       return [200, {}];
     }
@@ -209,7 +213,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       }
       if (p[2] === 'members' && p[3] && !world.members[p[3]]) return [404, { message: 'Unknown Member' }];
       if (p[2] === 'members') {
-        if (!p[3]) return [200, Object.entries(world.members).map(([mid, roles]) => ({ user: { id: mid, bot: mid === BOT, primary_guild: world.tags?.[mid] ?? null }, roles, joined_at: world.joined[mid] ?? '2026-01-01T00:00:00Z' }))];
+        if (!p[3]) return [200, Object.entries(world.members).map(([mid, roles]) => ({ user: { id: mid, username: `user-${mid}`, bot: mid === BOT, primary_guild: world.tags?.[mid] ?? null }, roles, joined_at: world.joined[mid] ?? '2026-01-01T00:00:00Z' }))];
         if (p[4] === 'roles') {
           world.members[p[3]] = world.members[p[3]].filter((r) => r !== p[5]);
           if (method === 'PUT') world.members[p[3]].push(p[5]);

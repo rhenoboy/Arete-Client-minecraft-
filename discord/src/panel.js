@@ -1,5 +1,5 @@
 // The panel for the team in a window of its own: Arete Panel, a small app for Windows. It has the same rules as the admin panel in
-// Discord, because it presses the same buttons. Only banning is new, and that is for the owner.
+// Discord, because it presses the same buttons. The page for on a phone and /panel in Discord ask the same here. Only banning is new, and that is for the owner.
 // Who someone is comes from Discord itself, and their Team role is looked up again at every action.
 import { admin } from './admin.js';
 import { ownerOf } from './discord.js';
@@ -13,7 +13,7 @@ const ADMIN = 1n << 3n;
 const DAY = 86_400_000;
 const KEEP = 30 * DAY;
 const TRIES = { amount: 60, within: 600_000 };
-const PLACES = [['all', 'Everyone'], ...APPS.map(({ key }) => [key, key.toUpperCase()])];
+export const PLACES = [['all', 'Everyone'], ...APPS.map(({ key }) => [key, key.toUpperCase()])];
 const isId = (one) => typeof one === 'string' && /^\d{1,20}$/.test(one);
 const words = (one, most) => (typeof one === 'string' ? one.trim().slice(0, most) : '');
 const hashOf = async (key) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -66,7 +66,8 @@ async function whose(discord, token) {
 
 const partsOf = (card) => (card?.components ?? []).flatMap((part) => [part, ...partsOf(part), ...(part.accessory ? [part.accessory] : [])]);
 
-export async function panel(request, { discord, app, live, files, origin }) {
+/** Answers one question. `who` is only for someone that Discord itself named, in a signed interaction. */
+export async function panel(request, { discord, app, live, files, origin }, who) {
   const raw = await request.text();
   let body;
   try {
@@ -76,7 +77,8 @@ export async function panel(request, { discord, app, live, files, origin }) {
 
   const unreachable = () => say({ error: 'The Arete bot does not answer now. Try again in a few minutes.' }, 503);
   let me;
-  if (body.do === 'enter') {
+  if (who) me = who;
+  else if (body.do === 'enter') {
     if (typeof body.token !== 'string' || !/^[\w.-]{10,200}$/.test(body.token)) return say({ error: 'Sign in again.' }, 401);
     const { may } = await live('/panel', { may: true }) ?? {};
     if (may === undefined) return unreachable();

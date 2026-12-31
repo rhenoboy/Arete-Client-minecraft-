@@ -231,6 +231,8 @@ export const COMMANDS = [
   },
   { name: 'download', description: 'Get the newest version of Arete Client.', contexts: [0], integration_types: [0] },
   { name: 'early-access', description: 'Get the newest early version. Only for people with the role.', contexts: [0], integration_types: [0] },
+  // Not on the server but on someone's own account, so it works everywhere and nobody else has it in their list
+  { name: 'panel', description: 'The panel of the Arete server. Only for the team.', contexts: [0, 1, 2], integration_types: [1] },
 ];
 
 // Discord calls these "components v2": 40 parts and 4000 letters in one message at most
