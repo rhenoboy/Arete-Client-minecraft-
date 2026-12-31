@@ -21,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "arete"
 API = "https://api.modrinth.com/v2"
-LIVE = "https://raw.githubusercontent.com/rhenoboy/Arete-Client-minecraft-/main/data"
+LIVE = "https://raw.githubusercontent.com/rhenoboy/Arete-Client-minecraft-/early-access/data"
 AGENT = {"User-Agent": "arete-client-data", "Content-Type": "application/json"}
 
 
