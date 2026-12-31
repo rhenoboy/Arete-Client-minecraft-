@@ -1294,7 +1294,7 @@ test('a test version of a new app is for everyone in the server, and never reada
   assert.deepEqual(world.refused, []);
 });
 
-// The bot with the panel of Arete DC, and access that Discord gave to someone
+// The bot with the app Arete Panel, and access that Discord gave to someone
 async function startPanel() {
   const all = await startAdmin();
   const { world, env, address, role } = all;
@@ -1319,9 +1319,8 @@ async function startPanel() {
   return { ...all, ask, enter, box, db, logged };
 }
 
-test('the panel in Arete DC opens only for the team, and only with access given to that app', async () => {
+test('Arete Panel opens only for the team, and only with access given to that app', async () => {
   const { ask, enter, world, db, role } = await startPanel();
-  assert.deepEqual(await ask({ do: 'where' }), { status: 200, server: GUILD });
   assert.equal((await ask({ do: 'enter', token: 'made-up-token' })).status, 401);
   assert.equal((await ask({ do: 'enter', token: 'token-of-other-app' })).status, 401);
   assert.deepEqual(await ask({ do: 'enter', token: 'token-of-player' }), { status: 200, team: false });
@@ -1329,7 +1328,7 @@ test('the panel in Arete DC opens only for the team, and only with access given 
 
   const first = await ask({ do: 'enter', token: 'token-of-helper' });
   assert.match(first.key, /^[0-9a-f]{64}$/);
-  assert.deepEqual([first.team, first.owner, first.online, first.members, first.locked, first.paused], [true, false, 5, 12, false, false]);
+  assert.deepEqual([first.team, first.owner, first.me.id, first.online, first.members, first.locked, first.paused], [true, false, HELPER, 5, 12, false, false]);
   // The database does not hold the key itself
   assert.ok(!JSON.stringify(db.prepare('SELECT * FROM panel').all()).includes(first.key));
 
@@ -1351,10 +1350,12 @@ test('trying to get in many times ends before Discord gets angry', async () => {
   assert.deepEqual([answers[0], answers.at(-1)], [401, 429]);
 });
 
-test('the panel in Arete DC finds, mutes and gives roles with the rules of the admin panel', async () => {
+test('Arete Panel finds, mutes and gives roles with the rules of the admin panel', async () => {
   const { enter, world, role, logged } = await startPanel();
   const helper = await enter('helper');
   assert.deepEqual((await helper('find', { name: 'user-1001' })).people.map((p) => [p.id, p.name]), [[PLAYER, 'user-1001']]);
+  // Without a name it shows everyone but the bots
+  assert.deepEqual((await helper('find', { name: ' ' })).people.map((p) => p.id).sort(), [OWNER, PLAYER, HELPER].sort());
   const { person } = await helper('person', { id: PLAYER });
   assert.deepEqual([person.mute, person.quiet, person.ban], [true, false, false]);
   const muted = await helper('mute', { id: PLAYER, seconds: 3600 });
@@ -1380,7 +1381,7 @@ test('the panel in Arete DC finds, mutes and gives roles with the rules of the a
   assert.ok(!world.members[PLAYER].includes(team));
 });
 
-test('only the owner can ban from Arete DC', async () => {
+test('only the owner can ban from Arete Panel', async () => {
   const { enter, world, logged } = await startPanel();
   const [helper, owner] = [await enter('helper'), await enter('owner')];
   world.mayBan = true;
@@ -1396,7 +1397,7 @@ test('only the owner can ban from Arete DC', async () => {
   assert.match(logged(), /<@1000> banned <@1001>/);
 });
 
-test('news, tickets, locking and pausing work from Arete DC', async () => {
+test('news, tickets, locking and pausing work from Arete Panel', async () => {
   const { enter, world, channel, discord, settle } = await startPanel();
   const helper = await enter('helper');
   assert.equal((await helper('news', { place: 0, title: '', text: 'x' })).status, 400);

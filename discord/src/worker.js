@@ -405,7 +405,7 @@ async function early(request, env) {
   }
 }
 
-// The panel for the team inside the app Arete DC
+// The panel for the team in the app Arete Panel
 async function team(request, env) {
   const discord = new Discord(env);
   try {

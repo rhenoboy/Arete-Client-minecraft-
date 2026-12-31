@@ -1,4 +1,4 @@
-// The panel for the team inside Arete DC, our companion app for Windows. It has the same rules as the admin panel in
+// The panel for the team in a window of its own: Arete Panel, a small app for Windows. It has the same rules as the admin panel in
 // Discord, because it presses the same buttons. Only banning is new, and that is for the owner.
 // Who someone is comes from Discord itself, and their Team role is looked up again at every action.
 import { admin } from './admin.js';
@@ -7,7 +7,7 @@ import { APPS, GOLD, ROLES, message, text } from './layout.js';
 import { bornAt, findChannels, sameName } from './setup.js';
 import { openTickets } from './tickets.js';
 
-// The application "Arete DC". Access that was given to another application does not count
+// The application "Arete DC", that the panel signs in with. Access that was given to another application does not count
 const APP = '1588235357701542061';
 const ADMIN = 1n << 3n;
 const DAY = 86_400_000;
@@ -72,11 +72,6 @@ export async function panel(request, { discord, app, live, files, origin }) {
   try {
     body = JSON.parse(raw.slice(0, 20_000));
   } catch { /* not JSON */ }
-  // So that the app only comes here for people who are in the server
-  if (body?.do === 'where') {
-    for (const { id } of await discord.get('/users/@me/guilds')) if ((await discord.get(`/guilds/${id}`)).owner_id === ownerOf(app)) return say({ server: id });
-    return say({ server: null });
-  }
   if (!body || typeof body !== 'object') return say({ error: 'That is not a question I know.' }, 400);
 
   const unreachable = () => say({ error: 'The Arete bot does not answer now. Try again in a few minutes.' }, 503);
@@ -157,9 +152,9 @@ export async function panel(request, { discord, app, live, files, origin }) {
   const isTeam = (one) => one.user.id === guild.owner_id || guild.roles.some((r) => one.roles.includes(r.id) && sameName(r.name, ROLES.team.name));
   const short = (one) => {
     const until = Date.parse(one.communication_disabled_until ?? 0);
-    const more = one.user.id === guild.owner_id ? 'Owner of the server' : one.user.bot ? 'A bot' : isTeam(one) ? 'In the team' : `In the server for ${ago(Date.parse(one.joined_at))}`;
+    const more = one.user.id === guild.owner_id ? 'Owner of the server' : one.user.bot ? 'A bot' : isTeam(one) ? 'In the team' : `Joined ${ago(Date.parse(one.joined_at))} ago`;
     return {
-      id: one.user.id, name: nameOf(one), note: `${one.user.username}. ${until > Date.now() ? `Can't talk for ${ago(2 * Date.now() - until)}` : more}`,
+      id: one.user.id, name: nameOf(one), user: one.user.username, note: until > Date.now() ? `Muted, ${ago(2 * Date.now() - until)} left` : more,
     };
   };
 
@@ -168,7 +163,7 @@ export async function panel(request, { discord, app, live, files, origin }) {
     const there = buttons(lock);
     const waiting = openTickets(channels).sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1)).slice(0, 20);
     return {
-      team: true, owner, server: guild.id, online: guild.approximate_presence_count, members: guild.approximate_member_count,
+      team: true, owner, me: short(member), server: guild.id, online: guild.approximate_presence_count, members: guild.approximate_member_count,
       locked: there.has('admin:lock-now:off'), paused: there.has('admin:invites:open'), places: PLACES.map(([, name]) => name),
       tickets: waiting.map((c) => ({ id: c.id, name: c.name.replace(/^\W+/u, ''), note: `Waiting for ${ago(bornAt(c.id))}` })),
     };
@@ -198,7 +193,11 @@ export async function panel(request, { discord, app, live, files, origin }) {
     case 'look': return say(await look());
     case 'find': {
       const name = words(body.name, 32);
-      if (!name) return say({ people: [] });
+      // Without a name: who came last
+      if (!name) {
+        const all = (await discord.get(`${base}/members?limit=1000`)).filter((one) => !one.user.bot);
+        return say({ people: all.sort((a, b) => Date.parse(b.joined_at) - Date.parse(a.joined_at)).slice(0, 50).map(short) });
+      }
       return say({ people: (await discord.get(`${base}/members/search?limit=20&query=${encodeURIComponent(name)}`)).map(short) });
     }
     case 'person': return isId(body.id) ? say(await person(body.id)) : say({ error: 'Choose a member.' }, 400);
@@ -216,7 +215,7 @@ export async function panel(request, { discord, app, live, files, origin }) {
       if (!owner) return say({ note: 'Only the owner can ban someone.', bad: true }, 403);
       if (!isId(body.id) || body.id === me || body.id === app.id) return say({ error: 'Choose a member.' }, 400);
       try {
-        await discord.put(`${base}/bans/${body.id}`, { delete_message_seconds: 0 }, `Panel in Arete DC, by ${me}`);
+        await discord.put(`${base}/bans/${body.id}`, { delete_message_seconds: 0 }, `Arete Panel, by ${me}`);
       } catch (error) {
         if (error.status !== 403) throw error;
         return say({
