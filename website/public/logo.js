@@ -145,7 +145,7 @@ const scenes = (wide, tall) => {
   const alone = [[0, 0, 0, 1], ...APPS.map((_, turn) => right(turn))];
   const lean = phone ? 0.2 : 0.3;
   return [
-    { x: side, y: phone ? up : 0.12, size: phone ? size : size * 0.95, tilt: 0.05, turn: -lean, spin: 0, light: 0, parts: show(0) },
+    { x: side, y: phone ? tall * 0.23 : 0.46, size: phone ? size * 0.94 : size * 0.95, tilt: 0.05, turn: -lean, spin: 0, light: 0, parts: show(0) },
     { x: side, y: up, size, tilt: 0.05, turn: -lean, spin: 0, light: 0, parts: show(0) },
     { x: -side, y: up, size, tilt: 0.05, turn: lean, spin: 0, light: 1, parts: show(1) },
     { x: side, y: up, size, tilt: 0.05, turn: -lean, spin: 0, light: 2, parts: show(2) },
@@ -204,10 +204,14 @@ export const makeLogo = async (canvas) => {
   const glow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(spot), transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
   glow.renderOrder = -1;
   scene.add(glow);
+  // On the first screen a small metal logo stands at the bottom, and the names drive past behind it
+  const small = badge.clone(), ground = glow.clone();
+  ground.material = glow.material.clone();
+  scene.add(small, ground);
 
   const colors = APPS.map((app) => new T.Color(app.light));
   const now = new T.Color(), aim = new T.Color();
-  let list = [], place = 0, sway = 0, hero = 0, heroColor = colors[0].clone(), drive = null;
+  let list = [], place = 0, sway = 0, hero = 0, heroColor = colors[0].clone(), drive = null, heroApp = 0, round = 0;
 
   const size = (scale) => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -237,6 +241,17 @@ export const makeLogo = async (canvas) => {
     glow.material.color.copy(now).multiplyScalar(0.24);
     glow.position.set(logo.position.x, logo.position.y - 1.42 * s, -1.4);
     glow.scale.set(8 * s, 2 * s, 1);
+    // It sinks into the ground when the scrolling starts
+    small.visible = ground.visible = place < 0.6;
+    if (small.visible) {
+      const phone = camera.aspect < 1, big = phone ? tall * camera.aspect * 0.15 : 0.4, low = -tall / 2 + (phone ? tall * 0.165 : 0.92) - place * 5;
+      small.position.set(0, low + Math.sin(sway * 0.8) * 0.02, 1);
+      small.rotation.set(0.04, -0.35 + Math.sin(sway * 0.5) * 0.25 + round, 0);
+      small.scale.setScalar(big);
+      ground.material.color.copy(now).multiplyScalar(0.3 * Math.max(0, 1 - place * 3));
+      ground.position.set(0, low - 2.3 * big, -1.4);
+      ground.scale.set(big * 13, big * 2.6, 1);
+    }
     renderer.render(scene, camera);
   };
 
@@ -250,13 +265,15 @@ export const makeLogo = async (canvas) => {
       const map = await picture(name);
       if (drive) { face.one.value = face.two.value; drive = null; }
       face.two.value = map;
-      const start = performance.now(), old = heroColor.clone();
+      const start = performance.now(), old = heroColor.clone(), turn = app === heroApp || calm ? 0 : Math.PI * 2;
+      heroApp = app;
       drive = (time) => {
-        const t = Math.min((time - start) / (calm ? 1 : 1000), 1);
+        const t = calm ? 1 : T.MathUtils.clamp((time - start) / 1000, 0, 1);
         const ease = t < 0.5 ? 8 * t ** 4 : 1 - 8 * (1 - t) ** 4;
         face.way.value = ease;
         face.rush.value = calm ? 0 : Math.min(32 * Math.min(t, 1 - t) ** 3 / 4, 1);
         heroColor.copy(old).lerp(colors[app], ease);
+        round = t < 1 ? turn * ease : 0; // a new client: the small logo turns around once
         if (t < 1) return;
         face.one.value = map;
         face.way.value = face.rush.value = 0;

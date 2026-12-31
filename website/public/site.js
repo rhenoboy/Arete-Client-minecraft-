@@ -42,8 +42,10 @@ const move = (y) => {
     step.style.filter = seen > 0 && seen < 1 && !calm() ? `blur(${((1 - seen) * 9).toFixed(1)}px)` : '';
     step.classList.toggle('on', seen > 0.5);
   });
-  road.style.opacity = between(0, 1 - place * 4, 1);
-  road.style.visibility = place < 0.25 ? '' : 'hidden';
+  for (const part of [road, $('#pause')]) {
+    part.style.opacity = between(0, 1 - place * 4, 1);
+    part.style.visibility = place < 0.25 ? '' : 'hidden';
+  }
   huge.style.opacity = between(0, (place - LAST + 0.6) / 0.6, 1);
   const now = Math.round(place);
   if (now === scene) return;
@@ -88,12 +90,12 @@ function roll(first) {
   running?.cancel();
   if (first !== 'next') { tour = 0; app = 0; }
   picture = 0;
-  const time = shots().length * HOLD, name = names[app];
+  const time = Math.max(shots().length * HOLD, 11000), name = names[app];
+  for (const other of names) other.style.visibility = other === name ? 'visible' : '';
   if (calm()) running = name.animate([], time);
   else {
-    for (const other of names) other.style.visibility = other === name ? 'visible' : '';
     // The very first name is already in the band, so the page doesn't open with an empty one
-    const from = first === 'next' ? -name.offsetWidth : road.clientWidth * 0.05;
+    const from = first === 'next' ? -name.offsetWidth : road.clientWidth * 0.04;
     running = name.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${road.clientWidth}px)` }], { duration: time, fill: 'both' });
   }
   if (paused) running.pause();
@@ -171,7 +173,7 @@ if (logo) {
     const arrive = { duration: 900, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' };
     all('.word, .hero p').forEach((piece, turn) => piece.animate([{ opacity: 0, filter: 'blur(14px)', transform: 'translateY(.15em)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { ...arrive, delay: 100 + turn * 170 }));
     canvas.animate([{ opacity: 0 }, { opacity: 1 }], { ...arrive, duration: 1600, delay: 500 });
-    road.animate([{ clipPath: 'inset(0 100% 0 0 round 9rem)' }, { clipPath: 'inset(0 0 0 0 round 9rem)' }], { ...arrive, duration: 1200, delay: 900 });
+    road.animate([{ opacity: 0 }, { opacity: 1 }], { ...arrive, duration: 1600, delay: 500 });
   }
   for (const name of ['title', 'rblx-city', 'crystal']) logo.picture(name);
 }

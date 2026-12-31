@@ -12,7 +12,7 @@
 <link rel="modulepreload" href="logo.js">
 <link rel="modulepreload" href="three.js">
 <link rel="stylesheet" href="style.css">
-<noscript><style>.step { position: static !important; opacity: 1 !important; width: auto !important; padding: 9vh 6vw !important; } .show, .stage { height: auto !important; } .stage { overflow: visible; padding-top: 6rem; } canvas, .road { display: none !important; }</style></noscript>
+<noscript><style>.step { position: static !important; opacity: 1 !important; width: auto !important; padding: 9vh 6vw !important; } .show, .stage { height: auto !important; } .stage { overflow: visible; padding-top: 6rem; } canvas, .road, #pause { display: none !important; }</style></noscript>
 </head>
 <body>
 <svg width="0" height="0" class="sprites" aria-hidden="true">
@@ -29,6 +29,9 @@
 <main>
   <div class="show" id="top"><div class="stage" id="stage">
     <p class="huge" aria-hidden="true">arete</p>
+    <div class="road" id="road" role="group" aria-label="The Arete clients">
+      <ul class="names"><li>arete client MC</li><li>arete client RBLX</li><li>arete client DC</li><li>arete client SP</li></ul>
+    </div>
     <canvas id="logo" role="img" aria-label="Four screens with pictures of the clients, and the Arete logo in metal"></canvas>
 
     <section class="step hero">
@@ -49,10 +52,7 @@
       <a class="button" data-get href="download">Download Arete Client MC</a><p id="get-text">For Minecraft on Windows, free and open source</p>
     </section>
 
-    <div class="road" id="road" role="group" aria-label="The Arete clients">
-      <ul class="names"><li>arete client MC</li><li>arete client RBLX</li><li>arete client DC</li><li>arete client SP</li></ul>
-      <button id="pause" aria-label="Pause"><i></i></button>
-    </div>
+    <button id="pause" aria-label="Pause"><i></i></button>
   </div></div>
 
   <section class="more">
