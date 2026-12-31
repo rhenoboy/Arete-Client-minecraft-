@@ -58,7 +58,6 @@ BANNERS = {
 APPS = {
     "mc": ("MC", "#2F5A34", "#C9A24A", "1.8.9"),
     "rblx": ("RBLX", "#2A4F7A", "#7FB4D8", "1.21.11"),
-    "dc": ("DC", "#3A3F8C", "#A9A0E0", "26.4.1"),
     "sp": ("SP", "#17574A", "#8FBF7A", "26.1.2"),
 }
 # What is in them: title, icon, and which part of the photo (x, y, zoom)
@@ -79,7 +78,7 @@ for app, (short, left, right, picture) in APPS.items():
 for name, title, drawing, *part in (("mods-mc", "MC mods", "mods", 0.15, 0.60, 1.5), ("packs-mc", "MC packs", "screenshots", 0.40, 0.70, 1.6),
                                     ("pvp-mc", "MC PvP", "game", 0.75, 0.55, 1.6), ("servers-mc", "MC servers", "general", 0.30, 0.35, 1.5),
                                     ("fps-mc", "MC FPS", "numbers", 0.95, 0.40, 1.7), ("games-rblx", "RBLX games", "game", 0.10, 0.65, 1.5), ("fps-rblx", "RBLX FPS", "numbers", 0.70, 0.75, 1.6),
-                                    ("tips-dc", "DC tips", "mods", 0.10, 0.70, 1.6), ("music-sp", "SP playlists", "about-sp", 0.95, 0.65, 1.6)):
+                                    ("music-sp", "SP playlists", "about-sp", 0.95, 0.65, 1.6)):
     _, left, right, picture = APPS[name.split("-")[1]]
     BANNERS[name] = (title, left, right, picture, *part)
     ICONS[name] = drawing
@@ -316,7 +315,6 @@ ROLE_ICONS = {
     "early": ("#2FB8A6", "#A5EBCB", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
     "early-all": ("#E07A45", "#FFD08A", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
     "early-rblx": ("#4F93D8", "#B5DCFF", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
-    "early-dc": ("#7F8CE0", "#C9CFFF", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
     "early-sp": ("#3FA866", "#B8EFB4", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
     "shakespeare": ("#B08A5E", "#F0DCB4", '<g fill="none" stroke-width="7"><path d="M57 68 A8 8 0 0 1 51 71 L31 71 L31 51 A8 8 0 0 1 33 45 L51 27 A17 17 0 0 1 75 51 Z" fill="#121214"/><path d="M31 71 L22 80"/><path d="M66 36 L36 66 M64 55 L48 55" stroke="#E2C99A" stroke-width="5"/></g>'),
     "booster": ("#AEBBD0", "#F4F7FC", '<path d="M35 31 L65 31 L79 47 L50 77 L21 47 Z"/>'),

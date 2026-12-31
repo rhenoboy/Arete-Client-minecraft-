@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 22;
+export const LOOK = 23;
 // And this one after changing a banner in public/, or Discord goes on showing the old picture
 const ART = 20;
 
@@ -69,13 +69,8 @@ export const APPS = [
     talk: { games: ['🎮', 'games', 'Which games do you play? Share your favorites, and find people to play with.'], fps: ['⚡', 'fps', 'Low FPS, or a tip that helped you? Tell it here, with your PC.'] },
   },
   {
-    key: 'dc', name: 'Arete Client DC', icon: '👾', color: COLORS.blue, what: 'For Discord', game: 'Discord', soon: true,
-    text: 'Made to keep Discord light on your PC.', now: 'After Roblox. Nothing is built yet.', owner: 'Discord Inc.',
-    talk: { tips: ['⚡', 'tips', 'What keeps your Discord light and fast? Share the settings that helped you.'] },
-  },
-  {
     key: 'sp', name: 'Arete Client SP', icon: '🎵', color: COLORS.teal, what: 'For Spotify', game: 'Spotify', soon: true,
-    text: 'Made to keep Spotify light on your PC.', now: 'After Discord. Nothing is built yet.', owner: 'Spotify AB',
+    text: 'Made to keep Spotify light on your PC.', now: 'After Roblox. Nothing is built yet.', owner: 'Spotify AB',
     talk: { music: ['🎧', 'playlists', 'What are you listening to? Share your playlists and songs.'] },
   },
 ];
@@ -130,13 +125,12 @@ export const EXTRA_ROLES = [
   { name: EARLY_ALL, color: 0xe07a45, second: 0xffd08a, icon: 'role-early-all.png' },
   { name: EARLY, was: 'Early access', color: 0x2fb8a6, second: 0xa5ebcb, icon: 'role-early.png' },
   { name: 'Early access RBLX', color: 0x4f93d8, second: 0xb5dcff, icon: 'role-early-rblx.png' },
-  { name: 'Early access DC', color: 0x7f8ce0, second: 0xc9cfff, icon: 'role-early-dc.png' },
   { name: 'Early access SP', color: 0x3fa866, second: 0xb8efb4, icon: 'role-early-sp.png' },
 ];
 // Discord makes this one itself for people who boost, in pink
 export const BOOSTER_ROLE = { name: 'Server Booster', color: 0xaebbd0, second: 0xf4f7fc, icon: 'role-booster.png' };
 // From high to low. Someone with more roles gets the color and the icon of the highest one
-export const ROLE_ORDER = [FOUNDER.name, 'Artist', ROLES.team.name, BOT_ROLE.name, 'Creator', WRITER.name, 'Bug hunter', EARLY_ALL, EARLY, 'Early access RBLX', 'Early access DC', 'Early access SP',
+export const ROLE_ORDER = [FOUNDER.name, 'Artist', ROLES.team.name, BOT_ROLE.name, 'Creator', WRITER.name, 'Bug hunter', EARLY_ALL, EARLY, 'Early access RBLX', 'Early access SP',
   ROLES.releases.name, ROLES.news.name, ...APPS.map(({ key }) => ROLES[`follow-${key}`].name)];
 // "About me" on the bot's profile
 export const ABOUT = () => [
@@ -199,6 +193,13 @@ export const CATEGORIES = [
     ],
   },
 ];
+// What was here before. The owner stopped the app for Discord on 31 December 2026 and wants it out of the server.
+// A channel where people wrote something stays, until the owner has seen that
+export const GONE = {
+  category: '👾 Arete Client DC 👀 SOON 👀', before: '2027-01-01', app: 'Arete Client DC',
+  channels: ['📌・about-dc', '📣・dc-news', '🎬・dc-sneak-peeks', '🚀・dc-releases', '💬・dc-chat', '⚡・dc-tips'].map((name) => `👀soon👀${name}`),
+  roles: ['Early access DC', 'DC pings'],
+};
 // The channels where everyone just talks
 export const TALKS = APPS.flatMap(({ key, talk }) => ['chat', ...Object.keys(talk ?? {})].map((kind) => `${kind}-${key}`));
 // With Community on there is more to set, so the bot then goes over everything once more
@@ -247,7 +248,7 @@ export const message = (color, ...components) => ({ flags: V2, components: [{ ty
 export const plansMessage = ({ channels, roleId, origin }) => message(
   GOLD,
   { type: 12, items: [{ media: { url: `${origin}/event.jpg` }, description: 'The word Arete behind the trees of a Minecraft world' }] },
-  text('## Arete is getting bigger\nMinecraft was the first. Three new apps are coming, each on its own, one at a time.'),
+  text('## Arete is getting bigger\nMinecraft was the first. Two new apps are coming, one at a time.'),
   line,
   text(APPS.slice(1).map(({ name, icon, text: about }, i) => `**${i + 1}. ${icon} ${name}**\n${about}`).join('\n\n')),
   line,
@@ -363,7 +364,7 @@ export const PANELS = {
       line,
       beside('**The launcher**\nSomething new in Arete itself.', button('idea-new:launcher', 'Share an idea', icons.launcher)),
       beside('**In the game**\nMenus, mods or how it looks.', button('idea-new:game', 'Share an idea', icons.game)),
-      beside('**The new apps**\nFor Roblox, Discord or Spotify.', button('idea-new:apps', 'Share an idea', icons.mods)),
+      beside('**The new apps**\nFor Roblox or Spotify.', button('idea-new:apps', 'Share an idea', icons.mods)),
       beside('**Something else**\nThe website, this server or anything else.', button('idea-new:other', 'Share an idea', icons.ideas)),
       line,
       beside(`**Full of ideas?**\nWear our tag ${WRITER.tag} for a full day, and apply for the role ${WRITER.name}.`, button('writer-new', 'Apply', icons.feather, GREY)),
