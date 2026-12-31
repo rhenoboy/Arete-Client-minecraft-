@@ -107,7 +107,7 @@ test('opening the page connects the bot, and Discord accepts the address', async
   assert.equal(home.status, 200);
   assert.match(await home.text(), new RegExp(`permissions=${BOT_PERMISSIONS}`));
   assert.equal(world.app.interactions_endpoint_url, `${address}/interactions`);
-  assert.deepEqual(world.commands.map((c) => c.name), ['setup', 'download', 'early-access']);
+  assert.deepEqual(world.commands.map((c) => c.name), ['setup', 'download', 'early-access', 'panel']);
   assert.equal((await discord.deliver({ type: 1 }, true)).status, 401);
   assert.equal((await fetch(`${address}/interactions`, { method: 'POST', body: '{"type":1}' })).status, 401);
 });
@@ -1097,7 +1097,7 @@ test('only the owner puts early versions in, and only whole installers', async (
   assert.match(JSON.stringify(dms(OWNER)[0].components), /first version is on its way/);
   world.commands = [];
   await tick(2);
-  assert.equal(world.commands.length, 3);
+  assert.equal(world.commands.length, 4);
   assert.deepEqual(world.refused, []);
 });
 
@@ -1457,4 +1457,67 @@ test('the panel as a page keeps its key away from scripts and other sites', asyn
   assert.equal((await ask({ do: 'ban', id: PLAYER })).status, 403);
   assert.match(cookies(await ask({ do: 'leave' }))[0], /^__Host-arete-panel=; Path=\/; Max-Age=0/);
   assert.equal((await ask({ do: 'look' })).status, 401);
+});
+
+test('/panel shows the panel anywhere in Discord, and only to the team', async () => {
+  const { world, discord, settle, logged, channel } = await startPanel();
+  // Another server without the bot, or a DM: Discord only says who it is, and what they may do over there
+  const from = async (type, who, data, { message, dm } = {}) => {
+    const person = { id: who, username: 'x' };
+    const place = dm ? { user: person, context: 2 } : { guild_id: '555', member: { user: person, roles: [], permissions: '8' }, context: 0 };
+    const first = await (await discord.deliver({ type, data, message, id: discord.id(), token: 'tok', application_id: BOT, authorizing_integration_owners: { 1: who }, ...place })).json();
+    if (first.type !== 9 && first.type !== 4) await settle();
+    return { first, card: world.replies.at(-1), words: JSON.stringify(world.replies.at(-1)) };
+  };
+  const press = (who, custom_id, values, more) => from(3, who, { custom_id, values }, more);
+  const fields = (all) => Object.entries(all).map(([custom_id, value]) => ({ type: 18, component: { custom_id, ...(custom_id === 'place' ? { type: 3, values: [value] } : { type: 4, value }) } }));
+
+  // Being an administrator over there says nothing about here
+  assert.match((await from(2, PLAYER, { name: 'panel' })).words, /Only the team/);
+  for (const id of [`panel:mute:${HELPER}:600`, 'panel:lock:on', `panel:ban-now:${HELPER}`, 'panel:people']) assert.match((await press(PLAYER, id)).words, /Only the team/, id);
+  assert.deepEqual(world.timeouts, {});
+
+  const open = await from(2, HELPER, { name: 'panel' }, { dm: true });
+  assert.deepEqual(open.first, { type: 5, data: { flags: 64 } });
+  assert.match(open.words, /5 online, 12 members/);
+  assert.match((await press(HELPER, 'panel:people')).words, new RegExp(`"value":"${PLAYER}"`));
+  assert.equal((await press(HELPER, 'panel:search')).first.type, 9);
+  assert.match((await from(5, HELPER, { custom_id: 'panel:found', components: fields({ name: 'nobody*' }) })).words, /nobody\\\\\*/);
+
+  const person = await press(HELPER, 'panel:person', [PLAYER]);
+  assert.equal(person.first.type, 6);
+  assert.doesNotMatch(person.words, /panel:ban/);
+  const muted = await press(HELPER, `panel:mute:${PLAYER}:600`);
+  assert.equal(muted.first.type, 7);
+  assert.match(muted.words, /Muted for 10 minutes.*Let them talk again/);
+  assert.ok(world.timeouts[PLAYER]);
+  assert.match(logged(), /muted/);
+  const give = person.card.components[0].components.find((c) => c.components?.[0].custom_id === `panel:role:${PLAYER}:on`).components[0].options[0];
+  assert.match((await press(HELPER, `panel:role:${PLAYER}:on`, [give.value])).words, /given/);
+  assert.ok(world.members[PLAYER].includes(give.value));
+
+  // News: an example first, and then exactly that
+  const preview = await from(5, HELPER, { custom_id: 'panel:news-preview', components: fields({ place: '0', title: 'Hello', text: 'One\n## Two', link: 'https://example.com/x' }) });
+  const before = world.messages.length;
+  assert.match((await press(HELPER, 'panel:news-post:quiet:0', undefined, { message: preview.card })).words, /Posted in #/);
+  assert.equal(world.messages.length, before + 2);
+  const posted = JSON.stringify(world.messages.filter((m) => m.channel_id === channel('announcements').id).at(-1).components);
+  assert.match(posted, /## Hello\\nOne\\n## Two.*https:\/\/example\.com\/x/);
+  assert.match((await from(5, HELPER, { custom_id: 'panel:news-preview', components: fields({ place: '0', title: 'a', text: 'b', link: 'http://x' }) })).words, /has to start with https/);
+
+  assert.match((await press(HELPER, 'panel:sure:lock')).words, /panel:lock:on/);
+  assert.match((await press(HELPER, 'panel:lock:on')).words, /Open the server/);
+  assert.match((await press(HELPER, 'panel:lock:off')).words, /panel:sure:lock/);
+  assert.match((await press(HELPER, 'panel:pause:on')).words, /Let people in again/);
+  assert.match((await press(HELPER, 'panel:tickets')).words, /Nobody is waiting/);
+
+  // Banning is only for the owner
+  world.mayBan = true;
+  assert.match((await press(HELPER, `panel:ban-now:${PLAYER}`)).words, /Only the owner/);
+  assert.ok(world.members[PLAYER]);
+  assert.match((await press(OWNER, `panel:ban:${PLAYER}`)).words, /panel:ban-now/);
+  assert.match((await press(OWNER, `panel:ban-now:${PLAYER}`)).words, /Banned/);
+  assert.equal(world.members[PLAYER], undefined);
+  assert.equal((await press(HELPER, 'panel:constructor')).first.type, 4);
+  assert.deepEqual(world.refused, []);
 });

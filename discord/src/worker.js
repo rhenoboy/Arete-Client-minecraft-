@@ -2,7 +2,8 @@ import { admin } from './admin.js';
 import { Discord, isFromDiscord, ownerOf } from './discord.js';
 import { judge, think } from './ask.js';
 import { askForMercy, earlyAnswer, earlyPage } from './early.js';
-import { panel } from './panel.js';
+import { PLACES as NEWS_PLACES, panel } from './panel.js';
+import { panelCard } from './panel-card.js';
 import { comeBack, fromPage, signIn } from './panel-web.js';
 import { peek, peeks } from './peeks.js';
 import { share, shareAnswer } from './shared.js';
@@ -54,6 +55,16 @@ const page = (body, status = 200) => new Response(`<!doctype html><html lang="nl
 a{display:inline-block;margin-top:1rem;padding:.7rem 1.4rem;border-radius:99px;background:#f4b942;color:#17151a;font-weight:600;text-decoration:none}</style>
 ${body}</html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 
+// The commands, and that people may also put the bot on their own account. That comes first, or Discord refuses /panel
+async function tellDiscord(discord, application) {
+  const { integration_types_config: types } = application;
+  if (!types?.[1]) {
+    const more = { ...(types ?? { 0: {} }), 1: { oauth2_install_params: { scopes: ['applications.commands'], permissions: '0' } } };
+    application.integration_types_config = (await discord.patch('/applications/@me', { integration_types_config: more })).integration_types_config;
+  }
+  await discord.put(`/applications/${application.id}/commands`, COMMANDS);
+}
+
 // Opening the bot's page connects it: it tells Discord its commands and its own address.
 async function connect(request, env) {
   if (!env.DISCORD_TOKEN?.trim()) return page('<h1>Bijna klaar</h1><p>Het geheim <b>DISCORD_TOKEN</b> staat nog niet bij deze Worker.</p>', 503);
@@ -63,11 +74,12 @@ async function connect(request, env) {
     const application = await discord.get('/applications/@me');
     app = application;
     if (application.interactions_endpoint_url !== endpoint) {
-      await discord.put(`/applications/${application.id}/commands`, COMMANDS);
+      await tellDiscord(discord, application);
       app = await discord.patch('/applications/@me', { interactions_endpoint_url: endpoint });
     }
     const invite = `https://discord.com/oauth2/authorize?client_id=${application.id}&scope=bot+applications.commands&permissions=${BOT_PERMISSIONS}`;
-    return page(`<h1>De Arete-bot staat aan</h1><p>Zet hem in je server. Een lege server bouwt hij binnen 5 minuten vanzelf op.</p><a href="${invite}">Zet de bot in je server</a>`);
+    return page(`<h1>De Arete-bot staat aan</h1><p>Zet hem in je server. Een lege server bouwt hij binnen 5 minuten vanzelf op.</p><a href="${invite}">Zet de bot in je server</a>
+<p>Voor het team: met <b>/panel</b> heb je het panel overal in Discord.</p><a href="https://discord.com/oauth2/authorize?client_id=${application.id}&integration_type=1&scope=applications.commands">Zet /panel op je account</a>${application.bot_public === false ? '<p>Nu kan alleen de eigenaar dat. Zet <b>Public Bot</b> aan voor de rest van het team.</p>' : ''}`);
   } catch (error) {
     console.error(`Connecting failed: ${error.message}`);
     return page(error.status === 401
@@ -112,6 +124,9 @@ async function interact(request, env, ctx) {
       .then((words) => answer(message(COLORS.red, text(words))))
       .catch((error) => console.error(`Trap: ${error.message}`)));
     return json({ type: 7, data: message(COLORS.red, text('One moment...')) });
+  }
+  if (press === 'panel' || (interaction.type === 2 && interaction.data.name === 'panel')) {
+    return panelCard(interaction, { discord, app: application, ctx, places: NEWS_PLACES.map(([, name]) => name), live: (path, given) => askLive(env, path, given), files: filesFrom(env), origin: origin(application) });
   }
   if (!interaction.guild_id) return quiet('I only work in a server.');
   if (interaction.type === 3 && press === 'share') {
@@ -318,7 +333,7 @@ async function tellPlans(discord, env, { guild, channels, app }) {
 async function tellCommands(discord, env, app) {
   const name = `commands ${COMMANDS.map((c) => c.name).join(' ')}`;
   if ((await askLive(env, '/made', { name }))?.made !== false) return;
-  await discord.put(`/applications/${app.id}/commands`, COMMANDS);
+  await tellDiscord(discord, app);
   await askLive(env, '/made', { name, done: true });
   console.log(`Discord knows the ${name}`);
 }
