@@ -211,7 +211,7 @@ test('a server with the first look gets the new one, and keeps its channels', as
 test('the apps get their own categories, the old one becomes info, and the plans are told once', async () => {
   const { world, env, build, tick, channel, role } = await start();
   const made = remember(env);
-  const isNew = (c) => /\b(mc|rblx|dc|sp)\b|Arete Client/.test(c.name);
+  const isNew = (c) => /\b(mc|rblx|sp)\b|Arete Client/.test(c.name);
   await build();
   const info = world.channels.find((c) => c.type === 4 && c.name.endsWith('Info'));
   world.channels = world.channels.filter((c) => !isNew(c));
@@ -230,10 +230,10 @@ test('the apps get their own categories, the old one becomes info, and the plans
   for (const c of soon) c.name = c.name.replace(/👀soon👀[^・]*/u, '👀soon👀');
   channel('bot-log').topic = 'Look 15.';
   await build();
-  assert.equal(soon.find((c) => c.name.endsWith('dc-releases')).name, '👀soon👀🚀・dc-releases');
+  assert.equal(soon.find((c) => c.name.endsWith('sp-releases')).name, '👀soon👀🚀・sp-releases');
   assert.ok(soon.every((c) => world.channels.includes(c) && !c.name.startsWith('👀soon👀・')));
-  assert.equal(world.channels.filter(isNew).length, 4 + 8 + 7 + 6 + 6);
-  assert.ok(world.channels.filter((c) => /dc\b|sp\b/i.test(c.name)).every((c) => /👀.?soon.?👀/i.test(c.name)));
+  assert.equal(world.channels.filter(isNew).length, 3 + 8 + 7 + 6);
+  assert.ok(world.channels.filter((c) => /sp\b/i.test(c.name)).every((c) => /👀.?soon.?👀/i.test(c.name)));
   // An app that comes out loses SOON, and keeps its channels
   const out = world.channels.find((c) => c.name === '🚀・rblx-releases');
   const group = world.channels.find((c) => c.id === out.parent_id);
@@ -252,6 +252,35 @@ test('the apps get their own categories, the old one becomes info, and the plans
   assert.deepEqual(world.refused, []);
 });
 
+test('the app for Discord goes away, but not where people wrote something', async () => {
+  const { world, build, channel, role } = await start();
+  await build();
+  const parent = { id: '600', name: '👾 Arete Client DC 👀 SOON 👀', type: 4, position: 90 };
+  const add = (id, name) => world.channels.push({ id, name, type: 0, parent_id: '600' });
+  world.channels.push(parent);
+  add('601', '👀soon👀📌・about-dc');
+  add('602', '👀soon👀💬・dc-chat');
+  world.roles.push({ id: '610', name: 'DC pings', position: 1, permissions: '0' }, { id: '611', name: 'My DC friends', position: 1, permissions: '0' });
+  world.messages.push(
+    { id: '700', channel_id: '601', author: { id: BOT, bot: true }, type: 0 }, { id: '701', channel_id: '602', author: { id: PLAYER }, type: 0 },
+    { id: '702', channel_id: channel('announcements').id, author: { id: BOT, bot: true }, type: 0, components: [{ type: 10, content: 'Arete is getting bigger: Arete Client DC' }] },
+  );
+  const has = (id) => world.channels.some((c) => c.id === id);
+  channel('bot-log').topic = 'Look 22.';
+  await build();
+  assert.deepEqual(['600', '601', '602'].map(has), [true, false, true]);
+  assert.equal(role('DC pings'), undefined);
+  assert.ok(role('My DC friends'));
+  const news = JSON.stringify(world.messages.find((m) => m.id === '702'));
+  assert.match(news, /getting bigger.*Arete Client SP/);
+  assert.doesNotMatch(news, /Client DC/);
+  world.messages = world.messages.filter((m) => m.id !== '701');
+  channel('bot-log').topic = 'Look 22.';
+  await build();
+  assert.deepEqual(['600', '602'].map(has), [false, false]);
+  assert.deepEqual(world.refused, []);
+});
+
 test('the roles get their icons and their order, and what a person made stays', async () => {
   const { world, env, build, tick, role, channel } = await start();
   const made = remember(env);
@@ -259,7 +288,7 @@ test('the roles get their icons and their order, and what a person made stays', 
   await build();
   const bot = role('Arete Client');
   bot.tags = { bot_id: BOT };
-  const ours = ['Founder', 'Artist', 'Team', 'Official bot', 'Creator', 'Shakespeare', 'Bug hunter', 'All early access', 'Early access MC', 'Early access RBLX', 'Early access DC', 'Early access SP', 'Release pings', 'News pings', 'MC pings', 'RBLX pings', 'DC pings', 'SP pings'];
+  const ours = ['Founder', 'Artist', 'Team', 'Official bot', 'Creator', 'Shakespeare', 'Bug hunter', 'All early access', 'Early access MC', 'Early access RBLX', 'Early access SP', 'Release pings', 'News pings', 'MC pings', 'RBLX pings', 'SP pings'];
   // As long as one of them is above the bot, it does not try
   const top = bot.position;
   const before = order();
@@ -1105,7 +1134,7 @@ test('new ideas can be read with the key, without who sent them, and only once',
   const id = (await read('secret/all')).match(/status: Open for votes, id: (\d+)/)[1];
   assert.match(await read('wrong/all'), /Not found/);
   assert.match(await read('secret/server'), /Look \d+\..*ask-arete","panel":true,"role":true/);
-  assert.match(await read('secret/server'), /"missing":\[\],"order":\["📚 Info","🛟 Support","⛏️ Arete Client MC"/);
+  assert.match(await read('secret/server'), /"missing":\[\],"old":\[\],"order":\["📚 Info","🛟 Support","⛏️ Arete Client MC"/);
   const long = id.padStart(18, '9');
   for (const m of [...world.messages, ...world.threads]) if (m.id === id) m.id = long;
   assert.match(await read(`secret/answer/${long}/planned`), /Give an idea/);
