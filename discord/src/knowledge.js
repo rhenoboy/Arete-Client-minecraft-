@@ -10,14 +10,13 @@ export const KNOWLEDGE = `
 - It is an early version (0.1.0), so expect rough edges.
 - It has no cheats. Which mods a server allows is decided by that server.
 
-# The apps of Arete
+# The four apps of Arete
 - Arete Client (also called Arete Client MC) is the one for Minecraft, and the only one that is finished enough to be out for everyone.
 - Arete Client RBLX is for Roblox: an own launcher for Roblox on Windows. A first test version is here for people in this Discord server: press Download in #rblx-releases. It is not on the website or GitHub. It has a launcher with your games, and a menu with colors and shaders that opens with Alt+X and draws over the picture. It is a free fan project, not made or approved by Roblox, and Roblox says that it does not want other launchers, so people choose for themselves. It is not tested yet with the real Roblox, with signing in or on a real graphics card, so never promise that it works or gives more FPS. The lighter graphics do not work with the Microsoft Store version of Roblox. The design will change. The program is not signed, so Windows can show a warning. There is no date for a finished version.
-- After that comes Arete Client SP (for Spotify, made to keep Spotify light on your PC). Nothing of it is built yet, and there is no date.
-- There is no Arete app for Discord, and none is planned. The idea for one was stopped.
-- Is someone sending a file and saying it is Arete RBLX or SP? Don't open it, and tell the team. RBLX comes only from the button in #rblx-releases.
+- After that come Arete Client DC (for Discord, made to keep Discord light on your PC) and then Arete Client SP (for Spotify, made to keep Spotify light on your PC). Nothing of those two is built yet, and there is no date.
+- Is someone sending a file and saying it is Arete RBLX, DC or SP? Don't open it, and tell the team. RBLX comes only from the button in #rblx-releases.
 - What they will do exactly is not decided. Ideas for them are welcome in #ideas, at "The new apps".
-- Early access roles: only the team gives them. There is an early version for Minecraft only. The role for RBLX gives nothing extra, because everyone here can download that test version, and the role for SP gives no download yet. People with "Early access MC" or "All early access" get it with the command /early-access.
+- Early access roles: only the team gives them. There is an early version for Minecraft only. The role for RBLX gives nothing extra, because everyone here can download that test version, and the roles for DC and SP give no download yet. People with "Early access MC" or "All early access" get it with the command /early-access.
 - Being made for Minecraft, without a date: a music player with lyrics, wings, capes and emotes, parties with friends, and PvP modules.
 
 # What you need
@@ -88,7 +87,7 @@ export const KNOWLEDGE = `
 # This server
 - #ask-arete: ask the AI helper. #help: a private ticket with a person of the team. #bug-reports: report something that is broken, with a button. #ideas: share an idea with a button, and vote for the ideas of others.
 - #announcements: news. #releases: new versions. #sneak-peeks: pictures of what is being made. #pings: choose what you get a ping for: releases, news, and each app that you follow. #is-it-safe: about your account and the code. #rules: the rules.
-- Minecraft has #mc-chat, #mc-news, #mc-mods, #mc-texture-packs, #mc-pvp, #mc-servers and #mc-fps. Roblox has #rblx-news, #rblx-sneak-peeks, #rblx-releases, #rblx-chat, #rblx-games and #rblx-fps. Spotify has its own channels too, marked SOON.
+- Minecraft has #mc-chat, #mc-news, #mc-mods, #mc-texture-packs, #mc-pvp, #mc-servers and #mc-fps. Roblox has #rblx-news, #rblx-sneak-peeks, #rblx-releases, #rblx-chat, #rblx-games and #rblx-fps. Discord and Spotify have their own channels too, marked SOON.
 - The command /download gives the newest version of Arete Client.
 - Role Shakespeare, for people with good ideas: wear the server tag ART for a full day, then press Apply in #ideas. The team decides.
 - Never type in #dont-type-here: it is a trap for spam bots, and it mutes you. Was it a mistake? Press the button in the DM of the bot.

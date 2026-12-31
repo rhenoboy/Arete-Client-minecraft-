@@ -1,11 +1,11 @@
 // Builds the server from layout.js. Safe to run again: it finds what is already there by
 // name, only adds what is missing, and never deletes a channel, role or message
-// (only its own posts about releases, as long as Arete is not out, and GONE). After a new
+// (only its own posts about releases, as long as Arete is not out). After a new
 // LOOK it also gives what it built before the new names, colors and texts.
 import { OutOfTime, allowIntents } from './discord.js';
 import { RELEASE_PAGE } from './releases.js';
 import {
-  ABOUT, BOOSTER_ROLE, BOT_ROLE, CATEGORIES, CATEGORY, EXTRA_ROLES, FOUNDER, GONE, LOOK, OUT, P, PANELS, ROLES, ROLE_ORDER, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor, plansMessage,
+  ABOUT, BOOSTER_ROLE, BOT_ROLE, CATEGORIES, CATEGORY, EXTRA_ROLES, FOUNDER, LOOK, OUT, P, PANELS, ROLES, ROLE_ORDER, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
 } from './layout.js';
 
 const REASON = 'Arete setup';
@@ -115,16 +115,6 @@ export function orderOfRoles(roles, guildId, botId) {
   if (top < 0 || sorted.length < now.filter((r) => ours(r) >= 0).length || now[top].position <= below.length) return null;
   const wanted = below.map((r) => (ours(r) >= 0 ? sorted.shift() : r));
   return wanted.every((r, i) => r === below[i]) ? [] : wanted.map(({ id }, i) => ({ id, position: wanted.length - i }));
-}
-
-/** The channels that are not in the look any more, with what people wrote in them. The same name in another category is someone else's. */
-export async function leftovers(discord, channels) {
-  const parent = channels.find((c) => c.type === CATEGORY && sameName(c.name, GONE.category));
-  const left = channels.filter((c) => c.type === TEXT_CHANNEL && bornAt(c.id) < Date.parse(GONE.before) && (!c.parent_id || c.parent_id === parent?.id) && GONE.channels.some((name) => sameName(name, c.name)));
-  // Type 0 and 19 are messages and answers. The rest is Discord's own, like "joined the server"
-  return Promise.all(left.map(async (channel) => ({
-    channel, people: (await discord.get(`/channels/${channel.id}/messages?limit=100`)).filter((m) => !m.author.bot && [0, 19].includes(m.type ?? 0)),
-  })));
 }
 
 /** Returns what was added, what did not work, and whether the build is finished. */
@@ -259,8 +249,6 @@ export async function buildServer(discord, { guild, channels, app, origin, files
       if (image) await attempt('server banner', () => discord.patch(base, { banner: image }, REASON));
     }
 
-    if (old) await clear();
-
     const existing = await discord.get(`${base}/auto-moderation/rules`);
     for (const { silence, ...rule } of RULES) {
       const actions = [
@@ -298,18 +286,6 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     if (found.log.topic !== lookTopic(LOG.topic, guild)) {
       await discord.patch(`/channels/${idOf.log}`, { topic: lookTopic(LOG.topic, guild) }, REASON);
       if (old) done.push(`look ${LOOK}`);
-    }
-
-    async function clear() {
-      const gone = (await leftovers(discord, channels)).filter(({ people }) => !people.length).map(({ channel }) => channel);
-      for (const { id, name } of gone) await attempt(`taking #${name} away`, () => discord.call('DELETE', `/channels/${id}`, undefined, REASON));
-      const parent = channels.find((c) => c.type === CATEGORY && sameName(c.name, GONE.category));
-      if (parent && !channels.some((c) => c.parent_id === parent.id && !gone.includes(c))) await attempt(`taking ${parent.name} away`, () => discord.call('DELETE', `/channels/${parent.id}`, undefined, REASON));
-      for (const { id, name } of guild.roles.filter((r) => GONE.roles.some((one) => sameName(one, r.name)))) await attempt(`taking the role ${name} away`, () => discord.call('DELETE', `${base}/roles/${id}`, undefined, REASON));
-      // The bot's own news about what comes next tells it too
-      const said = (await discord.get(`/channels/${idOf.announcements}/messages?limit=50`))
-        .find((m) => m.author.id === app.id && JSON.stringify(m.components ?? []).includes(GONE.app));
-      if (said) await attempt('the news about the new apps', () => discord.patch(`/channels/${idOf.announcements}/messages/${said.id}`, { ...plansMessage({ channels: idOf, roleId: roles.news, origin }), content: null, embeds: [] }));
     }
 
     // The bot's own name and profile. What does not work here is not worth stopping for

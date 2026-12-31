@@ -145,7 +145,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       }
       if (p[2] === 'roles') {
         if (method === 'GET') return [200, world.roles];
-        if (body?.icon && !body.icon.startsWith?.('data:image/png;base64,iVBOR')) return refuse('role icon');
+        if (body.icon && !body.icon.startsWith?.('data:image/png;base64,iVBOR')) return refuse('role icon');
         if (method === 'POST' && BigInt(body.permissions ?? 0) & ~allowed) return refuse(`role ${body.name}`);
         if (method === 'POST') {
           // New roles come at the bottom, and all others move up
@@ -162,10 +162,6 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
           return [200, world.roles];
         }
         const found = world.roles.find((r) => r.id === p[3]);
-        if (method === 'DELETE') {
-          world.roles = world.roles.filter((r) => r !== found);
-          return [204];
-        }
         if (body.icon && !world.guild.features.includes('ROLE_ICONS')) return refuse('role icon');
         if (body.colors || body.icon) return [200, Object.assign(found, body)];
         if ((BigInt(body.permissions ?? found.permissions) ^ BigInt(found.permissions)) & ~allowed) return refuse(`change ${found.name}`);
