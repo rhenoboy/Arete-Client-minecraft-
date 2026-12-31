@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -32,6 +33,8 @@ public final class Voice {
     /** The library when it is already on this computer. */
     private static final Path GIVEN = given();
     private static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows") && System.getProperty("os.arch").equals("amd64");
+    private static final boolean MISSING = GIVEN == null && INSIDE == null && FabricLoader.getInstance().getModContainer("arete-ui")
+        .orElseThrow().getMetadata().getVersion().getFriendlyString().contains("-test");
     private static final long AGAIN = 30_000;
 
     public enum Account {
@@ -69,6 +72,14 @@ public final class Voice {
     /** Whether voice can work at all in this game. */
     public static boolean exists() {
         return GIVEN != null || INSIDE != null && WINDOWS;
+    }
+
+    /**
+     * Whether a tester still has to run the installer that brings voice. Others see nothing about voice until Discord
+     * lets everybody use it.
+     */
+    static boolean missing() {
+        return MISSING;
     }
 
     /** Where the library is. Takes it out of the mod file when it is not there yet or from another version. */
@@ -133,6 +144,10 @@ public final class Voice {
     /** Follows the party: joins its call, goes to the next one, or hangs up. */
     static void tick() {
         if (!exists()) {
+            if (!asked && Social.on()) {
+                asked = true;
+                AreteUi.LOG.info("Voice: off, Discord's library is not on this computer");
+            }
             return;
         }
         State state = Social.state();

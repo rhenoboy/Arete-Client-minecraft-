@@ -253,6 +253,7 @@
   "arete.voice.connecting": "Connecting voice...",
   "arete.voice.on": "Voice is on",
   "arete.voice.failed": "Voice does not work now",
+  "arete.voice.missing": "Run the early access voice installer to talk",
   "arete.voice.mute": "Mute your microphone",
   "arete.voice.unmute": "Turn your microphone on",
   "arete.voice.deafen": "Hear nobody",

@@ -224,6 +224,7 @@ public final class Social {
             wait = FIRST_WAIT;
             if (status != Status.ON) {
                 Share.start();
+                AreteUi.LOG.info("Friends: connected");
             }
             set(Status.ON);
             Chat.follow(state);
@@ -330,7 +331,7 @@ public final class Social {
                 if (line != this) {
                     return;
                 }
-                AreteUi.LOG.debug("No connection for friends, code {}", code, e);
+                AreteUi.LOG.info("Friends: no connection, code {}{}", code, e == null ? "" : ", " + e);
                 if (this.socket != null) {
                     this.socket.abort();
                 }

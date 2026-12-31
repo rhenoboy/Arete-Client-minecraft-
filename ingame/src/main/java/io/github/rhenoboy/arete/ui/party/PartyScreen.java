@@ -287,7 +287,7 @@ public class PartyScreen extends Screen {
             y += LINE;
         }
         this.membersTop = y;
-        this.membersBottom = (Voice.exists() ? this.voiceTop() : this.bottom - INSIDE - 48) - 12;
+        this.membersBottom = (Voice.exists() || Voice.missing() ? this.voiceTop() : this.bottom - INSIDE - 48) - 12;
         this.members = party.members().size() + party.invited().size();
         if (party.leader().equals(Social.self())) {
             for (int i = 0; i < party.members().size() + party.invited().size(); i++) {
@@ -599,6 +599,9 @@ public class PartyScreen extends Screen {
         canvas.text(count, this.right + this.rightWide - INSIDE - 8, this.top + 36, 15, Letters.SEMI, Look.TEXT_DIM, Canvas.Align.RIGHT);
         if (Voice.exists()) {
             this.drawVoice(canvas);
+        } else if (Voice.missing()) {
+            canvas.text(canvas.fit(Words.get("arete.voice.missing"), 14, Letters.SEMI, this.rightWide - 2 * INSIDE - 16),
+                this.right + INSIDE + 8, this.voiceTop() + 24, 14, Letters.SEMI, Look.TEXT_SOFT, Canvas.Align.LEFT);
         }
         if (this.saysServer(party)) {
             float room = this.rightWide - 2 * INSIDE - 16 - (Together.canGo(party) ? this.goWide + 8 : 0);
