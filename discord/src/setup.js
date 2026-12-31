@@ -180,7 +180,7 @@ export async function buildServer(discord, { guild, channels, app, origin, files
         if ((channel.parent_id ?? undefined) === parent?.id) order.push(channel);
         // The topic of the log says which look this is, so that one comes last
         const topic = spec === LOG ? channel.topic : spec.topic;
-        const name = isBare(channel.name) || (spec.was && sameName(channel.name, spec.was)) ? spec.name : channel.name;
+        const name = isBare(channel.name) || channel.name === spec.before || (spec.was && sameName(channel.name, spec.was)) ? spec.name : channel.name;
         if (old && (channel.name !== name || (channel.topic ?? undefined) !== topic)) await rename(channel, { name, topic });
       }
     }

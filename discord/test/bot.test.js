@@ -224,6 +224,13 @@ test('the apps get their own categories, the old one becomes info, and the plans
   assert.equal(info.name, '📚 Info');
   assert.deepEqual(world.channels.filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name), CATEGORIES.flatMap((c) => c.name ?? []));
   assert.equal(channel('welcome').parent_id, info.id);
+  // The coming channels first had no sign of their own. They get it, and stay the same channels
+  const soon = world.channels.filter((c) => c.type !== 4 && c.name.startsWith('👀soon👀'));
+  for (const c of soon) c.name = c.name.replace(/👀soon👀[^・]*/u, '👀soon👀');
+  channel('bot-log').topic = 'Look 15.';
+  await build();
+  assert.equal(soon.find((c) => c.name.endsWith('rblx-releases')).name, '👀soon👀🚀・rblx-releases');
+  assert.ok(soon.every((c) => world.channels.includes(c) && !c.name.startsWith('👀soon👀・')));
   assert.equal(world.channels.filter(isNew).length, 4 + 2 + 7 + 6 + 6);
   assert.ok(world.channels.filter((c) => /rblx|dc\b|sp\b/i.test(c.name)).every((c) => /👀.?soon.?👀/i.test(c.name)));
   const plans = () => world.messages.filter((m) => JSON.stringify(m.components).includes('getting bigger'));
