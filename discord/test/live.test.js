@@ -267,7 +267,7 @@ test('a lost connection goes on where it was, and never logs in too often', asyn
 });
 test('who gets early access or falls in the trap hears it in a DM', async (t) => {
   const { look, join, say, world, sockets, place } = await start(t);
-  place.earlyId = '88';
+  place.earlyIds = ['88', '89'];
   await look();
   join();
   const dms = (who) => world.messages.filter((m) => m.channel_id === `dm-${who}`).map((m) => JSON.stringify(m.components));

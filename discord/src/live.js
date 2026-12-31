@@ -96,6 +96,14 @@ export class Live {
       }
       return Response.json({ may });
     }
+    // Which channels have the first message of this look
+    if (pathname === '/panels') {
+      const { look, since, ready } = await request.json();
+      const start = `panel ${look} `;
+      this.sql.exec("DELETE FROM facts WHERE name LIKE 'panel %' AND name NOT LIKE ?", `${start}%`);
+      for (const id of ready ?? []) this.setFact(start + id, Date.now());
+      return Response.json({ ready: this.sql.exec('SELECT name FROM facts WHERE name LIKE ? AND value > ?', `${start}%`, since).toArray().map(({ name }) => name.slice(start.length)) });
+    }
     if (pathname === '/made') {
       const { name, done } = await request.json();
       if (done) this.setFact(`made ${name}`, 1);
@@ -340,8 +348,9 @@ export class Live {
   // Once for everyone who gets the role, whoever gave it
   early({ user, roles }) {
     const name = `early ${user.id}`;
-    if (!this.place.earlyId || user.bot) return;
-    if (!roles.includes(this.place.earlyId)) this.forget(name);
+    const { earlyIds = [] } = this.place;
+    if (!earlyIds.length || user.bot) return;
+    if (!roles.some((id) => earlyIds.includes(id))) this.forget(name);
     else if (!this.fact(name)) {
       this.setFact(name, 1);
       welcomeEarly(new Discord(this.env, { requests: 6, seconds: 25 }), { guildId: this.place.guildId, userId: user.id, build: this.builds.newest() })

@@ -107,7 +107,7 @@ export function orderOfRoles(roles, guildId, botId) {
 }
 
 /** Returns what was added, what did not work, and whether the build is finished. */
-export async function buildServer(discord, { guild, channels, app, origin, files: given }) {
+export async function buildServer(discord, { guild, channels, app, origin, files: given, live = async () => null }) {
   // A file of the bot itself counts for the free plan too
   const files = Object.fromEntries(Object.entries(given).map(([name, get]) => [name, (...args) => {
     discord.spend();
@@ -151,13 +151,14 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     const fresh = new Set();
     const order = [];
     for (const category of CATEGORIES) {
-      let parent = category.name && channels.find((c) => c.type === CATEGORY && sameName(c.name, category.name));
+      let parent = category.name && (channels.find((c) => c.type === CATEGORY && sameName(c.name, category.name))
+        ?? (category.was && channels.find((c) => c.type === CATEGORY && sameName(c.name, category.was))));
       const absent = category.channels.filter((spec) => {
         const channel = channels.find((c) => isSpec(c, spec));
         if (channel) found[spec.key] = channel;
         return !channel;
       });
-      if (old && parent && parent.name !== category.name && isBare(parent.name)) await rename(parent, { name: category.name });
+      if (old && parent && parent.name !== category.name && (isBare(parent.name) || (category.was && sameName(parent.name, category.was)))) await rename(parent, { name: category.name });
       if (!parent && category.name && absent.length) {
         const hidden = category.channels.every((c) => ['team', 'panel'].includes(c.access));
         parent = await discord.post(`${base}/channels`, {
@@ -179,7 +180,7 @@ export async function buildServer(discord, { guild, channels, app, origin, files
         if ((channel.parent_id ?? undefined) === parent?.id) order.push(channel);
         // The topic of the log says which look this is, so that one comes last
         const topic = spec === LOG ? channel.topic : spec.topic;
-        const name = isBare(channel.name) ? spec.name : channel.name;
+        const name = isBare(channel.name) || (spec.was && sameName(channel.name, spec.was)) ? spec.name : channel.name;
         if (old && (channel.name !== name || (channel.topic ?? undefined) !== topic)) await rename(channel, { name, topic });
       }
     }
@@ -193,12 +194,25 @@ export async function buildServer(discord, { guild, channels, app, origin, files
       // The bot itself first, or it would lock itself out
       for (const { id, ...change } of wanted.reverse()) await attempt(`rights in ${spec.name}`, () => discord.put(`/channels/${found[spec.key].id}/permissions/${id}`, change, REASON));
     }
-    if (old && fresh.size) await attempt('order of the channels', () => discord.patch(`${base}/channels`, order.map(({ id }, position) => ({ id, position })), REASON));
+    // Also when an earlier run made them, because a big build takes more than one
+    if (old && order.some(({ id }) => Date.now() - bornAt(id) < 3_600_000)) await attempt('order of the channels', () => discord.patch(`${base}/channels`, order.map(({ id }, position) => ({ id, position })), REASON));
 
     const icons = await loadIcons();
     const idOf = Object.fromEntries(Object.entries(found).map(([key, channel]) => [key, channel.id]));
-    for (const key of Object.keys(PANELS)) {
-      await panel(discord, idOf[key], app.id, key, panelFor(key, { origin, roles, icons, channels: idOf }), fresh.has(idOf[key]));
+    // Looking at all of them takes more than one run, so the live connection remembers which ones are good.
+    // In a finished server only for a moment: /setup then looks at all of them again
+    const since = needsBuild(guild, channels) ? 0 : Date.now() - 600_000;
+    const checked = [];
+    const ready = new Set((await live('/panels', { look: LOOK, since }))?.ready ?? []);
+    try {
+      for (const key of Object.keys(PANELS)) {
+        const isNew = fresh.has(idOf[key]);
+        if (ready.has(idOf[key]) && !isNew) continue;
+        await panel(discord, idOf[key], app.id, key, panelFor(key, { origin, roles, icons, channels: idOf }), isNew);
+        checked.push(idOf[key]);
+      }
+    } finally {
+      if (checked.length) await live('/panels', { look: LOOK, since, ready: checked });
     }
 
     if (old && !OUT) {
@@ -259,10 +273,14 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     // The bot's own name and profile. What does not work here is not worth stopping for
     async function dress() {
       const role = guild.roles.find((r) => sameName(r.name, BOT_ROLE.name));
-      if (!role) await attempt('the bot has its role', async () => discord.put(`${base}/members/${app.id}/roles/${(await makeRole(BOT_ROLE)).id}`, undefined, REASON));
-      else await recolor(role, BOT_ROLE);
+      // The role can be there already without the bot having it, when the last run was cut off in between
+      if (!role || !me.roles.includes(role.id)) await attempt('the bot has its role', async () => discord.put(`${base}/members/${app.id}/roles/${(role ?? await makeRole(BOT_ROLE)).id}`, undefined, REASON));
+      if (role) await recolor(role, BOT_ROLE);
       for (const spec of EXTRA_ROLES) {
-        if (!guild.roles.some((r) => sameName(r.name, spec.name))) await attempt(`role ${spec.name}`, () => makeRole(spec), false);
+        if (guild.roles.some((r) => sameName(r.name, spec.name))) continue;
+        // With a new name it is still the same role, so everyone who has it keeps it
+        const before = spec.was && guild.roles.find((r) => sameName(r.name, spec.was));
+        await attempt(`role ${spec.name}`, () => (before ? discord.patch(`${base}/roles/${before.id}`, { name: spec.name }, REASON) : makeRole(spec)), false);
       }
       const booster = guild.roles.find((r) => r.tags && 'premium_subscriber' in r.tags);
       // Only when nobody has chosen a color or an icon for it yet

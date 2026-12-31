@@ -7,6 +7,7 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 |---|---|
 | Build the server | An empty server is built within a few minutes after the bot is added: roles, channels, messages, pings and AutoMod from [`src/layout.js`](src/layout.js). The owner can type `/setup` to add what is missing later. Nothing is ever deleted |
 | Welcome | Everyone who joins gets a card in `#new-members` ([`src/hello.js`](src/hello.js)) with a Minecraft picture, their own face and a button to wave. Not in a raid, and not again for who comes back within 30 days. Discord's own welcome messages are off |
+| Apps | Every app has a category with a channel about it and a chat, from `APPS` in `src/layout.js`. What comes next is posted once in `#announcements` |
 | Pings | Buttons in `#pings` turn the release and news pings on and off |
 | Bug reports and ideas | Buttons in `#bug-reports` and `#ideas` open a form. Everything that is sent in gets its own thread, and the team sets how far it is. Everyone has one vote for an idea |
 | AI helper | Answers questions in `#ask-arete`, only from `src/knowledge.js`, on Cloudflare's free models. Something new in Arete has to be written there too |

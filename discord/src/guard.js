@@ -1,7 +1,7 @@
 // The trap for spam bots, raids, people who flood the chat, and the numbers at the top of the server.
 // Discord's own AutoMod (in setup.js) stops spam at once, before anyone sees it.
 import {
-  COLORS, ROLES, button, message, row, text,
+  APPS, COLORS, ROLES, button, message, row, text,
 } from './layout.js';
 import { findChannels, sameName } from './setup.js';
 
@@ -48,7 +48,7 @@ export async function guard(discord, { guild, channels, app, joined = 0 }) {
           text(`**Caught in the trap**\n<@${id}> typed in <#${found.trap.id}>. They can't talk for 28 days, and what they wrote in the last hour is deleted.${told(sent)}`),
           row(button(`admin:free:${id}`, 'It was a mistake', null, 2)),
         ));
-        for (const key of ['general', 'screenshots', 'ideas', 'bugs']) if (found[key]) await wipe(found[key].id, id);
+        for (const key of ['general', 'screenshots', 'ideas', 'bugs', ...APPS.map((app) => `chat-${app.key}`)]) if (found[key]) await wipe(found[key].id, id);
       }
       // Last, so that a run that fails halfway is done again
       for (const m of typed.filter((one) => one.author.id === id)) await discord.call('DELETE', `/channels/${found.trap.id}/messages/${m.id}`, undefined, REASON);
