@@ -201,6 +201,20 @@ test('a server with the first look gets the new one, and keeps its channels', as
   assert.doesNotMatch(JSON.stringify(world.messages), /undefined/);
 });
 
+test('the plans are told once', async () => {
+  const { world, env, build, tick, channel } = await start();
+  const made = remember(env);
+  await build();
+  const plans = () => world.messages.filter((m) => JSON.stringify(m.components).includes('getting bigger'));
+  await tick(4);
+  await tick(9);
+  assert.equal(plans().length, 1);
+  assert.equal(plans()[0].channel_id, channel('announcements').id);
+  assert.ok(made['plans of the new apps']);
+  assert.doesNotMatch(JSON.stringify(plans()), /undefined|null\//);
+  assert.deepEqual(world.refused, []);
+});
+
 test('the roles get their icons and their order, and what a person made stays', async () => {
   const { world, env, build, tick, role, channel } = await start();
   const made = remember(env);

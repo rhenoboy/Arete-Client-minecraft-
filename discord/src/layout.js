@@ -194,6 +194,22 @@ export const videoMessage = () => message(
   text('-# @everyone'),
 );
 
+// What comes next. The bot posts it once in announcements
+export const plansMessage = ({ channels, roleId, origin }) => message(
+  GOLD,
+  { type: 12, items: [{ media: { url: `${origin}/event.jpg` }, description: 'The word Arete behind the trees of a Minecraft world' }] },
+  text('## Arete is getting bigger\nMinecraft was the first. Three new apps are coming, each on its own, one at a time.'),
+  line,
+  text([
+    '**1. 🧱 Arete Client RBLX**\nA launcher of our own for Roblox.',
+    '**2. 👾 Arete Client DC**\nMade to keep Discord light on your PC.',
+    '**3. 🎵 Arete Client SP**\nMade to keep Spotify light on your PC.',
+  ].join('\n\n')),
+  line,
+  text('**And for Minecraft**\nWe are working on a music player with lyrics, wings, capes and emotes, parties with your friends, and a lot of PvP modules.'),
+  text(`There are no dates yet, and plans can still change. Watch <#${channels.peeks}> to see it grow, and tell us what you want in <#${channels.ideas}>.${roleId ? `\n-# <@&${roleId}>` : ''}`),
+);
+
 export const bannerFile = (key) => `banner-${key}.gif`;
 
 // The first message of a channel. `icons` and `channels` are ids by name, `roles` too.
