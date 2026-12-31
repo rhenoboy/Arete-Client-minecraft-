@@ -1,11 +1,10 @@
-// Four screens with a metal edge, one for each client, and the Arete logo in metal.
+// Three screens with a metal edge, one for each client, and the Arete logo in metal.
 // `still(scene)` puts it in one scene, `between(place)` anywhere on the way from one scene to the next.
 import * as T from './three.js';
 
 const APPS = [
   { name: 'MC', light: '#ffb45a', picture: 'wardrobe' },
   { name: 'RBLX', light: '#35e0a0', picture: 'rblx-lake' },
-  { name: 'DC', light: '#5b8cff', picture: 'dc-overview' },
   { name: 'SP', light: '#ffffff', picture: null },
 ];
 
@@ -134,7 +133,7 @@ const scenes = (wide, tall) => {
   // On a wide window the screens stand next to the words, on a phone above them
   const phone = wide < tall;
   const side = phone ? 0 : wide * 0.215, up = phone ? tall * 0.17 : 0.1, size = phone ? wide / 3.95 : Math.min(1.12, wide / 7.7);
-  // Every part: x, y, z and how bright it is. The logo comes first, then the four screens
+  // Every part: x, y, z and how bright it is. The logo comes first, then the three screens
   const left = [-9, 0, 0.6, 1], right = (turn) => [9 + turn, 0, 0.6 - turn * 0.2, 1];
   // One screen in front. The ones before it have driven off to the right, the ones after it wait behind it
   const show = (app) => [left, ...APPS.map((_, turn) => {
@@ -149,9 +148,8 @@ const scenes = (wide, tall) => {
     { x: side, y: up, size, tilt: 0.05, turn: -lean, spin: 0, light: 0, parts: show(0) },
     { x: -side, y: up, size, tilt: 0.05, turn: lean, spin: 0, light: 1, parts: show(1) },
     { x: side, y: up, size, tilt: 0.05, turn: -lean, spin: 0, light: 2, parts: show(2) },
-    { x: -side, y: up, size, tilt: 0.05, turn: lean, spin: 0, light: 3, parts: show(3) },
-    { x: phone ? wide * 0.06 : wide * 0.05, y: phone ? up : -0.3, size: size * (phone ? 0.56 : 0.72), tilt: 0.2, turn: -0.95, spin: 0.3, light: 3, parts: line },
-    { x: side, y: up, size: size * (phone ? 1.1 : 0.96), tilt: 0.04, turn: -0.5, spin: Math.PI * 2, light: 3, parts: alone },
+    { x: phone ? wide * 0.06 : wide * 0.05, y: phone ? up : -0.3, size: size * (phone ? 0.56 : 0.72), tilt: 0.2, turn: -0.95, spin: 0.3, light: 2, parts: line },
+    { x: side, y: up, size: size * (phone ? 1.1 : 0.96), tilt: 0.04, turn: -0.5, spin: Math.PI * 2, light: 2, parts: alone },
     { x: 0, y: phone ? up : 0.32, size: size * (phone ? 0.9 : 0.8), tilt: 0.02, turn: -0.3, spin: Math.PI * 2, light: 0, parts: alone },
   ];
 };

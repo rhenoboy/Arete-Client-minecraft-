@@ -6,7 +6,7 @@ One page of plain HTML, CSS and JavaScript in [`public`](public). There is nothi
 - **Change a text:** in [`public/index.html`](public/index.html).
 - **Change a picture:** put it in [`shots`](shots), name it in `CUTS` of `make.py`, and run
   `python3 website/make.py` (needs `pillow`).
-- **The 3D part:** [`logo.js`](public/logo.js) builds four screens, one for each client, and the Arete logo in metal. `scenes` says where every part is in each scene, `APPS` which light and picture belong to a client.
+- **The 3D part:** [`logo.js`](public/logo.js) builds three screens, one for each client, and the Arete logo in metal. `scenes` says where every part is in each scene, `APPS` which light and picture belong to a client.
 - **Scrolling:** [`site.js`](public/site.js) moves them from scene to scene, one for every `.step` in `index.html`.
 - **The band at the top scene:** pictures drive over the first screen from the left and stay 5 seconds (`HOLD`). The name in the
   band never stops moving, and the next name starts when it is gone. `apps` says which pictures belong to which name.
