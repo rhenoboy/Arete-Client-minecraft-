@@ -3,6 +3,7 @@ import { Discord, isFromDiscord, ownerOf } from './discord.js';
 import { judge, think } from './ask.js';
 import { askForMercy, earlyAnswer, earlyPage } from './early.js';
 import { peek, peeks } from './peeks.js';
+import { share, shareAnswer } from './shared.js';
 import { filesFrom } from './files.js';
 import { launchEvents, renewEvents } from './events.js';
 import {
@@ -111,6 +112,9 @@ async function interact(request, env, ctx) {
     return json({ type: 7, data: message(COLORS.red, text('One moment...')) });
   }
   if (!interaction.guild_id) return quiet('I only work in a server.');
+  if (interaction.type === 3 && press === 'share') {
+    return work(async () => answer(await shareAnswer({ key: place, guildId: interaction.guild_id, userId: user.id, live: (path, given) => askLive(env, path, given), origin: origin(application) })));
+  }
   if (interaction.type === 2 && interaction.data.name === 'early-access') return early(interaction.guild_id);
 
   if (interaction.type === 2 && interaction.data.name === 'setup') {
@@ -337,13 +341,14 @@ async function ideas({ pathname, searchParams }, env) {
     // /server tells how far the bot is with the server, /all shows every idea, and /answer/<id>/<state>?say= answers one. Only after rheno decided about that idea
     const answers = action === 'answer' && /^\d{17,20}$/.test(time ?? '') && isState('idea', state) && searchParams.get('say')?.trim();
     if (action === 'answer' && !answers) return say('Give an idea, a state and the words', 400);
-    const { seen } = answers || ['all', 'server', 'peek', 'peeks'].includes(action) ? { seen: 0 } : await askLive(env, '/ideas', {}) ?? {};
+    const { seen } = answers || ['all', 'server', 'peek', 'peeks', 'share'].includes(action) ? { seen: 0 } : await askLive(env, '/ideas', {}) ?? {};
     if (seen === undefined) return say('FAILED: the live connection does not answer', 503);
     const discord = new Discord(env, { requests: 10 });
     const app = await loadApp(discord);
     const fresh = [];
     for (const { id } of await discord.get('/users/@me/guilds')) {
-      if ((await discord.get(`/guilds/${id}`)).owner_id !== ownerOf(app)) continue;
+      const guild = await discord.get(`/guilds/${id}`);
+      if (guild.owner_id !== ownerOf(app)) continue;
       const channels = await discord.get(`/guilds/${id}/channels`);
       // What is being made: /peeks shows what was posted, and /peek/<commit> posts what is in that commit
       if (action === 'peeks' || action === 'peek') {
@@ -351,6 +356,8 @@ async function ideas({ pathname, searchParams }, env) {
         if (!place) return say('The channel is not there yet', 503);
         return say(await (action === 'peek' ? peek : peeks)(discord, { channelId: place.id, places: findChannels(channels), botId: app.id, commit: time, env, live: (path, body) => askLive(env, path, body) }));
       }
+      // Gives a test version of a new app to everyone in the server. Only after rheno said yes to that version
+      if (action === 'share') return say(await share(discord, { commit: time, secret: key, places: findChannels(channels), guild, live: (path, body) => askLive(env, path, body) }));
       const channel = findChannels(channels).ideas;
       if (action === 'server') {
         const there = findChannels(channels);
