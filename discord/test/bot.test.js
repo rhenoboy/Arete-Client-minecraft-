@@ -243,21 +243,18 @@ test('the apps get their own categories, the old one becomes info, and the plans
   assert.deepEqual(world.refused, []);
 });
 
-test('the old Community category goes away, but not a channel where someone wrote', async () => {
+test('the old Community category goes away, but not a new channel with the same name', async () => {
   const { world, build, channel } = await start();
   await build();
   const parent = { id: '600', name: '💬 Community', type: 4, position: 90 };
-  world.channels.push(parent, { id: '601', name: '💬・general', type: 0, parent_id: '600' }, { id: '602', name: '📸・screenshots', type: 0, parent_id: '600' }, { id: '603', name: 'general', type: 0, parent_id: channel('mc-chat').parent_id }, { id: '604', name: '💬・general', type: 0 });
+  world.channels.push(parent, { id: '601', name: '💬・general', type: 0, parent_id: '600' }, { id: '602', name: '📸・screenshots', type: 0, parent_id: '600' }, { id: '603', name: 'general', type: 0, parent_id: channel('mc-chat').parent_id }, { id: '604', name: '💬・general', type: 0 }, { id: snowflake(1000), name: 'general', type: 0 });
   const by = (id, place, author, type = 0) => ({ id, channel_id: place, author, type });
   world.messages.push(by('700', '601', { id: BOT, bot: true }), by('701', '601', { id: PLAYER }, 7), by('702', '602', { id: PLAYER }));
   channel('bot-log').topic = 'Look 17.';
   await build();
   const has = (id) => world.channels.some((c) => c.id === id);
-  assert.deepEqual(['600', '601', '602', '603', '604'].map(has), [true, false, true, true, false]);
-  world.messages = world.messages.filter((m) => m.id !== '702');
-  channel('bot-log').topic = 'Look 17.';
-  await build();
-  assert.deepEqual(['600', '602', '603'].map(has), [false, false, true]);
+  assert.deepEqual(['600', '601', '602', '603', '604'].map(has), [false, false, false, true, false]);
+  assert.equal(world.channels.filter((c) => c.name === 'general').length, 2);
   assert.deepEqual(world.refused, []);
 });
 
