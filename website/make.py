@@ -16,7 +16,7 @@ ART = ROOT / "data/arete/versions/art"
 # Which part stays when a picture has another shape than the screens in the page: 0 is the left or the top, 1 the right or the bottom
 CUTS = {
     "wardrobe": 0.5, "title": 0.0, "crystal": 0.5, "dragon": 0.5, "launcher": 0.6,
-    "rblx-lake": 0.5, "rblx-canyon": 0.5, "rblx-city": 0.5, "dc-overview": 0.5, "dc-colors": 0.5,
+    "rblx-lake": 0.5, "rblx-canyon": 0.5, "rblx-city": 0.5,
 }
 SIZE = (1280, 800)
 

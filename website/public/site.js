@@ -51,7 +51,7 @@ const move = (y) => {
   if (now === scene) return;
   if (scene === 0) logo.minecraft();
   if (now === 0 && scene > 0) roll(false);
-  if (now === 6) count();
+  if (now === 5) count();
   scene = now;
 };
 
@@ -73,7 +73,6 @@ const HOLD = 6000; // a picture stands still for 5 seconds, and needs one to dri
 const apps = [
   [['wardrobe', 'title', 'crystal'], ['launcher', 'dragon', 'ice']],
   [['rblx-city', 'rblx-canyon', 'rblx-lake']],
-  [['dc-overview', 'dc-colors']],
   [['sp']],
 ];
 const names = all('.names li');
