@@ -31,18 +31,19 @@ final class Wings implements Piece.Drawer {
     private final float open;
     private final float curl;
     private final boolean calm;
-    /** Of soft glass, see {@code wear/glass.py}: smooth sheets that are not cut in pixels. */
-    private final boolean glass;
+    /** Smooth sheets that are not cut in pixels, see {@code wear/glass.py} and {@code wear/dragon.py}. */
+    private final boolean smooth;
     private List<Face> faces;
 
-    Wings() {
-        this.name = "glass";
-        this.texture = Glass.texture("wings");
-        this.glow = Glass.texture("wings_glow");
-        this.open = 0.45f;
-        this.curl = 0.4f;
+    /** Smooth wings. */
+    Wings(String name, float open, float curl) {
+        this.name = name;
+        this.texture = Glass.texture(name);
+        this.glow = Glass.texture(name + "_glow");
+        this.open = open;
+        this.curl = curl;
         this.calm = true;
-        this.glass = true;
+        this.smooth = true;
         this.faces = new ArrayList<>();
         for (int i = 0; i < SHEETS * SIZE; i++) {
             for (Side side : new Side[] {Side.FRONT, Side.BACK}) {
@@ -59,7 +60,7 @@ final class Wings implements Piece.Drawer {
         this.open = open;
         this.curl = curl;
         this.calm = calm;
-        this.glass = false;
+        this.smooth = false;
     }
 
     @Override
@@ -68,7 +69,7 @@ final class Wings implements Piece.Drawer {
         frame.model().body.translateAndRotate(frame.stack());
         boolean cape = frame.look().pieces.containsKey(Slot.CAPE);
         frame.stack().translate(0, 3.5f / 16, (2.3f + (cape ? 0.9f : 0) + (frame.state().chestEquipment.isEmpty() ? 0 : 0.9f)) / 16);
-        frame.paint(this.glass ? Glass.type(this.texture) : RenderTypes.entityCutout(this.texture),
+        frame.paint(this.smooth ? Glass.type(this.texture) : RenderTypes.entityCutout(this.texture),
             (pose, to) -> this.both(pose, to, bent, frame.light(), null));
         // Light runs from the body to the ends
         float[] glows = new float[SIZE + 1];

@@ -63,49 +63,59 @@ def faces(slim):
                 yield name, over, side, np.s_[top * FINE:(top + high) * FINE, left * FINE:(left + wide) * FINE], a, b, wide, high
 
 
-def skin(slim):
-    """Milky glass with a pink light inside. Never very thin: everybody has to see that somebody is there."""
-    color = np.full((64 * FINE, 64 * FINE, 3), MILK)
+def inside(slim):
+    """What is in the glass: only the edges of the boxes, so that you see that they are hollow."""
     alpha = np.zeros((64 * FINE, 64 * FINE))
     for name, over, side, at, a, b, wide, high in faces(slim):
         edge = np.minimum(np.minimum(a, wide - a), np.minimum(b, high - b))
-        rim = np.exp(-(edge / .28) ** 2)
+        if not over:
+            alpha[at] = .12 + .22 * np.exp(-(edge / .3) ** 2)
+        elif name != "head":
+            alpha[at] = .2 * np.exp(-(edge / .22) ** 2)
+    return np.full((*alpha.shape, 3), 255.), alpha
+
+
+def skin(slim):
+    """Flat milky glass. The body has a window that lets more through, and the legs are nearly clear."""
+    white = np.array((255, 252, 250.))
+    color = np.full((64 * FINE, 64 * FINE, 3), white)
+    alpha = np.zeros((64 * FINE, 64 * FINE))
+    for name, over, side, at, a, b, wide, high in faces(slim):
         if over:
-            # A thin shell around it, that you only see at its edges
-            alpha[at] = {"head": .16, "body": .2, "arm": .14, "leg": .07}[name] + .3 * rim
-            color[at] = 255
             continue
-        c = np.full((*a.shape, 3), MILK)
-        full = {"head": .8, "body": .78, "arm": .6, "leg": .4}[name]
-        see = np.full(a.shape, full)
-        if name == "body" and side in ("front", "back"):
-            # A soft pane of pink light
-            x, y = np.abs(a - wide / 2) - 1.5, np.abs(b - 5.6) - 3
-            away = np.hypot(np.maximum(x, 0), np.maximum(y, 0))
-            pink = 1 - soft(away / 2.6)
-            c = mix(c, PINK, pink * .72 + .1)
+        edge = np.minimum(np.minimum(a, wide - a), np.minimum(b, high - b))
+        rim = np.exp(-(edge / .3) ** 2)
+        c = np.full((*a.shape, 3), white)
+
+        def window(x, y, w, h, blur):
+            return 1 - soft(np.hypot(np.maximum(np.abs(a - x) - w / 2, 0), np.maximum(np.abs(b - y) - h / 2, 0)) / blur)
+        if name == "head":
+            see = np.full(a.shape, .9)
+            c = c * .975
+            if side == "front":
+                # A calm face behind the milk: two soft eyes and a small mouth
+                for middle in (2.3, 5.7):
+                    eye = 1 - soft((np.hypot((a - middle) / .55, (b - 4.5) / .8) - .7) / .5)
+                    spark = 1 - soft((np.hypot(a - middle + .17, b - 4.22) - .1) / .16)
+                    c = mix(mix(c, np.array((118, 112, 116.)), eye * .85), white, spark * eye)
+                smile = (1 - soft((np.abs(np.hypot(a - 4, b - 5) - 1.05) - .08) / .2)) * soft((b - 5.55) / .3)
+                c = mix(c, np.array((138, 128, 132.)), smile * .7)
         elif name == "body":
-            c = mix(c, PINK, .3 * np.exp(-((b - 5.4) / 4) ** 2) + .08)
+            see = np.full(a.shape, .79)
+            if side in ("front", "back"):
+                hole = window(wide / 2 - .3, 4.9, 2.9, 6.6, 1)
+                see = see - .24 * hole
+                c = mix(c, np.array((250, 222, 224.)), hole)
         elif name == "arm":
-            c = mix(c, PINK, .2 * np.exp(-((b - 5) / 4) ** 2))
-        elif name == "leg":
-            c = mix(c, ICE, .5 * b / high)
-            see = see + .12 * np.exp(-b / 2.5)
-        elif name == "head":
-            c = mix(c, PINK, .22 * soft((b - 4) / 4) if side not in ("top", "bottom") else 0 * a)
-        c, see = mix(c, np.array((255, 255, 255.)), rim), see + (.92 - see) * rim * .75
-        if name == "head" and side == "front":
-            for middle in (2.15, 5.85):
-                eye = 1 - soft((np.hypot((a - middle) / .62, (b - 4.3) / .82) - .75) / .4)
-                spark = 1 - soft((np.hypot(a - middle + .2, b - 4.05) - .12) / .14)
-                c, see = mix(mix(c, np.array((122, 100, 122.)), eye * .9), np.array((255, 255, 255.)), spark * eye), np.maximum(see, eye * .95)
-            line = np.abs(np.hypot(a - 4, b - 5.05) - .95)
-            smile = (1 - soft((line - .1) / .16)) * soft((b - 5.4) / .25)
-            c, see = mix(c, np.array((150, 116, 142.)), smile * .85), np.maximum(see, smile * .9)
-        if name == "body" and side == "front":
-            mark = put(np.zeros(a.shape), logo(26), wide * FINE / 2, 5.4 * FINE)
-            c, see = mix(c, np.array((255, 255, 255.)), mark), np.maximum(see, mark * .97)
-        color[at], alpha[at] = c, see
+            hole = window(wide / 2, high / 2 + .5, wide - 2.2, high - 3.4, 1)
+            see = .79 - .17 * hole
+        else:
+            # Smoke in the front, more light on the sides
+            hole = window(wide / 2, high / 2, wide - 1.5, high - 1.6, .7)
+            front = side in ("front", "back")
+            c = mix(np.full((*a.shape, 3), (214, 206, 206.)), np.array((112, 104, 104.) if front else (190, 183, 183.)), hole)
+            see = .34 + .04 * hole + .12 * np.exp(-b / 1.2)
+        color[at], alpha[at] = mix(c, white, rim * .8), see + (.95 - see) * rim * (.3 if name == "leg" else .5)
     return color, alpha
 
 
@@ -160,8 +170,9 @@ def cape():
 
 
 if __name__ == "__main__":
-    save("skin_wide", *skin(False))
-    save("skin_slim", *skin(True))
+    for arms in ("wide", "slim"):
+        save(f"skin_{arms}", *skin(arms == "slim"))
+        save(f"inside_{arms}", *inside(arms == "slim"))
     wings()
     cape()
     save("plain", np.full((8, 8, 3), 255.), np.ones((8, 8)))
