@@ -11,7 +11,7 @@ import {
 import { count, guard } from './guard.js';
 import { changeWaves } from './hello.js';
 import {
-  BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, VIDEO, WRITER, message, plansMessage, text,
+  BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, EARLY_ALL, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, VIDEO, WRITER, message, plansMessage, text,
 } from './layout.js';
 import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
 import { buildServer, findChannels, needsBuild, orderOfRoles, sameName } from './setup.js';
@@ -119,7 +119,8 @@ async function interact(request, env, ctx) {
       let words;
       try {
         const [guild, channels] = await Promise.all([discord.get(`/guilds/${interaction.guild_id}`), discord.get(`/guilds/${interaction.guild_id}/channels`)]);
-        words = report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) }));
+        const result = await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env), live: (path, body) => askLive(env, path, body) });
+        words = report(result, needsBuild(guild, channels) || result.done.length > 0);
       } catch (error) {
         words = `I stopped halfway: ${error.message}`;
       }
@@ -220,10 +221,10 @@ async function interact(request, env, ctx) {
   return quiet('This button does not work any more.');
 }
 
-function report({ done, problems, finished }) {
+function report({ done, problems, finished }, goesOn = true) {
   const lines = [done.length ? `Added: ${done.join(', ')}.` : 'Everything was already in place.'];
   if (problems.length) lines.push(`Not possible: ${problems.join(' | ')}`);
-  lines.push(finished ? 'The server is ready.' : 'I go on by myself within a minute.');
+  lines.push(finished ? 'The server is ready.' : goesOn ? 'I go on by myself within a minute.' : 'That was the first half. Type /setup again for the rest.');
   return lines.join('\n');
 }
 
@@ -241,7 +242,8 @@ async function playing(env) {
 }
 
 async function tick(env, minute) {
-  const discord = new Discord(env, { seconds: 50 });
+  // Asking GitHub and the live connection counts too
+  const discord = new Discord(env, { requests: 44, seconds: 50 });
   const application = await loadApp(discord);
   const releases = minute % 5 || !(env.OUT ?? OUT) ? [] : await fetchReleases(env).catch((error) => {
     console.error(`Releases: ${error.message}`);
@@ -252,13 +254,13 @@ async function tick(env, minute) {
     if (guild.owner_id !== ownerOf(application)) continue;
     const channels = await discord.get(`/guilds/${id}/channels`);
     if (needsBuild(guild, channels)) {
-      console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) })));
+      console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env), live: (path, body) => askLive(env, path, body) })));
       return;
     }
     const { trap, log, announcements, ask, hello, rules, roles, general } = findChannels(channels);
     const live = await askLive(env, '/look', {
       guildId: id, ownerId: guild.owner_id, trapId: trap?.id, logId: log?.id, teamId: guild.roles.find((r) => r.name === ROLES.team.name)?.id,
-      earlyId: guild.roles.find((r) => sameName(r.name, EARLY))?.id, askId: ask?.id, writerId: guild.roles.find((r) => sameName(r.name, WRITER.name))?.id, tags: guild.features.includes('GUILD_TAGS'),
+      earlyIds: guild.roles.filter((r) => [EARLY, EARLY_ALL].some((name) => sameName(r.name, name))).map((r) => r.id), askId: ask?.id, writerId: guild.roles.find((r) => sameName(r.name, WRITER.name))?.id, tags: guild.features.includes('GUILD_TAGS'),
       rooms: { hello: hello?.id, rules: rules?.id, roles: roles?.id, general: general?.id },
       playing: await playing(env), downloads: downloads(releases),
     });
@@ -278,7 +280,7 @@ async function tick(env, minute) {
     if (minute % 5 === 4 && announcements) await tellPlans(discord, env, { guild, channels, app: application }).catch((error) => console.error(`Plans: ${error.message}`));
     if (minute % 60 === 7) await renewEvents(discord, { guildId: id, botId: application.id }).catch((error) => console.error(`Events: ${error.message}`));
     if (!releases.length) continue;
-    const channel = channels.find((c) => c.type === TEXT_CHANNEL && c.name.endsWith('releases'));
+    const channel = findChannels(channels).releases;
     const role = guild.roles.find((r) => r.name === ROLES.releases.name);
     if (channel) await postReleases(discord, releases, { channelId: channel.id, roleId: role?.id, botId: application.id });
   }

@@ -56,6 +56,34 @@ BANNERS = {
     "bugs": ("Bug reports", "#6E2A48", "#E0684A", "26.3", 0.90, 0.80, 1.4),
 }
 
+# The channels of the apps: name, two colors, photo
+APPS = {
+    "mc": ("MC", "#2F5A34", "#C9A24A", "1.8.9"),
+    "rblx": ("RBLX", "#2A4F7A", "#7FB4D8", "1.21.11"),
+    "dc": ("DC", "#3A3F8C", "#A9A0E0", "26.4.1"),
+    "sp": ("SP", "#17574A", "#8FBF7A", "26.1.2"),
+}
+# What is in them: title, icon, and which part of the photo (x, y, zoom)
+KINDS = {
+    "about": ("Arete {}", None, 0.60, 0.50, 1.1),
+    "news": ("{} news", "announcements", 0.25, 0.45, 1.3),
+    "peeks": ("{} sneak peeks", "peeks", 0.45, 0.70, 1.5),
+    "releases": ("{} releases", "releases", 0.85, 0.35, 1.5),
+    "chat": ("{} chat", "chat", 0.90, 0.60, 1.35),
+}
+ICONS = {}
+for app, (short, left, right, picture) in APPS.items():
+    for kind, (title, drawing, *part) in KINDS.items():
+        if app == "mc" and kind not in ("about", "chat"):
+            continue
+        BANNERS[f"{kind}-{app}"] = (title.format(short), left, right, picture, *part)
+        ICONS[f"{kind}-{app}"] = drawing or f"{kind}-{app}"
+for name, title, drawing, *part in (("games-rblx", "RBLX games", "game", 0.10, 0.65, 1.5), ("fps-rblx", "RBLX FPS", "numbers", 0.70, 0.75, 1.6),
+                                    ("tips-dc", "DC tips", "mods", 0.10, 0.70, 1.6), ("music-sp", "SP playlists", "about-sp", 0.95, 0.65, 1.6)):
+    _, left, right, picture = APPS[name.split("-")[1]]
+    BANNERS[name] = (title, left, right, picture, *part)
+    ICONS[name] = drawing
+
 
 def icon(name, color, size):
     svg = (HERE / f"icons/{name}.svg").read_text().replace("currentColor", color)
@@ -120,7 +148,7 @@ def background(name):
     draw = ImageDraw.Draw(image)
     middle, radius = (84 * S, MIDDLE * S), 40 * S
     draw.ellipse((middle[0] - radius, middle[1] - radius, middle[0] + radius, middle[1] + radius), fill="#17151A")
-    drawing = icon(name, GOLD, 40 * S)
+    drawing = icon(ICONS.get(name, name), GOLD, 40 * S)
     image.paste(drawing, (middle[0] - 20 * S, middle[1] - 20 * S), drawing)
     font = ImageFont.truetype(str(FONT), 41 * S)
     draw.text((146 * S, MIDDLE * S), title, font=font, fill=CREAM, anchor="lm")
@@ -286,6 +314,10 @@ ROLE_ICONS = {
     "creator": ("#5FAE4E", "#BFE07A", '<path d="M38 28 L74 50 L38 72 Z"/>'),
     "bughunter": ("#E0584F", "#FF9E7A", '<ellipse cx="50" cy="56" rx="15" ry="20" stroke-width="4"/><g fill="none" stroke-width="7"><path d="M42 32 L35 22 M58 32 L65 22 M36 46 L23 38 M64 46 L77 38 M34 58 L20 58 M66 58 L80 58 M37 69 L25 78 M63 69 L75 78"/></g>'),
     "early": ("#2FB8A6", "#A5EBCB", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
+    "early-all": ("#E07A45", "#FFD08A", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
+    "early-rblx": ("#4F93D8", "#B5DCFF", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
+    "early-dc": ("#7F8CE0", "#C9CFFF", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
+    "early-sp": ("#3FA866", "#B8EFB4", '<path d="M50 23 L58 41 L77 43 L63 56 L67 75 L50 65 L33 75 L37 56 L23 43 L42 41 Z"/>'),
     "shakespeare": ("#B08A5E", "#F0DCB4", '<g fill="none" stroke-width="7"><path d="M57 68 A8 8 0 0 1 51 71 L31 71 L31 51 A8 8 0 0 1 33 45 L51 27 A17 17 0 0 1 75 51 Z" fill="#121214"/><path d="M31 71 L22 80"/><path d="M66 36 L36 66 M64 55 L48 55" stroke="#E2C99A" stroke-width="5"/></g>'),
     "booster": ("#AEBBD0", "#F4F7FC", '<path d="M35 31 L65 31 L79 47 L50 77 L21 47 Z"/>'),
 }
