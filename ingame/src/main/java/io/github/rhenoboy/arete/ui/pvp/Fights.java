@@ -38,6 +38,11 @@ public final class Fights {
     private static final List<Gone> CRYSTALS = new ArrayList<>();
     private static final Map<Identifier, Integer> COOLDOWNS = new HashMap<>();
 
+    /** Your hits in a row, until someone hits you or you stop. */
+    private static final long COMBO = 3000;
+    private static int combo;
+    private static long comboAt;
+
     private Fights() {
     }
 
@@ -62,6 +67,7 @@ public final class Fights {
 
     /** Forgets what is too old to matter. */
     public static void tick() {
+        Sight.tick();
         long now = System.currentTimeMillis();
         SWINGS.values().removeIf(swing -> now - swing.time > ANSWER);
         HURT.values().removeIf(time -> now - time > KILL);
@@ -70,6 +76,9 @@ public final class Fights {
 
     public static void hurt(Entity entity, DamageSource source) {
         var me = Minecraft.getInstance().player;
+        if (entity == me && source.getEntity() != null && source.getEntity() != me) {
+            combo = 0;
+        }
         if (me == null || entity == me || !(entity instanceof LivingEntity)) {
             return;
         }
@@ -81,6 +90,11 @@ public final class Fights {
             HURT.put(entity.getId(), System.currentTimeMillis());
         }
         if (mine) {
+            // One swing of a sword can hurt more of them, and is still one hit
+            if (swing != null || source.getDirectEntity() instanceof Projectile) {
+                combo = combo() + 1;
+                comboAt = System.currentTimeMillis();
+            }
             (swing != null && swing.crit && Burst.CRIT.mine().on ? Burst.CRIT : Burst.HIT).on(entity);
         }
     }
@@ -91,6 +105,26 @@ public final class Fights {
         } else if (event == EntityEvent.DEATH && HURT.remove(entity.getId()) != null) {
             Burst.KILL.on(entity);
         }
+    }
+
+    public static int combo() {
+        return System.currentTimeMillis() - comboAt < COMBO ? combo : 0;
+    }
+
+    /** From 1 to 0: how long the combo still counts. */
+    static float comboLeft() {
+        return Math.clamp(1 - (System.currentTimeMillis() - comboAt) / (float) COMBO, 0, 1);
+    }
+
+    /** From 1 to 0, right after a hit. */
+    static float comboNew() {
+        return Math.clamp(1 - (System.currentTimeMillis() - comboAt) / 220f, 0, 1);
+    }
+
+    /** Whether Minecraft's own stars stay away from someone you hit. */
+    public static boolean clean(Entity entity, boolean crit) {
+        var effect = (crit ? Burst.CRIT : Burst.HIT).mine();
+        return effect.on && effect.clean && (SWINGS.containsKey(entity.getId()) || HURT.containsKey(entity.getId()));
     }
 
     /** Says whether Minecraft's own cloud has to stay away. */
@@ -109,6 +143,10 @@ public final class Fights {
 
     /** How long a cooldown is from start to end, in ticks. An axe takes a shield away for 5 seconds. */
     static int cooldown(Identifier group) {
-        return COOLDOWNS.getOrDefault(group, 100);
+        return lasts(group, 100);
+    }
+
+    static int lasts(Identifier group, int otherwise) {
+        return COOLDOWNS.getOrDefault(group, otherwise);
     }
 }

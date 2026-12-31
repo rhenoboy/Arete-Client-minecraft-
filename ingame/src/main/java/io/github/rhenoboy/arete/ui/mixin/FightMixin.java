@@ -50,6 +50,12 @@ abstract class FightMixin {
         return !(effect.on && effect.clean);
     }
 
+    @WrapWithCondition(method = "handleAnimate", at = @At(value = "INVOKE", target =
+        "Lnet/minecraft/client/particle/ParticleEngine;createTrackingEmitter(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/particles/ParticleOptions;)V"))
+    private boolean arete$stars(ParticleEngine engine, Entity entity, ParticleOptions particle) {
+        return !Fights.clean(entity, particle == net.minecraft.core.particles.ParticleTypes.CRIT);
+    }
+
     @Inject(method = "handleItemCooldown", at = @At("TAIL"))
     private void arete$cooldown(ClientboundCooldownPacket packet, CallbackInfo info) {
         Fights.cooldown(packet.cooldownGroup(), packet.duration());

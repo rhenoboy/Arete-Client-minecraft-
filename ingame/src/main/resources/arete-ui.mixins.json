@@ -25,7 +25,10 @@
     "ScreenMixin",
     "SelectionListMixin",
     "SetScreenMixin",
-    "TabButtonMixin"
+    "TabButtonMixin",
+    "OverlayTextureMixin",
+    "OwnCritMixin",
+    "ScreenEffectMixin"
   ],
   "injectors": {
     "defaultRequire": 1

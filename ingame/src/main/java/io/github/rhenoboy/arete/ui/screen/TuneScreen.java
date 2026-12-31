@@ -73,11 +73,15 @@ public class TuneScreen extends Screen {
         if (this.burst != null) {
             Pvp.Effect mine = this.burst.mine();
             this.choice("shape", "arete.shape.", Burst.Shape.values(), () -> mine.shape, value -> mine.shape = value);
-            this.inks(() -> mine.ink, value -> mine.ink = value);
+            this.inks("color", () -> mine.ink, value -> mine.ink = value);
+            this.inks("second", () -> mine.second, value -> mine.second = value);
             this.slider("amount", mine.amount, 0.25f, 2, 0.05f, true, value -> mine.amount = value);
             this.slider("size", mine.size, 0.5f, 2, 0.05f, true, value -> mine.size = value);
             this.toggle("ring", () -> mine.ring, () -> mine.ring ^= true);
-            if (this.burst == Burst.TOTEM || this.burst == Burst.CRYSTAL) {
+            if (this.burst.cuts()) {
+                this.toggle("slash", () -> mine.slash, () -> mine.slash ^= true);
+            }
+            if (this.burst != Burst.KILL) {
                 this.toggle("clean", () -> mine.clean, () -> mine.clean ^= true);
             }
             this.choice("sound", "arete.tone.", Burst.Tone.values(), () -> mine.tone, value -> {
@@ -87,13 +91,23 @@ public class TuneScreen extends Screen {
         } else if (this.entry.card.equals("crosshair")) {
             Pvp.Cross mine = Pvp.get().cross;
             this.choice("shape", "arete.shape.", Crosshair.Shape.values(), () -> mine.shape, value -> mine.shape = value);
-            this.inks(() -> mine.ink, value -> mine.ink = value);
+            this.inks("color", () -> mine.ink, value -> mine.ink = value);
             this.slider("length", mine.length, 1, 24, 1, false, value -> mine.length = value);
             this.slider("gap", mine.gap, 0, 16, 1, false, value -> mine.gap = value);
             this.slider("thick", mine.thick, 1, 8, 0.5f, false, value -> mine.thick = value);
             this.toggle("dot", () -> mine.dot, () -> mine.dot ^= true);
             this.toggle("round", () -> mine.round, () -> mine.round ^= true);
             this.toggle("edge", () -> mine.edge, () -> mine.edge ^= true);
+        } else if (this.entry.card.equals("hurt")) {
+            Pvp.Hurt mine = Pvp.get().hurt;
+            this.inks("color", () -> mine.ink, value -> mine.ink = value);
+            this.slider("strength", mine.strength, 0.1f, 0.95f, 0.05f, true, value -> mine.strength = value);
+        } else if (this.entry.card.equals("fire")) {
+            Pvp.Fire mine = Pvp.get().fire;
+            this.slider("height", mine.height, 0.2f, 1, 0.05f, true, value -> mine.height = value);
+        } else if (this.entry.card.equals("pop")) {
+            Pvp.Pop mine = Pvp.get().pop;
+            this.slider("size", mine.size, 0, 1, 0.05f, true, value -> mine.size = value);
         } else {
             Pvp.Hands mine = Pvp.get().hands;
             this.slider("weapons", mine.weapons, 0.3f, 1.2f, 0.05f, true, value -> mine.weapons = value);
@@ -114,10 +128,10 @@ public class TuneScreen extends Screen {
         this.row += 50;
     }
 
-    private void inks(IntSupplier now, IntConsumer change) {
+    private void inks(String word, IntSupplier now, IntConsumer change) {
         float step = 27;
         for (int i = 0; i < Pvp.INKS.length; i++) {
-            this.addRenderableWidget(new Dot(i, now, change)
+            this.addRenderableWidget(new Dot(word, i, now, change)
                 .place(EDGE + WIDE - IN - 24 - (Pvp.INKS.length - 1 - i) * step, 84 + this.row, 24, 24));
         }
         this.row += 40;
@@ -158,6 +172,10 @@ public class TuneScreen extends Screen {
                     this.burst.preview(canvas, middle, canvas.height / 2, 2.6f);
                 } else if (this.entry.card.equals("crosshair")) {
                     Crosshair.draw(canvas, middle, canvas.height / 2, 2);
+                } else if (!this.entry.card.equals("hands")) {
+                    try (Canvas big = canvas.zoomed(middle, canvas.height / 2, 2.6f)) {
+                        Pvp.draw(big, this.entry.card);
+                    }
                 } else {
                     canvas.text(Words.get("arete.tune.world"), middle, canvas.height / 2, 20, Letters.SEMI, Look.TEXT, Canvas.Align.CENTER);
                 }
@@ -177,7 +195,7 @@ public class TuneScreen extends Screen {
             canvas.text(this.entry.name, EDGE + IN, this.top + 42, 24, Letters.WIDE, Look.TEXT, Canvas.Align.LEFT);
             for (var child : this.children()) {
                 if (child instanceof Dot dot && dot.number == 0) {
-                    canvas.text(Words.get("arete.tune.color"), EDGE + IN, dot.top + 12, 14, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
+                    canvas.text(dot.getMessage().getString(), EDGE + IN, dot.top + 12, 14, Letters.SEMI, Look.TEXT, Canvas.Align.LEFT);
                 }
             }
         }
@@ -228,8 +246,8 @@ public class TuneScreen extends Screen {
         private final int number;
         private final IntSupplier now;
 
-        Dot(int number, IntSupplier now, IntConsumer change) {
-            super(Style.BARE, null, Words.of("arete.tune.color"), () -> false, () -> {
+        Dot(String word, int number, IntSupplier now, IntConsumer change) {
+            super(Style.BARE, null, Words.of("arete.tune." + word), () -> false, () -> {
                 change.accept(number);
                 AreteUi.SETTINGS.save();
             });

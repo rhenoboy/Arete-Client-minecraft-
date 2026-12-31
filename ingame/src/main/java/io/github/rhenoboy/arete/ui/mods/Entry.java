@@ -76,7 +76,8 @@ public abstract class Entry {
         private final Runnable flip;
 
         /** The cards of the PvP modules, also in a group of their own. */
-        private static final Set<String> PVP = Set.of("shield", "totems", "crosshair", "hands");
+        private static final Set<String> PVP = Set.of("shield", "totems", "combo", "cooldowns", "supplies", "crosshair", "hands",
+            "hurt", "fire", "pop");
 
         private Own(String card, HudPart part, BooleanSupplier on, Runnable flip) {
             super("arete/" + card, Words.get("arete.card." + card), part != null ? Kind.SCREEN : Kind.LOOK);
@@ -138,6 +139,9 @@ public abstract class Entry {
         }
         all.add(new Own("crosshair", null, () -> pvp.cross.on, () -> pvp.cross.on ^= true));
         all.add(new Own("hands", null, () -> pvp.hands.on, () -> pvp.hands.on ^= true));
+        all.add(new Own("hurt", null, () -> pvp.hurt.on, () -> pvp.hurt.on ^= true));
+        all.add(new Own("fire", null, () -> pvp.fire.on, () -> pvp.fire.on ^= true));
+        all.add(new Own("pop", null, () -> pvp.pop.on, () -> pvp.pop.on ^= true));
         all.addAll(Installed.list());
         if (Social.exists()) {
             all.add(new Own("friends", null, () -> settings.friends, () -> settings.friends ^= true));

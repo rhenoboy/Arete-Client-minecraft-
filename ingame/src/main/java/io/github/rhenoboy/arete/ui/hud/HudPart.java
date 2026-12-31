@@ -8,6 +8,8 @@ import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.screen.AretePauseScreen;
 import io.github.rhenoboy.arete.ui.party.PartyPart;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.pvp.Bag;
+import io.github.rhenoboy.arete.ui.pvp.Fights;
 import io.github.rhenoboy.arete.ui.pvp.Shield;
 import java.util.Locale;
 import net.minecraft.client.KeyMapping;
@@ -113,6 +115,40 @@ public enum HudPart {
             int color = count == 0 ? Shield.RED : this.ink();
             canvas.icon("totem", x + 27, y + this.height / 2, 21, color);
             this.write(canvas, String.valueOf(count), x + 46, y + this.height / 2, 18, color, Canvas.Align.LEFT);
+        }
+    },
+    COMBO(0.5f, 0.6f, 134, 42) {
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            Bag.drawCombo(canvas, this.width, this.height, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            // One hit is not a combo yet
+            return Fights.combo() < 2;
+        }
+    },
+    COOLDOWNS(0.64f, 0.5f, 134, 36) {
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            Bag.drawWaits(canvas, this.width, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            return Bag.noWaits();
+        }
+    },
+    SUPPLIES(0.5f, 0.79f, 316, 36) {
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            Bag.drawSupplies(canvas, this.width, this.height, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            return Bag.noSupplies();
         }
     };
 

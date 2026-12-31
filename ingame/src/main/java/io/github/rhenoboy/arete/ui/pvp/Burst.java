@@ -15,17 +15,17 @@ import net.minecraft.world.phys.Vec3;
 
 /** The effects of a fight. The same flight is used in the world and on the cards. */
 public enum Burst {
-    HIT(20, 0.62f) {
+    HIT(24, 0.62f) {
         @Override
         Flight fly(Random random) {
             Vec3 way = way(random);
             double speed = 0.12 + 0.16 * random.nextDouble();
-            return new Flight(way.scale(0.25), way.scale(speed).add(0, 0.03, 0), 7 + random.nextInt(6), 0.13f + 0.1f * random.nextFloat(), 0.35f, 0.86f);
+            return new Flight(way.scale(0.25), way.scale(speed).add(0, 0.03, 0), 8 + random.nextInt(6), 0.15f + 0.11f * random.nextFloat(), 0.35f, 0.86f);
         }
 
         @Override
         Effect first() {
-            return new Effect(Shape.SPARKS, 1, false);
+            return new Effect(Shape.SPARKS, 1, 2, false).cut();
         }
     },
     CRIT(26, 0.9f) {
@@ -39,7 +39,7 @@ public enum Burst {
 
         @Override
         Effect first() {
-            return new Effect(Shape.STARS, 3, true);
+            return new Effect(Shape.STARS, 3, 1, true).cut();
         }
     },
     KILL(60, 1.5f) {
@@ -54,7 +54,7 @@ public enum Burst {
 
         @Override
         Effect first() {
-            return new Effect(Shape.SPARKS, 5, true);
+            return new Effect(Shape.SPARKS, 5, 4, true);
         }
     },
     TOTEM(80, 1.6f) {
@@ -68,7 +68,7 @@ public enum Burst {
 
         @Override
         Effect first() {
-            return new Effect(Shape.STARS, 1, true);
+            return new Effect(Shape.STARS, 1, 8, true);
         }
     },
     CRYSTAL(90, 4.5f) {
@@ -82,12 +82,12 @@ public enum Burst {
 
         @Override
         Effect first() {
-            return new Effect(Shape.SHARDS, 4, true);
+            return new Effect(Shape.SHARDS, 4, 5, true);
         }
     };
 
     public enum Shape {
-        SPARKS("spark"), SHARDS("shard"), STARS("star"), HEARTS("heart"), BUBBLES("bubble");
+        SPARKS("spark"), SHARDS("shard"), STARS("star"), HEARTS("heart"), BUBBLES("bubble"), BOLTS("bolt"), PETALS("petal"), PIXELS("pixel");
 
         final String file;
 
@@ -134,8 +134,19 @@ public enum Burst {
         return Pvp.get().effect(this);
     }
 
+    /** Whether this one can have a cut of light. */
+    public boolean cuts() {
+        return this == HIT || this == CRIT;
+    }
+
     public String card() {
         return "pvp_" + this.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** How a cut lies: never flat, to the left or to the right. */
+    private static float tilt(Random random) {
+        float tilt = 0.45f + 0.5f * random.nextFloat();
+        return random.nextBoolean() ? tilt : -tilt;
     }
 
     /** In any direction, evenly spread. */
@@ -156,7 +167,13 @@ public enum Burst {
     public void on(Entity entity) {
         var mc = Minecraft.getInstance();
         boolean self = entity == mc.player && mc.options.getCameraType().isFirstPerson();
-        this.at(entity.position().add(0, entity.getBbHeight() * 0.55, 0), self ? 0.9f : 0);
+        Vec3 middle = entity.position().add(0, entity.getBbHeight() * 0.55, 0);
+        if (this.cuts() && mc.player != null) {
+            // On the side that you hit, or it would start inside the body
+            Vec3 way = mc.player.getEyePosition().subtract(middle).multiply(1, 0, 1).normalize();
+            middle = middle.add(way.scale(entity.getBbWidth() * 0.7));
+        }
+        this.at(middle, self ? 0.9f : 0);
     }
 
     public void at(Vec3 middle) {
@@ -177,7 +194,15 @@ public enum Burst {
         for (int i = 0; i < count; i++) {
             Flight flight = this.fly(random);
             Vec3 from = flight.from.add(flight.speed.normalize().scale(free));
-            mc.particleEngine.add(new Spark(mc.level, middle.add(from), flight, sprite, effect.color(), effect.size));
+            mc.particleEngine.add(new Spark(mc.level, middle.add(from), flight, sprite, effect.colorOf(i), effect.size));
+        }
+        if (effect.slash && this.cuts()) {
+            var cut = atlas.getSprite(picture("slash", false));
+            float turn = tilt(random);
+            for (int i = 0; i < (this == CRIT ? 2 : 1); i++) {
+                mc.particleEngine.add(new Spark.Slash(mc.level, middle, cut, i == 0 ? effect.color() : effect.colorOf(1),
+                    this.reach * 1.15f * effect.size, i == 0 ? turn : -turn, i == 0));
+            }
         }
         if (effect.ring) {
             // The one of a crystal lies just above the ground, where the crystal stood
@@ -229,7 +254,15 @@ public enum Burst {
             float atX = (float) (flight.from.x + flight.speed.x * way) * block;
             float atY = (float) (flight.from.y + flight.speed.y * way - 0.02 * flight.weight * t * way) * block;
             float size = 2 * flight.size * effect.size * Spark.shrunk(part) * Math.max(block, 34 * zoom);
-            canvas.tinted(picture, 64, x + atX - size / 2, y - atY - size / 2, size, size, Spark.color(effect.color(), part));
+            canvas.tinted(picture, 64, x + atX - size / 2, y - atY - size / 2, size, size, Spark.color(effect.colorOf(i), part));
+        }
+        if (effect.slash && this.cuts() && t < Spark.Slash.LIFE) {
+            float part = t / Spark.Slash.LIFE, turn = tilt(random);
+            for (int i = 0; i < (this == CRIT ? 2 : 1); i++) {
+                float wide = 2 * this.reach * 1.15f * effect.size * block * Spark.Slash.grown(part);
+                canvas.spun(picture("slash", true), 128, x, y, wide, -Spark.Slash.turn(i == 0 ? turn : -turn, i == 0, part),
+                    Spark.color(effect.colorOf(i), part));
+            }
         }
     }
 }

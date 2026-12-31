@@ -115,4 +115,40 @@ class Spark extends SingleQuadParticle {
             return this.flat ? FLAT : super.getFacingCameraMode();
         }
     }
+
+    /** A cut of light that swings around the middle, towards you. */
+    static final class Slash extends Spark {
+        static final int LIFE = 7;
+        private final float lies;
+        private final boolean right;
+
+        Slash(ClientLevel level, Vec3 at, TextureAtlasSprite sprite, int ink, float reach, float lies, boolean right) {
+            super(level, at, new Burst.Flight(Vec3.ZERO, Vec3.ZERO, LIFE, reach, 0, 1), sprite, ink, 1);
+            this.lies = lies;
+            this.right = right;
+            this.oRoll = this.roll = turn(lies, right, 0);
+        }
+
+        static float grown(float part) {
+            return 0.8f + 0.35f * Ring.grown(part);
+        }
+
+        /** Most of the way at the start, like a real swing. */
+        static float turn(float lies, boolean right, float part) {
+            float way = 1.5f * Ring.grown(part) - 1;
+            return lies + (right ? -way : way);
+        }
+
+        @Override
+        float sizeNow(float part) {
+            return grown(part);
+        }
+
+        @Override
+        public void tick() {
+            super.tick();
+            this.oRoll = this.roll;
+            this.roll = turn(this.lies, this.right, Math.min(1, (float) this.age / this.lifetime));
+        }
+    }
 }
