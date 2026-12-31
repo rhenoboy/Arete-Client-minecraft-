@@ -1,7 +1,7 @@
 // A small stand-in for Discord's web API: just enough for these tests. Like the real one, it
 // signs what it sends, checks the bot's address, and refuses to let the bot hand out
 // permissions that it does not have.
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { createServer } from 'node:http';
 
 export const OWNER = '1000';
@@ -73,6 +73,15 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
   }
 
   async function answer(method, path, body, token, query) {
+    // A code for access works with the proof it was asked with
+    if (path === '/oauth2/token') {
+      const { token: access, proof } = world.codes?.[body.code] ?? {};
+      return access && createHash('sha256').update(body.code_verifier).digest('base64url') === proof ? [200, { access_token: access }] : [400, { error: 'invalid_grant' }];
+    }
+    if (path === '/oauth2/token/revoke') {
+      world.givenBack = [...(world.givenBack ?? []), body.token];
+      return [200, {}];
+    }
     // Whose access this is, and which application got it
     if (path === '/oauth2/@me') {
       const [who, application = '1588235357701542061'] = world.access?.[token.replace('Bearer ', '')] ?? [];
@@ -305,7 +314,8 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       const form = await new Response(Buffer.concat(chunks), { headers: { 'content-type': type } }).formData();
       body = JSON.parse(form.get('payload_json'));
       for (const file of [...form.values()].slice(1)) world.uploads.push({ to: request.url.split('/')[2], name: file.name, bytes: Buffer.from(await file.arrayBuffer()) });
-    } else if (chunks.length) body = JSON.parse(Buffer.concat(chunks).toString());
+    } else if (type.startsWith('application/x-www-form-urlencoded')) body = Object.fromEntries(new URLSearchParams(Buffer.concat(chunks).toString()));
+    else if (chunks.length) body = JSON.parse(Buffer.concat(chunks).toString());
     const query = new URL(request.url, 'http://x').searchParams;
     const path = request.url.split('?')[0];
     world.requests.push(`${request.method} ${path}`);

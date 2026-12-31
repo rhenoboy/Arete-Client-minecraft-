@@ -3,6 +3,7 @@ import { Discord, isFromDiscord, ownerOf } from './discord.js';
 import { judge, think } from './ask.js';
 import { askForMercy, earlyAnswer, earlyPage } from './early.js';
 import { panel } from './panel.js';
+import { comeBack, fromPage, signIn } from './panel-web.js';
 import { peek, peeks } from './peeks.js';
 import { share, shareAnswer } from './shared.js';
 import { filesFrom } from './files.js';
@@ -405,12 +406,12 @@ async function early(request, env) {
   }
 }
 
-// The panel for the team in the app Arete Panel
-async function team(request, env) {
+// The panel for the team, in the app Arete Panel and as a page
+async function team(request, env, how = panel) {
   const discord = new Discord(env);
   try {
     const app = await loadApp(discord);
-    return await panel(request, { discord, app, files: filesFrom(env), origin: origin(app), live: (path, body) => askLive(env, path, body) });
+    return await how(request, { discord, app, files: filesFrom(env), origin: origin(app), live: (path, body) => askLive(env, path, body) });
   } catch (error) {
     console.error(`Panel: ${error.message}`);
     return Response.json({ error: 'That did not work. Try again in a moment.' }, { status: 502 });
@@ -424,6 +425,9 @@ export default {
     if (pathname.startsWith('/early/') && env.DISCORD_TOKEN?.trim()) return early(request, env);
     if (pathname.startsWith('/ideas/') && request.method === 'GET') return ideas(new URL(request.url), env);
     if (pathname === '/panel' && request.method === 'POST' && env.DISCORD_TOKEN?.trim()) return team(request, env);
+    if (pathname === '/panel/do' && request.method === 'POST' && env.DISCORD_TOKEN?.trim()) return team(request, env, fromPage);
+    if (pathname === '/panel/back' && request.method === 'GET' && env.DISCORD_TOKEN?.trim()) return team(request, env, comeBack);
+    if (pathname === '/panel/sign-in' && request.method === 'GET') return signIn(request);
     if (pathname === '/' && request.method === 'GET') return connect(request, env);
     return new Response('Not found', { status: 404 });
   },

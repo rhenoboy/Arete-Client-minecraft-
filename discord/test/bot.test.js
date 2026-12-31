@@ -1418,3 +1418,43 @@ test('news, tickets, locking and pausing work from Arete Panel', async () => {
   assert.equal((await helper('pause', { on: false })).paused, false);
   assert.deepEqual(world.refused, []);
 });
+
+test('the panel as a page keeps its key away from scripts and other sites', async () => {
+  const { world, address } = await startPanel();
+  const cookies = (answer) => answer.headers.getSetCookie();
+  const asking = await fetch(`${address}/panel/sign-in`, { redirect: 'manual' });
+  const to = new URL(asking.headers.get('location'));
+  assert.equal(to.origin, 'https://discord.com');
+  assert.equal(to.searchParams.get('redirect_uri'), `${address}/panel/back`);
+  assert.match(cookies(asking)[0], /^__Host-arete-try=.*; Secure; HttpOnly; SameSite=Lax$/);
+  const mine = cookies(asking)[0].split(';')[0];
+  const state = to.searchParams.get('state');
+  const back = async (query, cookie = mine) => {
+    const answer = await fetch(`${address}/panel/back?${query}`, { redirect: 'manual', headers: { cookie } });
+    return { to: answer.headers.get('location'), key: cookies(answer).find((one) => one.startsWith('__Host-arete-panel=')) };
+  };
+  // A link that someone else made, and someone who said no
+  assert.deepEqual(await back('code=good-code&state=other'), { to: '/panel/?why=again', key: undefined });
+  assert.deepEqual(await back(`code=good-code&state=${state}`, ''), { to: '/panel/?why=again', key: undefined });
+  assert.deepEqual(await back(`error=access_denied&state=${state}`), { to: '/panel/?why=no', key: undefined });
+  assert.deepEqual(await back(`code=wrong-code&state=${state}`), { to: '/panel/?why=again', key: undefined });
+
+  world.codes = { 'good-code': { token: 'token-of-player', proof: to.searchParams.get('code_challenge') } };
+  assert.deepEqual(await back(`code=good-code&state=${state}`), { to: '/panel/?why=team', key: undefined });
+  world.codes['good-code'].token = 'token-of-helper';
+  const inside = await back(`code=good-code&state=${state}`);
+  assert.equal(inside.to, '/panel/');
+  assert.match(inside.key, /^__Host-arete-panel=[0-9a-f]{64}; Path=\/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict$/);
+  assert.deepEqual(world.givenBack, ['token-of-player', 'token-of-helper']);
+
+  const cookie = inside.key.split(';')[0];
+  const ask = (body, headers = { origin: address, cookie }) => fetch(`${address}/panel/do`, { method: 'POST', body: JSON.stringify(body), headers });
+  const look = await ask({ do: 'look' });
+  assert.deepEqual([look.status, (await look.json()).me.id], [200, HELPER]);
+  for (const origin of ['https://evil.example', undefined]) assert.equal((await ask({ do: 'look' }, { cookie, ...(origin ? { origin } : {}) })).status, 403);
+  assert.equal((await ask({ do: 'look' }, { origin: address })).status, 401);
+  assert.equal((await ask({ do: 'enter', token: 'token-of-owner' })).status, 400);
+  assert.equal((await ask({ do: 'ban', id: PLAYER })).status, 403);
+  assert.match(cookies(await ask({ do: 'leave' }))[0], /^__Host-arete-panel=; Path=\/; Max-Age=0/);
+  assert.equal((await ask({ do: 'look' })).status, 401);
+});
