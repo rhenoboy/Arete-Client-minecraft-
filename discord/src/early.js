@@ -1,7 +1,7 @@
 // Early access: whoever gets the role hears it in a DM and can download the newest version, only with a link of their own.
 // The files are in the live connection's database (builds.js), so they are never on GitHub.
 import {
-  COLORS, EARLY, GOLD, GREY, button, link, message, row, text,
+  COLORS, EARLY, EARLY_ALL, GOLD, GREY, button, link, message, row, text,
 } from './layout.js';
 import { fetchReleases, releaseMessage } from './releases.js';
 import { findChannels, sameName } from './setup.js';
@@ -37,12 +37,12 @@ export async function mayDownload(discord, { guildId, userId, app }) {
   const guild = await discord.get(`/guilds/${guildId}`);
   if (guild.owner_id !== ownerOf(app)) return false;
   if (userId === guild.owner_id) return true;
-  const role = guild.roles.find((r) => sameName(r.name, EARLY));
+  const allowed = guild.roles.filter((r) => [EARLY, EARLY_ALL].some((name) => sameName(r.name, name))).map((r) => r.id);
   const member = await discord.get(`/guilds/${guildId}/members/${userId}`).catch((error) => {
     if (error.status === 404) return null;
     throw error;
   });
-  return Boolean(role && member?.roles.includes(role.id));
+  return Boolean(member?.roles.some((id) => allowed.includes(id)));
 }
 
 /** The answer to the button and to /early-access. */
@@ -55,7 +55,7 @@ export async function earlyAnswer(discord, { inServer, ...more }) {
 
 async function newest(discord, { env, guildId, userId, app, live, origin, out }) {
   const no = (words) => ({ body: message(COLORS.gold, text(words)) });
-  if (!await mayDownload(discord, { guildId, userId, app })) return no(`**Only for early access**\nYou need the role ${EARLY} for this. Only the team gives it.`);
+  if (!await mayDownload(discord, { guildId, userId, app })) return no(`**Only for early access**\nYou need the role ${EARLY} or ${EARLY_ALL} for this. Only the team gives it.`);
   const state = await live('/early', {});
   if (!state) return no('**That did not work**\nI can\'t reach the file now. Try again in a few minutes.');
   const { build } = state;

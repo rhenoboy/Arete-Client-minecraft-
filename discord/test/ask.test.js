@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answerCard, clean, think } from '../src/ask.js';
-import { LAUNCH, WEBSITE } from '../src/layout.js';
+import { KNOWLEDGE } from '../src/knowledge.js';
+import { CATEGORIES, LAUNCH, WEBSITE } from '../src/layout.js';
 
 const ai = (answer) => ({ asked: [], async run(model, body) {
   this.asked.push(body);
@@ -29,4 +30,11 @@ test('it says when the free amount is used up, and other errors stay errors', as
   assert.deepEqual(await think(ai(new Error('4006: you have used up your daily free allocation of 10,000 neurons')), { question: 'a', out: true }), { full: true });
   await assert.rejects(think(ai(new Error('3040: no capacity')), { question: 'a', out: true }), /3040/);
   await assert.rejects(think(ai(''), { question: 'a', out: true }), /No answer/);
+});
+
+test('every channel that the helper talks about is there', () => {
+  const names = CATEGORIES.flatMap((c) => c.channels).map((c) => c.name.split('・')[1]);
+  const said = [...new Set(KNOWLEDGE.match(/#[a-z][a-z-]*/g))].map((name) => name.slice(1).replace(/-$/, ''));
+  assert.ok(said.length > 10);
+  assert.deepEqual(said.filter((name) => !names.includes(name)), []);
 });

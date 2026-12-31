@@ -27,10 +27,18 @@ afterEach(() => {
   open = [];
 });
 
+// What the live connection remembers of the first messages in the channels
+function panels(env, { ready = {} }) {
+  env.ready ??= new Map();
+  for (const [id, print] of Object.entries(ready)) env.ready.set(id, { print, at: Date.now() });
+  return Response.json({ known: Object.fromEntries(env.ready) });
+}
+
 // The memory of the live connection: what the bot made before
 function remember(env) {
   const made = {};
   env.LIVE = { idFromName: () => 'x', get: () => ({ fetch: async (url, { body } = {}) => {
+    if (url.endsWith('/panels')) return panels(env, JSON.parse(body));
     if (!url.endsWith('/made')) return Response.json({ connected: false, lostFor: 0 });
     const { name, done } = JSON.parse(body);
     if (done) made[name] = true;
@@ -48,6 +56,7 @@ async function start({ permissions = BOT_PERMISSIONS, token = 'good', out = true
   const env = {
     OUT: out, DISCORD_TOKEN: token, DISCORD_API: discord.url, GITHUB_API: discord.url, GITHUB_WEB: discord.url,
     ASSETS: { fetch: async (url) => new Response(readFileSync(new URL(`../public${new URL(url).pathname}`, import.meta.url))) },
+    LIVE: { idFromName: () => 'x', get: () => ({ fetch: async (url, { body } = {}) => (url.endsWith('/panels') ? panels(env, JSON.parse(body)) : new Response('')) }) },
   };
   const server = createServer(async (request, response) => {
     const chunks = [];
@@ -72,13 +81,9 @@ async function start({ permissions = BOT_PERMISSIONS, token = 'good', out = true
   return {
     discord, world, env, address, home, settle,
     tick: (minute = 0) => worker.scheduled({ scheduledTime: minute * 60_000 }, env),
-    // A whole server takes four runs, and the last one puts the numbers in
+    // A whole server takes a few runs, and the last one puts the numbers in
     build: async () => {
-      await worker.scheduled({}, env);
-      await worker.scheduled({}, env);
-      await worker.scheduled({}, env);
-      await worker.scheduled({}, env);
-      await worker.scheduled({}, env);
+      for (let run = 0; run < 14; run++) await worker.scheduled({}, env);
     },
     press: async (...args) => {
       const first = await discord.press(...args);
@@ -115,18 +120,18 @@ test('a wrong or missing token is explained', async () => {
 
 test('an empty server is built by itself, and no run costs more than the free plan allows', async () => {
   const { world, tick, channel, role, address, panel } = await start();
-  for (let run = 0; run < 4; run++) {
+  for (let run = 0; run < 8; run++) {
     world.requests.length = 0;
     await tick();
     assert.ok(world.requests.length <= 48, `${world.requests.length} requests`);
   }
   assert.deepEqual(world.refused, []);
-  assert.deepEqual(world.channels.map((c) => c.name), NAMES);
+  assert.deepEqual(world.channels.map((c) => c.name), [NAMES[0], ...NUMBERS, ...NAMES.slice(4)]);
   assert.equal(world.rules.length, 5);
   assert.equal(world.guild.verification_level, 2);
   assert.ok(world.app.flags & (1 << 19) && world.app.flags & (1 << 13) && world.app.flags & (1 << 23));
   assert.match(world.guild.banner, /^data:image\/jpeg;base64,\/9j/);
-  assert.equal(world.guild.system_channel_id, channel('general').id);
+  assert.equal(world.guild.system_channel_id, channel('new-members').id);
   assert.equal(world.guild.system_channel_flags & 1, 1);
   assert.equal(BigInt(role('@everyone').permissions) & P.MentionEveryone, 0n);
   assert.deepEqual(world.members[OWNER], [role('Founder').id]);
@@ -139,11 +144,11 @@ test('an empty server is built by itself, and no run costs more than the free pl
   assert.ok(denied('help') & P.SendMessages);
   assert.ok(denied('team-chat') & P.ViewChannel);
   assert.ok(denied('bot-log') & P.ViewChannel);
-  assert.equal(denied('general'), 0n);
+  assert.equal(denied('mc-chat'), 0n);
   assert.equal(world.messages.length, Object.keys(PANELS).length);
   for (const key of Object.keys(PANELS)) {
     const url = panel(key).components[0].components[0].items[0].media.url;
-    assert.equal(url, `${address}/banner-${key}.gif?look=${LOOK}`);
+    assert.match(url, new RegExp(`^${address}/banner-${key}\\.gif\\?look=\\d+$`));
     assert.ok(existsSync(new URL(`../public/banner-${key}.gif`, import.meta.url)));
   }
   assert.ok(role('Founder').colors.secondary_color);
@@ -153,8 +158,8 @@ test('an empty server is built by itself, and no run costs more than the free pl
 test('a finished server is left alone, and /setup adds nothing twice', async () => {
   const { world, tick, build, command, channel } = await start();
   await build();
-  channel('general').name = 'general🔥';
-  channel('screenshots').name = 'Screenshots';
+  channel('mc-chat').name = 'mc-chat🔥';
+  channel('mc-mods').name = 'MC mods';
   const count = () => [world.channels.length, world.roles.length, world.messages.length, world.rules.length];
   const before = count();
   world.requests.length = 0;
@@ -163,15 +168,15 @@ test('a finished server is left alone, and /setup adds nothing twice', async () 
   assert.match(await command('setup', OWNER), /already in place[\s\S]*ready/);
   assert.deepEqual(count(), before);
   assert.ok(!world.requests.some((r) => r.startsWith('DELETE')));
-  assert.ok(world.channels.some((c) => c.name === 'general🔥'), 'a name that rheno chose stays');
+  assert.ok(world.channels.some((c) => c.name === 'mc-chat🔥'), 'a name that rheno chose stays');
 });
 
 test('a server with the first look gets the new one, and keeps its channels', async () => {
-  const { world, tick, build, channel, role, panel } = await start();
+  const { world, env, tick, build, channel, role, panel } = await start();
   await build();
   // Back to how the first version left it
   const added = ['rules', 'pings', 'is-it-safe'];
-  world.channels = world.channels.filter((c) => !added.includes(plain(c.name)) && !NUMBERS.includes(c.name));
+  world.channels = world.channels.filter((c) => !added.includes(plain(c.name)) && !NUMBERS.includes(c.name) && !/soon/i.test(c.name));
   for (const c of world.channels) c.name = c.name.replace(/^[^\w]+/, '').replace(/^welcome$/, 'start-here');
   channel('bot-log').topic = 'What the spam filter stopped.';
   role('Founder').colors = { primary_color: 0xf4b942 };
@@ -180,8 +185,9 @@ test('a server with the first look gets the new one, and keeps its channels', as
   world.messages = [old('70', before.start, 'ping:1'), old('71', channel('help').id, 'ticket-open:1')];
   world.channels.unshift({ id: '9', name: 'jk', type: 0 });
   world.emojis = [];
+  env.ready.clear();
 
-  for (let run = 0; run < 5; run++) {
+  for (let run = 0; run < 14; run++) {
     world.requests.length = 0;
     await tick();
     assert.ok(world.requests.length <= 48, `${world.requests.length} requests`);
@@ -190,7 +196,7 @@ test('a server with the first look gets the new one, and keeps its channels', as
   assert.deepEqual(world.refused, []);
   assert.equal(channel('welcome').id, before.start);
   for (const id of before.channels) assert.ok(world.channels.some((c) => c.id === id));
-  const names = [...NUMBERS, ...NAMES.slice(3)];
+  const names = [NAMES[0], ...NUMBERS, ...NAMES.slice(4)];
   assert.deepEqual(world.channels.filter((c) => c.id !== '9').sort((a, b) => a.position - b.position).map((c) => c.name), names);
   assert.equal(world.channels.find((c) => c.id === '9').name, 'jk');
   assert.equal(panel('welcome').id, '70');
@@ -201,6 +207,42 @@ test('a server with the first look gets the new one, and keeps its channels', as
   assert.doesNotMatch(JSON.stringify(world.messages), /undefined/);
 });
 
+test('the apps get their own categories, the old one becomes info, and the plans are told once', async () => {
+  const { world, env, build, tick, channel, role } = await start();
+  const made = remember(env);
+  const isNew = (c) => /\b(mc|rblx|dc|sp)\b|Arete Client/.test(c.name);
+  await build();
+  const info = world.channels.find((c) => c.type === 4 && c.name.endsWith('Info'));
+  world.channels = world.channels.filter((c) => !isNew(c));
+  info.name = '✨ Arete';
+  channel('bot-log').topic = 'Look 14.';
+  role('Early access MC').name = 'Early access';
+  const early = role('Early access').id;
+  await build();
+  assert.equal(role('Early access MC').id, early);
+  assert.equal(role('Early access'), undefined);
+  assert.equal(info.name, '📚 Info');
+  assert.deepEqual(world.channels.filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name), CATEGORIES.flatMap((c) => c.name ?? []));
+  assert.equal(channel('welcome').parent_id, info.id);
+  // The coming channels first had no sign of their own. They get it, and stay the same channels
+  const soon = world.channels.filter((c) => c.type !== 4 && c.name.startsWith('👀soon👀'));
+  for (const c of soon) c.name = c.name.replace(/👀soon👀[^・]*/u, '👀soon👀');
+  channel('bot-log').topic = 'Look 15.';
+  await build();
+  assert.equal(soon.find((c) => c.name.endsWith('rblx-releases')).name, '👀soon👀🚀・rblx-releases');
+  assert.ok(soon.every((c) => world.channels.includes(c) && !c.name.startsWith('👀soon👀・')));
+  assert.equal(world.channels.filter(isNew).length, 4 + 8 + 7 + 6 + 6);
+  assert.ok(world.channels.filter((c) => /rblx|dc\b|sp\b/i.test(c.name)).every((c) => /👀.?soon.?👀/i.test(c.name)));
+  const plans = () => world.messages.filter((m) => JSON.stringify(m.components).includes('getting bigger'));
+  await tick(4);
+  await tick(9);
+  assert.equal(plans().length, 1);
+  assert.equal(plans()[0].channel_id, channel('announcements').id);
+  assert.ok(made['plans of the new apps']);
+  assert.doesNotMatch(JSON.stringify(plans()), /undefined|null\//);
+  assert.deepEqual(world.refused, []);
+});
+
 test('the roles get their icons and their order, and what a person made stays', async () => {
   const { world, env, build, tick, role, channel } = await start();
   const made = remember(env);
@@ -208,7 +250,7 @@ test('the roles get their icons and their order, and what a person made stays', 
   await build();
   const bot = role('Arete Client');
   bot.tags = { bot_id: BOT };
-  const ours = ['Founder', 'Artist', 'Team', 'Official bot', 'Creator', 'Shakespeare', 'Bug hunter', 'Early access', 'Release pings', 'News pings'];
+  const ours = ['Founder', 'Artist', 'Team', 'Official bot', 'Creator', 'Shakespeare', 'Bug hunter', 'All early access', 'Early access MC', 'Early access RBLX', 'Early access DC', 'Early access SP', 'Release pings', 'News pings', 'MC pings', 'RBLX pings', 'DC pings', 'SP pings'];
   // As long as one of them is above the bot, it does not try
   const top = bot.position;
   const before = order();
@@ -220,18 +262,18 @@ test('the roles get their icons and their order, and what a person made stays', 
   await tick(1);
   assert.deepEqual(order(), ['Arete Client', ...ours, '@everyone']);
   assert.ok(world.roles.every((r) => !r.icon), 'not enough boosts');
-  for (const name of ['Artist', 'Creator', 'Bug hunter', 'Early access']) assert.equal(role(name).permissions, '0');
+  for (const name of ['Artist', 'Creator', 'Bug hunter', 'Early access MC']) assert.equal(role(name).permissions, '0');
 
   // The next look, in a server with more boosts and with roles of its own
   world.guild.features.push('ROLE_ICONS');
-  world.roles = world.roles.filter((r) => r.name !== 'Early access');
+  world.roles = world.roles.filter((r) => !['Early access MC', 'All early access'].includes(r.name));
   role('Artist').colors = { primary_color: 1 };
   world.roles.push({ id: '90', name: 'Friends', position: 4.5, permissions: '0' }, { id: '91', name: 'Server Booster', position: 0.7, permissions: '0', managed: true, tags: { bot_id: undefined, premium_subscriber: null }, colors: { primary_color: 0xf47fff } });
   bot.position += 2;
   const above = order().slice(0, order().indexOf('Friends')).length;
   channel('bot-log').topic = 'An older look';
   for (const name of Object.keys(made)) delete made[name];
-  for (let run = 0; run < 4; run++) await tick();
+  for (let run = 0; run < 10; run++) await tick();
   await tick(1);
   assert.deepEqual(world.refused, []);
   assert.deepEqual(order().filter((name) => ours.includes(name)), ours);
@@ -241,7 +283,7 @@ test('the roles get their icons and their order, and what a person made stays', 
   const chosen = order();
   await tick(6);
   assert.deepEqual(order(), chosen);
-  for (const name of ['Founder', 'Team', 'Official bot', 'Early access', 'Server Booster']) assert.ok(role(name).icon, name);
+  for (const name of ['Founder', 'Team', 'Official bot', 'Early access MC', 'All early access', 'Server Booster']) assert.ok(role(name).icon, name);
   assert.equal(role('Artist').colors.primary_color, 1);
   assert.equal(role('Artist').icon, undefined);
   assert.equal(role('Server Booster').colors.primary_color, 0xaebbd0);
@@ -287,7 +329,7 @@ test('an idea comes from a form, gets votes, and the team says how far it is', a
   const { world, env, build, press, channel, panel, discord, settle, role } = await start();
   await build();
   const { id } = channel('ideas');
-  assert.equal(buttons(panel('ideas')).length, 4);
+  assert.equal(buttons(panel('ideas')).length, 5);
   const form = await discord.press('idea-new:game', PLAYER, id);
   assert.ok(form.data.components.length <= 5 && form.data.components.every((c) => c.label.length <= 45 && (c.description ?? '').length <= 100));
   await discord.submit('idea-send:game', PLAYER, { title: 'More colors', what: 'Pick your own', how: 'Press one', why: 'It is mine', files: [] }, id);
@@ -354,9 +396,7 @@ test('a server that rheno filled is only changed by /setup', async () => {
   assert.match(await command('setup', PLAYER), /Only the owner/);
   assert.equal(world.channels.length, 1);
   assert.match(await command('setup', OWNER), /go on by myself/);
-  await tick();
-  await tick();
-  await tick();
+  for (let run = 0; run < 8; run++) await tick();
   assert.match(await command('setup', OWNER), /already in place[\s\S]*ready/);
   assert.equal(world.channels[0].name, 'my-own');
 });
@@ -366,9 +406,7 @@ test('a build that is cut off goes on in the next run', async () => {
   world.slowDown = 30;
   await tick();
   assert.equal(role('Founder'), undefined);
-  await tick();
-  await tick();
-  await tick();
+  for (let run = 0; run < 8; run++) await tick();
   assert.ok(role('Founder'));
   const names = world.channels.map((c) => c.name);
   assert.equal(new Set(names).size, names.length);
@@ -379,6 +417,32 @@ test('/setup says which permission is missing', async () => {
   const { world, command } = await start({ permissions: BOT_PERMISSIONS & ~P.ManageRoles });
   assert.match(await command('setup', OWNER), /ManageRoles/);
   assert.equal(world.channels.length, 0);
+});
+
+test('a new look only changes the messages that are different', async () => {
+  const { world, env, build, channel, panel } = await start();
+  await build();
+  const [id] = [channel('rules').id];
+  env.ready.set(id, { print: 1, at: 0 });
+  panel('rules').components = [{ type: 17, components: [{ type: 10, content: 'old banner-rules.gif /banner-rules.gif' }] }];
+  channel('bot-log').topic = 'Look 1.';
+  world.requests.length = 0;
+  await build();
+  const about = (method) => world.requests.filter((one) => one.startsWith(method) && /\/messages/.test(one));
+  assert.equal(about('PATCH').length, 1);
+  assert.equal(about('POST').length, 0);
+  assert.match(JSON.stringify(panel('rules')), /1\. /);
+  assert.match(channel('bot-log').topic, new RegExp(`Look ${LOOK}\\.`));
+});
+
+test('a build that is not possible does not stop the rest of the bot', async () => {
+  const { world, build, tick, channel } = await start();
+  await build();
+  channel('bot-log').topic = 'Look 1.';
+  world.roles.find((r) => r.name === 'Arete Client').permissions = String(BOT_PERMISSIONS & ~P.ManageRoles);
+  world.messages.push({ id: snowflake(1000), type: 0, channel_id: channel('dont-type-here').id, content: 'spam', author: { id: PLAYER }, timestamp: new Date().toISOString() });
+  await tick(1);
+  assert.ok(world.timeouts[PLAYER]);
 });
 
 test('ping buttons turn a role on and off', async () => {
@@ -502,7 +566,7 @@ test('without the live connection, the trap and raids are looked at every minute
     id: snowflake(1000, n), type, channel_id: place, content: 'spam', author: { id: who }, timestamp: new Date().toISOString(),
   });
   say(PLAYER, trap);
-  say(PLAYER, channel('general').id);
+  say(PLAYER, channel('mc-chat').id);
   say(HELPER, trap);
   say(OWNER, trap);
   await tick(1);
@@ -572,8 +636,10 @@ test('as long as Arete is not out, no release is posted, and an early post goes 
   channel('bot-log').topic = 'Look 3.';
   await build();
   await tick();
-  assert.equal(about().length, 1);
+  // The build looks at OUT in the layout, so after the launch an early post is not taken away any more
+  assert.equal(about().length, OUT ? 2 : 1);
   assert.match(JSON.stringify(about()[0].components), /banner-releases/);
+  world.messages = world.messages.filter((m) => m !== about()[1]);
   assert.match(await command('download', PLAYER), /not out yet/);
   // On the day itself, also a release of weeks ago is posted once
   env.OUT = true;
@@ -654,6 +720,12 @@ test('news is shown first, and then posted with or without a ping', async () => 
   await use('admin:news-post:ping', HELPER, { message });
   assert.deepEqual(posted().at(-1).allowed_mentions, { parse: [], roles: [role('News pings').id] });
   assert.match(logged(), /posted news/);
+  // Or about one app, for who follows that one
+  const app = await discord.submit('admin:news-preview', HELPER, { place: ['rblx'], title: 'Roblox', text: 'Hi', link: '' });
+  const ping = buttons(app.data).find((b) => b.label.includes('ping'));
+  await use(ping.custom_id, HELPER, { message: app.data });
+  assert.equal(world.messages.findLast((m) => JSON.stringify(m).includes('## Roblox')).channel_id, world.channels.find((c) => c.name.endsWith('rblx-news')).id);
+  assert.deepEqual(world.messages.findLast((m) => JSON.stringify(m).includes('## Roblox')).allowed_mentions, { parse: [], roles: [role('RBLX pings').id] });
   const wrong = await discord.submit('admin:news-preview', HELPER, { title: 'a', text: 'b', link: 'javascript:alert(1)' });
   assert.ok(!buttons(wrong.data).some((b) => b.style === 5));
 });
@@ -792,13 +864,13 @@ test('roles are given and taken, but nobody hands out more than they may', async
   const [team, bot] = [role('Team'), world.roles.find((r) => r.name === 'Arete Client')];
   bot.managed = true;
   team.position = 5;
-  bot.position = 10;
+  bot.position = 40;
   world.members[HELPER] = [team.id];
   const add = (id, name, position, permissions = '0') => world.roles.push({ id, name, position, permissions });
   add('81', 'Tester', 1);
   add('82', 'Admins', 2, '8');
   add('83', 'VIP', 7);
-  add('84', 'Boss', 12);
+  add('84', 'Boss', 42);
   const about = async (id, who = HELPER) => (await use('admin:roles-of', who, { values: [id] })).last;
   const give = (who, id, way, value) => use(`admin:role:${id}:${way}`, who, { values: [value] });
 
@@ -831,7 +903,7 @@ test('roles are given and taken, but nobody hands out more than they may', async
 
 test('cleaning up asks first, and keeps old, pinned and own messages', async () => {
   const { world, use, channel, logged } = await startAdmin();
-  const { id } = channel('screenshots');
+  const { id } = channel('mc-mods');
   const say = (age, n, extra) => world.messages.push({ id: snowflake(age, n), channel_id: id, author: { id: PLAYER }, ...extra });
   say(20 * 86_400_000, 1);
   say(5000, 2, { pinned: true });
@@ -846,7 +918,7 @@ test('cleaning up asks first, and keeps old, pinned and own messages', async () 
   assert.ok(world.messages.some((m) => m.channel_id === id && m.author.id === BOT));
   assert.match(logged(), /deleted 2 messages/);
   await use(`admin:slow:${id}:30`);
-  assert.equal(channel('screenshots').rate_limit_per_user, 30);
+  assert.equal(channel('mc-mods').rate_limit_per_user, 30);
 });
 
 test('the lock stops everyone but the team, and opens again', async () => {
@@ -854,17 +926,17 @@ test('the lock stops everyone but the team, and opens again', async () => {
   const of = (name, id) => channel(name).permission_overwrites.find((o) => o.id === id);
   const rules = JSON.stringify(channel('rules').permission_overwrites);
   assert.match((await use('admin:lock')).last, /admin:lock-now:on/);
-  assert.equal(of('general', GUILD), undefined);
+  assert.equal(of('mc-chat', GUILD), undefined);
   await use('admin:lock-now:on');
   assert.ok(BigInt(of('bug-reports', GUILD).deny) & P.SendMessagesInThreads);
   assert.ok(BigInt(of('ideas', GUILD).deny) & P.SendMessagesInThreads);
-  for (const name of ['general', 'screenshots']) {
+  for (const name of ['mc-chat', 'mc-mods']) {
     assert.ok(BigInt(of(name, GUILD).deny) & P.SendMessages, name);
     assert.ok(BigInt(of(name, role('Team').id).allow) & P.SendMessages, name);
   }
   assert.match((await use('admin:lock')).last, /admin:lock-now:off/);
   await use('admin:lock-now:off');
-  assert.equal(of('general', GUILD).deny, '0');
+  assert.equal(of('mc-chat', GUILD).deny, '0');
   assert.ok(BigInt(of('bug-reports', GUILD).deny) & P.SendMessages, 'only the bot posts there');
   assert.ok(BigInt(of('bug-reports', GUILD).allow) & P.SendMessagesInThreads);
   assert.equal(JSON.stringify(channel('rules').permission_overwrites), rules);
@@ -900,7 +972,7 @@ async function startEarly() {
   } });
   env.LIVE.get = () => ({ fetch: (url, init) => (new URL(url).pathname.startsWith('/early')
     ? builds.fetch(new Request(url, { ...init, duplex: 'half' }), new URL(url)) : other.fetch(url, init)) });
-  world.members[PLAYER].push(role('Early access').id);
+  world.members[PLAYER].push(role('Early access MC').id);
   const dms = (who) => world.messages.filter((m) => m.channel_id === `dm-${who}`);
   const linkIn = (body) => buttons({ components: body.components }).find((b) => b.url)?.url;
   // Puts a file in, like the page does
@@ -956,7 +1028,7 @@ test('only people with the role get the early version, in a DM, and always the n
   await command('early-access', PLAYER);
   assert.match(said(), /Download for Windows/);
 
-  world.members[PLAYER] = world.members[PLAYER].filter((one) => one !== role('Early access').id);
+  world.members[PLAYER] = world.members[PLAYER].filter((one) => one !== role('Early access MC').id);
   assert.equal((await fetch(url)).status, 404);
   await discord.press(`early:${GUILD}`, PLAYER, 'dm');
   await settle();
@@ -1022,6 +1094,7 @@ test('new ideas can be read with the key, without who sent them, and only once',
   const id = (await read('secret/all')).match(/status: Open for votes, id: (\d+)/)[1];
   assert.match(await read('wrong/all'), /Not found/);
   assert.match(await read('secret/server'), /Look \d+\..*ask-arete","panel":true,"role":true/);
+  assert.match(await read('secret/server'), /"missing":\[\],"order":\["📚 Info","🛟 Support","⛏️ Arete Client MC"/);
   const long = id.padStart(18, '9');
   for (const m of [...world.messages, ...world.threads]) if (m.id === id) m.id = long;
   assert.match(await read(`secret/answer/${long}/planned`), /Give an idea/);
@@ -1118,5 +1191,15 @@ test('a sneak peek is posted once, with its pictures', async () => {
   assert.match(JSON.stringify(posted.components), /Music.*attachment:.*one\.png.*Work in progress/);
   assert.equal(world.uploads.at(-1).name, 'one.png');
   assert.match(await read('peeks'), /### Music\nIn the game/);
+  // About one of the new apps
+  const other = 'b'.repeat(40);
+  for (const [name, file] of Object.entries(world.files)) if (name.includes(commit)) world.files[name.replace(commit, other)] = file;
+  const about = (app) => { world.files[`/files/rhenoboy/Arete-Client-minecraft-/${other}/peek/post.json`] = JSON.stringify({ title: 'Launcher', words: 'New', pictures: ['one.png'], app }); };
+  about('xyz');
+  assert.match(await read(`peek/${other}`), /do not know/);
+  about('rblx');
+  assert.equal(await read(`peek/${other}`), 'Posted');
+  assert.equal(world.messages.at(-1).channel_id, world.channels.find((c) => c.name.endsWith('rblx-sneak-peeks')).id);
+  assert.match(JSON.stringify(world.messages.at(-1).components), /Not made or approved by Roblox/);
   assert.deepEqual(world.refused, []);
 });

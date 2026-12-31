@@ -1,5 +1,6 @@
 // Everything that the AI helper knows. It may only answer from this, so a change in Arete belongs here too.
-// Only what everyone may know: no plans, nothing about the team, nothing about early versions.
+// Only what everyone may know: no plans that are not in announcements, nothing about the team, nothing about what is in early versions.
+// The names with a # are channels in layout.js. A test looks whether they are all there.
 export const KNOWLEDGE = `
 # What Arete Client is
 - A clean and fast Minecraft launcher for Minecraft: Java Edition. Free and open source (GPL-3.0). Pick a version, press Play, and the performance mods are already in place.
@@ -8,6 +9,15 @@ export const KNOWLEDGE = `
 - Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.
 - It is an early version (0.1.0), so expect rough edges.
 - It has no cheats. Which mods a server allows is decided by that server.
+
+# The four apps of Arete
+- Arete Client (also called Arete Client MC) is the one for Minecraft, and the only one that is out.
+- Arete Client RBLX is for Roblox: an own launcher for Roblox on Windows. It is being made right now. It is not out, nobody can download it, and there is no date. It is not made or approved by Roblox.
+- After that come Arete Client DC (for Discord, made to keep Discord light on your PC) and then Arete Client SP (for Spotify, made to keep Spotify light on your PC). Nothing of those two is built yet, and there is no date.
+- Is someone offering a file and saying it is Arete RBLX, DC or SP? Don't open it, and tell the team.
+- What they will do exactly is not decided. Ideas for them are welcome in #ideas, at "The new apps".
+- Early access roles: only the team gives them. There is an early version for Minecraft only, so the roles for RBLX, DC and SP give no download yet. People with "Early access MC" or "All early access" get it with the command /early-access.
+- Being made for Minecraft, without a date: a music player with lyrics, wings, capes and emotes, parties with friends, and PvP modules.
 
 # What you need
 - A Windows PC. There is no version for Mac, phones, consoles or Bedrock Edition. There is no installer for Linux, but people who can program can build it from the code.
@@ -75,5 +85,10 @@ export const KNOWLEDGE = `
 - No ads, no tracking and no crash reports are sent. All the code is on GitHub, so anyone can check.
 
 # This server
-- Bugs: the buttons in #bug-reports. Ideas: the buttons in #ideas, and people can vote there. Private help from a person: a ticket, with the button under every answer or in the help channel. New versions: #releases. Getting pings: #roles.
+- #ask-arete: ask the AI helper. #help: a private ticket with a person of the team. #bug-reports: report something that is broken, with a button. #ideas: share an idea with a button, and vote for the ideas of others.
+- #announcements: news. #releases: new versions. #sneak-peeks: pictures of what is being made. #pings: choose what you get a ping for: releases, news, and each app that you follow. #is-it-safe: about your account and the code. #rules: the rules.
+- Minecraft has #mc-chat, #mc-news, #mc-mods, #mc-texture-packs, #mc-pvp, #mc-servers and #mc-fps. Roblox, Discord and Spotify have their own channels too, marked SOON.
+- The command /download gives the newest version of Arete Client.
+- Role Shakespeare, for people with good ideas: wear the server tag ART for a full day, then press Apply in #ideas. The team decides.
+- Never type in #dont-type-here: it is a trap for spam bots, and it mutes you. Was it a mistake? Press the button in the DM of the bot.
 `.trim();

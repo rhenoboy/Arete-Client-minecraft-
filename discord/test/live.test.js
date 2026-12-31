@@ -100,22 +100,6 @@ test('the profile shows only real numbers', async (t) => {
   assert.equal(texts().at(-1), 'Coming soon');
 });
 
-test('the video is posted once, and again only when Discord refused it', async (t) => {
-  const { live, world } = await start(t);
-  live.env.ASSETS = { fetch: async (url) => new Response(readFileSync(new URL(`../public${new URL(url).pathname}`, import.meta.url))) };
-  const ask = async () => (await live.fetch(new Request('https://live/video', { method: 'POST', body: '{"channelId":"1"}' }))).json();
-  live.env.DISCORD_TOKEN = 'bad';
-  assert.match((await ask()).error, /401/);
-  live.env.DISCORD_TOKEN = 'good';
-  assert.ok((await ask()).id);
-  assert.deepEqual(await ask(), {});
-  assert.equal(world.messages.length, 1);
-  assert.ok(world.uploads[0].bytes.length < 10 * 1024 * 1024, 'Discord takes 10 MB');
-  assert.deepEqual(world.messages[0].allowed_mentions, { parse: ['everyone'] });
-  assert.match(JSON.stringify(world.messages[0].components), /attachment:.*coming-soon\.mp4.*See the website/);
-  assert.deepEqual(world.refused, []);
-});
-
 test('everyone has one vote for an idea', async (t) => {
   const { live } = await start(t);
   const vote = async (idea, user) => (await (await live.fetch(new Request('https://live/vote', { method: 'POST', body: JSON.stringify({ idea, user }) }))).json()).amount;
@@ -142,6 +126,17 @@ test('it remembers what was made once', async (t) => {
   assert.equal(await made({ name: 'a', done: true }), true);
   assert.equal(await made({ name: 'a' }), true);
   assert.equal(await made({ name: 'b' }), false);
+});
+
+test('it remembers what is in the first message of each channel', async (t) => {
+  const { live } = await start(t);
+  const ask = async (body) => (await (await live.fetch(new Request('https://live/panels', { method: 'POST', body: JSON.stringify(body) }))).json()).known;
+  assert.deepEqual(await ask({}), {});
+  const print = 2 ** 53 - 1;
+  await ask({ ready: { 123: print } });
+  const { 123: one } = await ask({});
+  assert.equal(one.print, print);
+  assert.ok(Date.now() - one.at < 5000);
 });
 
 test('it knows who is online and in voice, and counts for the last 30 days', async (t) => {
@@ -267,7 +262,7 @@ test('a lost connection goes on where it was, and never logs in too often', asyn
 });
 test('who gets early access or falls in the trap hears it in a DM', async (t) => {
   const { look, join, say, world, sockets, place } = await start(t);
-  place.earlyId = '88';
+  place.earlyIds = ['88', '89'];
   await look();
   join();
   const dms = (who) => world.messages.filter((m) => m.channel_id === `dm-${who}`).map((m) => JSON.stringify(m.components));

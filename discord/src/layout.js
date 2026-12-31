@@ -2,7 +2,9 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 13;
+export const LOOK = 21;
+// And this one after changing a banner in public/, or Discord goes on showing the old picture
+const ART = 20;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -11,7 +13,7 @@ export const WEBSITE = 'https://arete-client.rhenoboy-fortnite.workers.dev';
 
 // Is Arete officially out? As long as it is not, nothing here says that you can download it, and releases on
 // GitHub are not posted. On the day itself: make this true and raise LOOK
-export const OUT = false;
+export const OUT = true;
 // The moment it comes out, like '2027-01-31T20:00:00+01:00'. The welcome channel then counts down to it
 export const LAUNCH = '2026-12-28T18:00:00+01:00';
 // The events that the bot makes by itself, once: one that runs until that moment, and one that starts then and stays
@@ -23,9 +25,6 @@ export const HERE = {
   title: 'Arete is out',
   text: 'A clean and fast Minecraft launcher, with the performance mods already in place. Free, for Windows. Download it on the website.',
 };
-// A video in public/ that the bot posts once in announcements, as long as Arete is not out. 10 MB at most
-export const VIDEO = 'coming-soon.mp4';
-
 export const GREY = 2; // a button that is not the main one
 
 export const TEXT_CHANNEL = 0;
@@ -50,11 +49,66 @@ export const COLORS = {
   teal: 0x3fb3a8, violet: 0xa98ae0, sky: 0x5fa3e0, red: 0xe0685f, gray: 0x80848e,
 };
 
+// Every app of Arete has a category of its own. `talk` are its extra channels where everyone writes: sign, name and text. `now` says how far it is, and it has to stay true.
+// When one comes out: take `soon` away and raise LOOK. The bot then gives its category and channels their normal names
+export const APPS = [
+  {
+    key: 'mc', name: 'Arete Client MC', icon: '⛏️', color: COLORS.green, what: 'For Minecraft', game: 'Minecraft',
+    text: 'A clean and fast launcher, with the performance mods already in place.', now: 'Out now, free for Windows.',
+    talk: {
+      mods: ['🧩', 'mods', 'Which mods do you play with? Share the good ones, and ask what works together.'],
+      packs: ['🎨', 'texture-packs', 'Show your texture packs and shaders, with a picture and a link.'],
+      pvp: ['⚔️', 'pvp', 'Clips, tips and people to train with.'],
+      servers: ['🌍', 'servers', 'Where do you play? Share the servers you like.'],
+      fps: ['⚡', 'fps', 'Low FPS, or a tip that helped you? Tell it here, with your PC.'],
+    },
+  },
+  {
+    key: 'rblx', name: 'Arete Client RBLX', icon: '🧱', color: COLORS.sky, what: 'For Roblox', game: 'Roblox', soon: true,
+    text: 'A launcher of our own for Roblox.', now: 'Being made right now, as the first of the new apps. There is no date yet, and nobody can download it.', owner: 'Roblox Corporation',
+    talk: { games: ['🎮', 'games', 'Which games do you play? Share your favorites, and find people to play with.'], fps: ['⚡', 'fps', 'Low FPS, or a tip that helped you? Tell it here, with your PC.'] },
+  },
+  {
+    key: 'dc', name: 'Arete Client DC', icon: '👾', color: COLORS.blue, what: 'For Discord', game: 'Discord', soon: true,
+    text: 'Made to keep Discord light on your PC.', now: 'After Roblox. Nothing is built yet.', owner: 'Discord Inc.',
+    talk: { tips: ['⚡', 'tips', 'What keeps your Discord light and fast? Share the settings that helped you.'] },
+  },
+  {
+    key: 'sp', name: 'Arete Client SP', icon: '🎵', color: COLORS.teal, what: 'For Spotify', game: 'Spotify', soon: true,
+    text: 'Made to keep Spotify light on your PC.', now: 'After Discord. Nothing is built yet.', owner: 'Spotify AB',
+    talk: { music: ['🎧', 'playlists', 'What are you listening to? Share your playlists and songs.'] },
+  },
+];
+// Discord writes the names of channels in small letters, and those of categories as they are
+const appCategory = ({ key, name, icon, soon, talk = {} }) => {
+  const named = (normal, early) => (soon ? { name: early, was: normal } : { name: normal, was: early });
+  // `before` is how the bot called it first, without a sign of its own. Eyes beside the eyes would be too much
+  const channel = (kind, sign, short, access, topic) => ({
+    key: `${kind}-${key}`, ...named(`${sign}・${short}`, `👀soon👀${sign === '👀' ? '🎬' : sign}・${short}`), before: `👀soon👀・${short}`, access, topic,
+  });
+  return {
+    ...named(`${icon} ${name}`, `${icon} ${name} 👀 SOON 👀`),
+    channels: [
+      channel('about', '📌', `about-${key}`, 'read', `What ${name} is and how far it is.`),
+      channel('news', '📣', `${key}-news`, 'read', `News about ${name}.`),
+      // Minecraft was first, so its sneak peeks and releases are in Info
+      ...(key === 'mc' ? [] : [
+        channel('peeks', '👀', `${key}-sneak-peeks`, 'read', `What we are making for ${name}. Nothing here is finished.`),
+        channel('releases', '🚀', `${key}-releases`, 'read', `New versions of ${name}.`),
+      ]),
+      channel('chat', '💬', `${key}-chat`, 'open', `Talk about ${name}.`),
+      ...Object.entries(talk).map(([kind, [sign, short, about]]) => channel(kind, sign, `${key}-${short}`, 'open', about)),
+    ],
+  };
+};
+
 // `second` makes it a gradient, for servers that have those
 export const ROLES = {
   team: { name: 'Team', color: 0x4f9be8, second: 0x9fdcf7, hoist: true, icon: 'role-team.png', permissions: bits(P.ManageMessages, P.ManageThreads, P.ModerateMembers) },
   releases: { name: 'Release pings' },
   news: { name: 'News pings' },
+  // Who follows an app, by the key of that app
+  ...Object.fromEntries(APPS.map(({ key }) => [`follow-${key}`, { name: `${key.toUpperCase()} pings` }])),
 };
 // Made last: as long as it is missing, the build is not finished
 export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: true, icon: 'role-founder.png' };
@@ -63,7 +117,9 @@ export const FOUNDER = { name: 'Founder', color: GOLD, second: 0xff8a4c, hoist: 
 export const BOT_ROLE = { name: 'Official bot', color: 0xd9982b, second: 0xffdd8c, hoist: true, icon: 'role.png' };
 // Roles without any power, for people to be proud of. The team gives them in the admin panel. The bot makes them once:
 // what a person changes in them, or a role with the same name that was there already, stays as it is
-export const EARLY = 'Early access';
+// Early access to one app, or to all of them. Only the one for Minecraft gives a download, as long as the others are not there
+export const EARLY = 'Early access MC';
+export const EARLY_ALL = 'All early access';
 // For who has good ideas and wears the tag of the server (writer.js)
 export const WRITER = { name: 'Shakespeare', tag: 'ART' };
 export const EXTRA_ROLES = [
@@ -71,12 +127,17 @@ export const EXTRA_ROLES = [
   { name: 'Creator', color: 0x5fae4e, second: 0xbfe07a, icon: 'role-creator.png' },
   { name: 'Bug hunter', color: 0xe0584f, second: 0xff9e7a, icon: 'role-bughunter.png' },
   { name: WRITER.name, color: 0xb08a5e, second: 0xf0dcb4, icon: 'role-shakespeare.png' },
-  { name: EARLY, color: 0x2fb8a6, second: 0xa5ebcb, icon: 'role-early.png' },
+  { name: EARLY_ALL, color: 0xe07a45, second: 0xffd08a, icon: 'role-early-all.png' },
+  { name: EARLY, was: 'Early access', color: 0x2fb8a6, second: 0xa5ebcb, icon: 'role-early.png' },
+  { name: 'Early access RBLX', color: 0x4f93d8, second: 0xb5dcff, icon: 'role-early-rblx.png' },
+  { name: 'Early access DC', color: 0x7f8ce0, second: 0xc9cfff, icon: 'role-early-dc.png' },
+  { name: 'Early access SP', color: 0x3fa866, second: 0xb8efb4, icon: 'role-early-sp.png' },
 ];
 // Discord makes this one itself for people who boost, in pink
 export const BOOSTER_ROLE = { name: 'Server Booster', color: 0xaebbd0, second: 0xf4f7fc, icon: 'role-booster.png' };
 // From high to low. Someone with more roles gets the color and the icon of the highest one
-export const ROLE_ORDER = [FOUNDER.name, 'Artist', ROLES.team.name, BOT_ROLE.name, 'Creator', WRITER.name, 'Bug hunter', EARLY, ROLES.releases.name, ROLES.news.name];
+export const ROLE_ORDER = [FOUNDER.name, 'Artist', ROLES.team.name, BOT_ROLE.name, 'Creator', WRITER.name, 'Bug hunter', EARLY_ALL, EARLY, 'Early access RBLX', 'Early access DC', 'Early access SP',
+  ROLES.releases.name, ROLES.news.name, ...APPS.map(({ key }) => ROLES[`follow-${key}`].name)];
 // "About me" on the bot's profile
 export const ABOUT = () => [
   '**Minecraft, clean and fast.**', 'The ART of a Minecraft client.', '',
@@ -91,15 +152,17 @@ export const CATEGORIES = [
   {
     // No category, so these are at the very top
     channels: [
+      { key: 'trap', name: '🚫・dont-type-here', access: 'open', topic: 'A trap for spam bots. Whoever types here can\'t talk any more.' },
       { key: 'members', name: '👥 Members: –', access: 'locked', type: VOICE_CHANNEL, counted: /Members: / },
       { key: 'online', name: '🟢 –  ⛔ –  🌙 –', access: 'locked', type: VOICE_CHANNEL, counted: /^🟢/u },
       { key: 'voice', name: '🔊 In voice: –', access: 'locked', type: VOICE_CHANNEL, counted: /In voice: / },
     ],
   },
   {
-    name: '✨ Arete',
+    name: '📚 Info', was: 'Arete',
     channels: [
       { key: 'welcome', name: '👋・welcome', was: 'start-here', access: 'read', topic: 'What Arete is and where to find everything.' },
+      { key: 'hello', name: '🌱・new-members', access: 'read', topic: 'Everyone who joins gets a welcome here. Give them a wave.' },
       { key: 'rules', name: '📜・rules', access: 'read', topic: 'Five short rules.' },
       { key: 'roles', name: '🔔・pings', access: 'read', topic: 'Choose what you want to hear about.' },
       { key: 'announcements', name: '📣・announcements', access: 'read', topic: 'News about Arete Client.' },
@@ -108,24 +171,17 @@ export const CATEGORIES = [
       { key: 'safe', name: '🔒・is-it-safe', access: 'read', topic: 'What Arete does with your account and your PC.' },
     ],
   },
-  {
-    name: '💬 Community',
-    channels: [
-      { key: 'hello', name: '🌱・new-members', access: 'read', topic: 'Everyone who joins gets a welcome here. Give them a wave.' },
-      { key: 'general', name: '💬・general', access: 'open', topic: 'Talk about Arete, Minecraft and everything around it.' },
-      { key: 'screenshots', name: '📸・screenshots', access: 'open', topic: 'Your worlds, builds and shaders.' },
-      { key: 'ideas', name: '💡・ideas', access: 'help', topic: 'What should Arete do next? Share it with a button, and vote.' },
-      { key: 'trap', name: '🚫・dont-type-here', access: 'open', topic: 'A trap for spam bots. Whoever types here can\'t talk any more.' },
-    ],
-  },
+  // Close to the top, so that people reach it fast
   {
     name: '🛟 Support',
     channels: [
+      { key: 'ideas', name: '💡・ideas', access: 'help', topic: 'What should Arete do next? Share it with a button, and vote.' },
       { key: 'ask', name: '🤖・ask-arete', access: 'open', topic: 'Ask our AI anything about Arete. It answers right away.' },
       { key: 'help', name: '🎫・help', access: 'help', topic: 'Stuck? Open a private ticket with the team.' },
       { key: 'bugs', name: '🐛・bug-reports', access: 'help', topic: 'Something broken? Report it with a button.' },
     ],
   },
+  ...APPS.map(appCategory),
   {
     name: '🔊 Voice',
     channels: [
@@ -143,6 +199,8 @@ export const CATEGORIES = [
     ],
   },
 ];
+// The channels where everyone just talks
+export const TALKS = APPS.flatMap(({ key, talk }) => ['chat', ...Object.keys(talk ?? {})].map((kind) => `${kind}-${key}`));
 // With Community on there is more to set, so the bot then goes over everything once more
 export const lookTopic = (topic, guild) => `${topic} Look ${LOOK}.${guild.features.includes('COMMUNITY') ? ' Community.' : ''}`;
 
@@ -161,7 +219,7 @@ export const WELCOME = {
   description: `A clean and fast Minecraft launcher. ${OUT ? 'Pick a version and press Play.' : 'Coming soon.'}`,
   channels: [
     ['rules', '📜', 'Read these first'], ['roles', '🔔', 'Choose what you hear about'], ['releases', '🚀', OUT ? 'Get the newest version' : 'The first version comes here'],
-    ['general', '💬', 'Say hi'], ['help', '🎫', 'Private help from the team'],
+    ['chat-mc', '💬', 'Say hi'], ['help', '🎫', 'Private help from the team'],
   ],
 };
 
@@ -185,13 +243,16 @@ export const link = (label, url) => ({ type: 2, style: 5, label, url });
 const beside = (content, accessory) => ({ type: 9, components: [text(content)], accessory });
 export const message = (color, ...components) => ({ flags: V2, components: [{ type: 17, accent_color: color, components }] });
 
-export const videoMessage = () => message(
+// What comes next. The bot posts it once in announcements
+export const plansMessage = ({ channels, roleId, origin }) => message(
   GOLD,
-  text('## Arete is coming soon\nThe ART of a Minecraft client.'),
-  { type: 12, items: [{ media: { url: `attachment://${VIDEO}` }, description: 'A short film about Arete, with real Minecraft worlds' }] },
-  text(`**It comes out <t:${Date.parse(LAUNCH) / 1000}:R>**\n<t:${Date.parse(LAUNCH) / 1000}:F>. Free, for Windows.`),
-  row(link('See the website', WEBSITE)),
-  text('-# @everyone'),
+  { type: 12, items: [{ media: { url: `${origin}/event.jpg` }, description: 'The word Arete behind the trees of a Minecraft world' }] },
+  text('## Arete is getting bigger\nMinecraft was the first. Three new apps are coming, each on its own, one at a time.'),
+  line,
+  text(APPS.slice(1).map(({ name, icon, text: about }, i) => `**${i + 1}. ${icon} ${name}**\n${about}`).join('\n\n')),
+  line,
+  text('**And for Minecraft**\nWe are working on a music player with lyrics, wings, capes and emotes, parties with your friends, and a lot of PvP modules.'),
+  text(`There are no dates yet, and plans can still change. Watch <#${channels.peeks}> to see it grow, and tell us what you want in <#${channels.ideas}>.${roleId ? `\n-# <@&${roleId}>` : ''}`),
 );
 
 export const bannerFile = (key) => `banner-${key}.gif`;
@@ -212,7 +273,8 @@ export const PANELS = {
           to('rules', 'Read these first'),
           to('roles', 'Choose what you hear about'),
           to('releases', OUT ? 'Every new version' : 'The first version comes here'),
-          to('general', 'Say hi'),
+          to('chat-mc', 'Say hi'),
+          to('ask', 'Ask anything, and get an answer right away'),
           to('help', 'Private help from the team'),
         ].join('\n')),
         line,
@@ -234,6 +296,9 @@ export const PANELS = {
       line,
       beside('**Releases**\nWhen there is a new version.', button(`ping:${roles.releases}`, 'Releases', icons.releases)),
       beside('**News**\nWhat we are working on.', button(`ping:${roles.news}`, 'News', icons.announcements)),
+      line,
+      text('**Which apps do you follow?**\nYou get a ping when there is news about that one.'),
+      ...APPS.map(({ key, name, game, soon }) => beside(`**${name}**\n${soon ? `Coming for ${game}.` : `For ${game}.`}`, button(`ping:${roles[`follow-${key}`]}`, 'Follow', icons.tag, GREY))),
     ],
   },
   announcements: {
@@ -258,16 +323,36 @@ export const PANELS = {
         '**Your account**\nYou sign in on Microsoft\'s own page. Arete never sees your password.',
         '**The code**\nEverything is open source, so anyone can check what it does.',
         OUT
-          ? '**The Windows warning**\nThe installer is not signed yet, so Windows shows a warning. Only download Arete from our GitHub.'
+          ? '**The Windows warning**\nThe installer is not signed yet, so Windows shows a warning. Only download Arete from our website or our GitHub.'
           : '**Arete is not out yet**\nDoes someone send you a file and say it is Arete? Don\'t open it, and tell the team.',
       ].join('\n\n')),
       line,
       beside('Look for yourself.', link('Read the code', GITHUB)),
     ],
   },
+  ...Object.fromEntries(APPS.flatMap(({ key, name, color, what, text: about, now, owner, soon, talk = {} }) => [
+    [`about-${key}`, {
+      color,
+      parts: ({ channels }) => [
+        text(`### ${what}\n${about}`),
+        line,
+        ...(key === 'mc'
+          ? [beside(`**How far it is**\n${now}`, link('Download', WEBSITE)), text(`New versions come in <#${channels.releases}>. Stuck? Ask in <#${channels.ask}>.`)]
+          : [text(`**How far it is**\n${now}`), text(`Got an idea for it? Share it in <#${channels.ideas}>.\n-# Not made or approved by ${owner}.`)]),
+      ],
+    }],
+    [`news-${key}`, {
+      color,
+      parts: ({ channels }) => [text(`News about ${name} comes here. Want a ping for it? Turn it on in <#${channels.roles}>.${key === 'mc' ? `\nNew versions are in <#${channels.releases}>, and what we are making is in <#${channels.peeks}>.` : ''}`)],
+    }],
+    ...(key === 'mc' ? [] : [
+      [`peeks-${key}`, { color, parts: ({ channels }) => [text(`Pictures of ${name} come here while we make it. Got an idea? Share it in <#${channels.ideas}>.`)] }],
+      [`releases-${key}`, { color, parts: () => [text(soon ? `**${name} is not out yet**\nThe first version comes here. Does someone send you a file and say it is ${name}? Don't open it, and tell the team.` : `New versions of ${name} come here.`)] }],
+    ]),
+    [`chat-${key}`, { color, parts: () => [text(`Talk about ${name} here.`)] }],
+    ...Object.entries(talk).map(([kind, [, , words]]) => [`${kind}-${key}`, { color, parts: () => [text(words)] }]),
+  ])),
   hello: { color: COLORS.gold, parts: () => [text('Everyone who joins gets a welcome here. Give them a wave.')] },
-  general: { color: COLORS.green, parts: () => [text('Talk about Arete, Minecraft and everything around it.')] },
-  screenshots: { color: COLORS.gold, parts: () => [text('Show your worlds, builds and shaders.')] },
   ideas: {
     color: COLORS.violet,
     parts: ({ icons }) => [
@@ -275,6 +360,7 @@ export const PANELS = {
       line,
       beside('**The launcher**\nSomething new in Arete itself.', button('idea-new:launcher', 'Share an idea', icons.launcher)),
       beside('**In the game**\nMenus, mods or how it looks.', button('idea-new:game', 'Share an idea', icons.game)),
+      beside('**The new apps**\nFor Roblox, Discord or Spotify.', button('idea-new:apps', 'Share an idea', icons.mods)),
       beside('**Something else**\nThe website, this server or anything else.', button('idea-new:other', 'Share an idea', icons.ideas)),
       line,
       beside(`**Full of ideas?**\nWear our tag ${WRITER.tag} for a full day, and apply for the role ${WRITER.name}.`, button('writer-new', 'Apply', icons.feather, GREY)),
@@ -346,7 +432,7 @@ export const iconName = (name) => `arete_${name}`;
 
 export function panelFor(key, { origin, ...ids }) {
   const { color, parts } = PANELS[key];
-  const banner = { type: 12, items: [{ media: { url: `${origin}/${bannerFile(key)}?look=${LOOK}` } }] };
+  const banner = { type: 12, items: [{ media: { url: `${origin}/${bannerFile(key)}?look=${ART}` } }] };
   return message(color, ...(origin ? [banner] : []), ...parts({ ...ids, origin }));
 }
 
