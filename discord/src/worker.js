@@ -11,7 +11,7 @@ import {
 import { count, guard } from './guard.js';
 import { changeWaves } from './hello.js';
 import {
-  BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, VIDEO, WRITER, message, text,
+  BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, VIDEO, WRITER, message, plansMessage, text,
 } from './layout.js';
 import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
 import { buildServer, findChannels, needsBuild, orderOfRoles, sameName } from './setup.js';
@@ -275,6 +275,7 @@ async function tick(env, minute) {
     }
     if (minute % 5 === 2) await tellCommands(discord, env, application).catch((error) => console.error(`Commands: ${error.message}`));
     if (minute % 5 === 1) await sortRoles(discord, env, { guild, app: application }).catch((error) => console.error(`Order of the roles: ${error.message}`));
+    if (minute % 5 === 4 && announcements) await tellPlans(discord, env, { guild, channels, app: application }).catch((error) => console.error(`Plans: ${error.message}`));
     if (minute % 60 === 7) await renewEvents(discord, { guildId: id, botId: application.id }).catch((error) => console.error(`Events: ${error.message}`));
     if (!releases.length) continue;
     const channel = channels.find((c) => c.type === TEXT_CHANNEL && c.name.endsWith('releases'));
@@ -291,6 +292,18 @@ async function sortRoles(discord, env, { guild, app }) {
   if (order.length) await discord.patch(`/guilds/${guild.id}/roles`, order, 'Arete setup');
   await askLive(env, '/made', { name, done: true });
   console.log(`The roles are in order: ${order.length ? 'changed' : 'they were already'}`);
+}
+
+// What comes next, once in announcements
+async function tellPlans(discord, env, { guild, channels, app }) {
+  const name = 'plans of the new apps';
+  if ((await askLive(env, '/made', { name }))?.made !== false) return;
+  // First, so that it is never there twice
+  if (!(await askLive(env, '/made', { name, done: true }))?.made) return;
+  const ids = Object.fromEntries(Object.entries(findChannels(channels)).map(([key, channel]) => [key, channel.id]));
+  const roleId = guild.roles.find((r) => sameName(r.name, ROLES.news.name))?.id;
+  await discord.send(ids.announcements, plansMessage({ channels: ids, roleId, origin: origin(app) }), roleId ? { roles: [roleId] } : {});
+  console.log('The plans are in announcements');
 }
 
 // Discord has to hear about a new command once

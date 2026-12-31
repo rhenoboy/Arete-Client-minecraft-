@@ -1,5 +1,5 @@
 // Everything that the AI helper knows. It may only answer from this, so a change in Arete belongs here too.
-// Only what everyone may know: no plans, nothing about the team, nothing about early versions.
+// Only what everyone may know: no plans that are not in announcements, nothing about the team, nothing about early versions.
 export const KNOWLEDGE = `
 # What Arete Client is
 - A clean and fast Minecraft launcher for Minecraft: Java Edition. Free and open source (GPL-3.0). Pick a version, press Play, and the performance mods are already in place.
@@ -8,6 +8,11 @@ export const KNOWLEDGE = `
 - Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.
 - It is an early version (0.1.0), so expect rough edges.
 - It has no cheats. Which mods a server allows is decided by that server.
+
+# Other apps of Arete
+- Arete Client (also called Arete Client MC) is the one for Minecraft, and the only one that is out.
+- Planned after it, one at a time: Arete Client RBLX (for Roblox), then Arete Client DC (for Discord), then Arete Client SP (for Spotify). Nothing of those is built yet, there is no date, and what they can do is not decided.
+- Being made for Minecraft, without a date: a music player with lyrics, wings, capes and emotes, parties with friends, and PvP modules.
 
 # What you need
 - A Windows PC. There is no version for Mac, phones, consoles or Bedrock Edition. There is no installer for Linux, but people who can program can build it from the code.
