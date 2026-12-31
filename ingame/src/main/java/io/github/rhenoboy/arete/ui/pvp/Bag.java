@@ -61,13 +61,19 @@ public final class Bag {
         return supplies().isEmpty();
     }
 
-    /** All kinds next to each other, in the middle of its place. */
-    public static void drawSupplies(Canvas canvas, float w, float h, boolean glass, int ink) {
+    /** With at least a few, so one kind doesn't fill a card. */
+    public static float wide() {
+        int kinds = supplies().size();
+        return (kinds == 0 ? 3 : Math.max(2, kinds)) * STEP + 16;
+    }
+
+    /** All kinds next to each other. At the right side of the screen they start at the right. */
+    public static void drawSupplies(Canvas canvas, float w, float h, float side, boolean glass, int ink) {
         List<Supply> all = supplies();
         if (all.isEmpty()) {
             all = List.of(new Supply(null, "apple", 12), new Supply(null, "pearl", 16), new Supply(null, "crystal", 64));
         }
-        float wide = all.size() * STEP + 16, x = (w - wide) / 2 + 8;
+        float wide = all.size() * STEP + 16, x = (w - wide) * side + 8;
         if (glass) {
             canvas.pill(x - 8, 0, wide, h, Look.GLASS);
         }

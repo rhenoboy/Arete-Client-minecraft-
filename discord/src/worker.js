@@ -11,7 +11,7 @@ import {
 import { count, guard } from './guard.js';
 import { changeWaves } from './hello.js';
 import {
-  BOT_PERMISSIONS, COLORS, COMMANDS, EARLY, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, TEXT_CHANNEL, VIDEO, WRITER, message, text,
+  BOT_PERMISSIONS, CATEGORIES, COLORS, COMMANDS, EARLY, EARLY_ALL, GITHUB, OUT, ROLES, ROLE_ORDER, WRITER, message, plansMessage, text,
 } from './layout.js';
 import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
 import { buildServer, findChannels, needsBuild, orderOfRoles, sameName } from './setup.js';
@@ -119,7 +119,8 @@ async function interact(request, env, ctx) {
       let words;
       try {
         const [guild, channels] = await Promise.all([discord.get(`/guilds/${interaction.guild_id}`), discord.get(`/guilds/${interaction.guild_id}/channels`)]);
-        words = report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) }));
+        const result = await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env), live: (path, body) => askLive(env, path, body) });
+        words = report(result, needsBuild(guild, channels) || result.done.length > 0);
       } catch (error) {
         words = `I stopped halfway: ${error.message}`;
       }
@@ -220,10 +221,10 @@ async function interact(request, env, ctx) {
   return quiet('This button does not work any more.');
 }
 
-function report({ done, problems, finished }) {
+function report({ done, problems, finished }, goesOn = true) {
   const lines = [done.length ? `Added: ${done.join(', ')}.` : 'Everything was already in place.'];
   if (problems.length) lines.push(`Not possible: ${problems.join(' | ')}`);
-  lines.push(finished ? 'The server is ready.' : 'I go on by myself within a minute.');
+  lines.push(finished ? 'The server is ready.' : goesOn ? 'I go on by myself within a minute.' : 'That was the first half. Type /setup again for the rest.');
   return lines.join('\n');
 }
 
@@ -241,7 +242,8 @@ async function playing(env) {
 }
 
 async function tick(env, minute) {
-  const discord = new Discord(env, { seconds: 50 });
+  // Asking GitHub and the live connection counts too
+  const discord = new Discord(env, { requests: 44, seconds: 50 });
   const application = await loadApp(discord);
   const releases = minute % 5 || !(env.OUT ?? OUT) ? [] : await fetchReleases(env).catch((error) => {
     console.error(`Releases: ${error.message}`);
@@ -252,13 +254,18 @@ async function tick(env, minute) {
     if (guild.owner_id !== ownerOf(application)) continue;
     const channels = await discord.get(`/guilds/${id}/channels`);
     if (needsBuild(guild, channels)) {
-      console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env) })));
-      return;
+      try {
+        console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env), live: (path, body) => askLive(env, path, body) })));
+        return;
+      } catch (error) {
+        // The rest of the bot goes on, or one missing permission would stop the trap and the numbers too
+        console.error(`Building: ${error.message}`);
+      }
     }
-    const { trap, log, announcements, ask, hello, rules, roles, general } = findChannels(channels);
+    const { trap, log, announcements, ask, hello, rules, roles, 'chat-mc': general } = findChannels(channels);
     const live = await askLive(env, '/look', {
       guildId: id, ownerId: guild.owner_id, trapId: trap?.id, logId: log?.id, teamId: guild.roles.find((r) => r.name === ROLES.team.name)?.id,
-      earlyId: guild.roles.find((r) => sameName(r.name, EARLY))?.id, askId: ask?.id, writerId: guild.roles.find((r) => sameName(r.name, WRITER.name))?.id, tags: guild.features.includes('GUILD_TAGS'),
+      earlyIds: guild.roles.filter((r) => [EARLY, EARLY_ALL].some((name) => sameName(r.name, name))).map((r) => r.id), askId: ask?.id, writerId: guild.roles.find((r) => sameName(r.name, WRITER.name))?.id, tags: guild.features.includes('GUILD_TAGS'),
       rooms: { hello: hello?.id, rules: rules?.id, roles: roles?.id, general: general?.id },
       playing: await playing(env), downloads: downloads(releases),
     });
@@ -268,16 +275,12 @@ async function tick(env, minute) {
     const moved = await launchEvents(discord, { guild, app: application, files: filesFrom(env), live: (path, body) => askLive(env, path, body), out: env.OUT ?? OUT })
       .catch((error) => console.error(`Event: ${error.message}`));
     for (const what of moved ?? []) console.log(what);
-    if (minute % 5 === 3 && VIDEO && announcements && !(env.OUT ?? OUT) && Date.now() < Date.parse(LAUNCH ?? 0)) {
-      const { id: posted, error } = await askLive(env, '/video', { channelId: announcements.id }) ?? {};
-      if (posted) console.log(`The video is in announcements: ${posted}`);
-      if (error) console.error(`Video: ${error}`);
-    }
     if (minute % 5 === 2) await tellCommands(discord, env, application).catch((error) => console.error(`Commands: ${error.message}`));
     if (minute % 5 === 1) await sortRoles(discord, env, { guild, app: application }).catch((error) => console.error(`Order of the roles: ${error.message}`));
+    if (minute % 5 === 4 && announcements) await tellPlans(discord, env, { guild, channels, app: application }).catch((error) => console.error(`Plans: ${error.message}`));
     if (minute % 60 === 7) await renewEvents(discord, { guildId: id, botId: application.id }).catch((error) => console.error(`Events: ${error.message}`));
     if (!releases.length) continue;
-    const channel = channels.find((c) => c.type === TEXT_CHANNEL && c.name.endsWith('releases'));
+    const channel = findChannels(channels).releases;
     const role = guild.roles.find((r) => r.name === ROLES.releases.name);
     if (channel) await postReleases(discord, releases, { channelId: channel.id, roleId: role?.id, botId: application.id });
   }
@@ -291,6 +294,18 @@ async function sortRoles(discord, env, { guild, app }) {
   if (order.length) await discord.patch(`/guilds/${guild.id}/roles`, order, 'Arete setup');
   await askLive(env, '/made', { name, done: true });
   console.log(`The roles are in order: ${order.length ? 'changed' : 'they were already'}`);
+}
+
+// What comes next, once in announcements
+async function tellPlans(discord, env, { guild, channels, app }) {
+  const name = 'plans of the new apps';
+  if ((await askLive(env, '/made', { name }))?.made !== false) return;
+  // First, so that it is never there twice
+  if (!(await askLive(env, '/made', { name, done: true }))?.made) return;
+  const ids = Object.fromEntries(Object.entries(findChannels(channels)).map(([key, channel]) => [key, channel.id]));
+  const roleId = guild.roles.find((r) => sameName(r.name, ROLES.news.name))?.id;
+  await discord.send(ids.announcements, plansMessage({ channels: ids, roleId, origin: origin(app) }), roleId ? { roles: [roleId] } : {});
+  console.log('The plans are in announcements');
 }
 
 // Discord has to hear about a new command once
@@ -334,17 +349,25 @@ async function ideas({ pathname, searchParams }, env) {
       if (action === 'peeks' || action === 'peek') {
         const place = findChannels(channels).peeks;
         if (!place) return say('The channel is not there yet', 503);
-        return say(await (action === 'peek' ? peek : peeks)(discord, { channelId: place.id, botId: app.id, commit: time, env, live: (path, body) => askLive(env, path, body) }));
+        return say(await (action === 'peek' ? peek : peeks)(discord, { channelId: place.id, places: findChannels(channels), botId: app.id, commit: time, env, live: (path, body) => askLive(env, path, body) }));
       }
       const channel = findChannels(channels).ideas;
       if (action === 'server') {
-        const { ask, log } = findChannels(channels);
+        const there = findChannels(channels);
+        const { ask, log } = there;
         const { roles, owner_id: owner } = await discord.get(`/guilds/${id}`);
         // Whether the live connection still hears who comes online, and since when
         const { status, since } = await askLive(env, `/stats?user=${owner}`) ?? {};
         const numbers = channels.filter((c) => c.type === 2 && /\d/.test(c.name)).map((c) => c.name);
         const said = ask ? await discord.get(`/channels/${ask.id}/messages?limit=5`) : [];
-        return Response.json({ numbers, owner: status, since, look: log?.topic, ask: ask?.name, panel: said.some((m) => m.author.id === app.id), role: roles.some((r) => sameName(r.name, WRITER.name)), ...await askLive(env, '/tags') });
+        // What the look has and the server doesn't, and the news of the last days
+        const missing = [
+          ...CATEGORIES.flatMap((c) => [...(c.name && !channels.some((one) => one.type === 4 && one.name === c.name) ? [c.name] : []), ...c.channels.filter((one) => !there[one.key]).map((one) => one.name)]),
+          ...ROLE_ORDER.filter((name) => !roles.some((r) => sameName(r.name, name))),
+        ];
+        const order = channels.filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name);
+        const news = (await discord.get(`/channels/${there.announcements.id}/messages?limit=5`)).map((m) => [m.timestamp, JSON.stringify(m.components ?? []).match(/## ([^"\\]+)/)?.[1] ?? '']);
+        return Response.json({ missing, order, news, numbers, owner: status, since, look: log?.topic, ask: ask?.name, panel: said.some((m) => m.author.id === app.id), role: roles.some((r) => sameName(r.name, WRITER.name)), ...await askLive(env, '/tags') });
       }
       if (channel && answers) return say(await answerIdea(discord, { channelId: channel.id, id: time, guildId: id, botId: app.id, state, words: answers.slice(0, 600) }));
       if (channel) fresh.push(...readIdeas(await discord.get(`/channels/${channel.id}/messages?limit=100`), app.id).filter((one) => one.time > seen));

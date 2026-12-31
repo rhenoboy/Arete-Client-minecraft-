@@ -3,6 +3,8 @@
   "package": "io.github.rhenoboy.arete.ui.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AvatarRendererMixin",
+    "AvatarStateMixin",
     "ChatMixin",
     "ConnectScreenMixin",
     "CrosshairMixin",
@@ -15,20 +17,26 @@
     "HandMixin",
     "GuiGraphicsMixin",
     "HudMixin",
+    "HumanoidModelMixin",
     "KeyMappingMixin",
     "LevelLoadingScreenMixin",
+    "LivingEntityRendererMixin",
     "LoadingOverlayMixin",
     "OwnNameMixin",
+    "OwnSkinMixin",
     "PauseScreenAccess",
     "PlayerAccess",
     "PlayerListMixin",
     "ScreenMixin",
     "SelectionListMixin",
+    "ServerListMixin",
     "SetScreenMixin",
     "TabButtonMixin",
     "OverlayTextureMixin",
     "OwnCritMixin",
-    "ScreenEffectMixin"
+    "ScreenEffectMixin",
+    "TextDisplayMixin",
+    "TabButtonMixin"
   ],
   "injectors": {
     "defaultRequire": 1

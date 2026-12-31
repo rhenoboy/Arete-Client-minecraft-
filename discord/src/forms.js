@@ -9,7 +9,7 @@ const PUBLIC_THREAD_DAYS = 10_080; // a week, in minutes
 export const INVITE = /discord(?:app)?\.(?:gg|com\/invite)/i;
 
 export const AREAS = { launcher: 'The launcher', game: 'In the game', other: 'Something else' };
-export const PLACES = { launcher: 'For the launcher', game: 'For in the game', other: 'For something else' };
+export const PLACES = { launcher: 'For the launcher', game: 'For in the game', apps: 'For one of the new apps', other: 'For something else' };
 export const TOPICS = {
   crash: { name: 'Crash or won\'t start', ask: 'What do you see when it goes wrong?' },
   signin: { name: 'Signing in', ask: 'What happens when you sign in?' },
@@ -205,7 +205,7 @@ export async function answerIdea(discord, { channelId, id, guildId, botId, state
 export const QUICK = message(
   COLORS.sky,
   text('### Quick answers'),
-  text('**Windows shows a warning**\nThe installer is not signed yet, so Windows does not know it. Only download Arete from our GitHub.'),
+  text('**Windows shows a warning**\nThe installer is not signed yet, so Windows does not know it. Only download Arete from our website or our GitHub.'),
   text('**The game crashes after I added a mod**\nTurn that mod off and press Play again. Not sure which one it is? Arete can find it for you: it turns your mods off in halves, and puts them back when it is done.'),
   text('**I can\'t sign in**\nUse the Microsoft account that owns Minecraft: Java Edition. Does it say that the session expired? Then sign in again under Accounts.'),
   text('**Low FPS**\nClose other programs, and turn the shaders off to see if they are the cause. The performance mods are on by default.'),

@@ -15,6 +15,7 @@ const DAY = 86_400_000;
 export async function fakeDiscord({ botPermissions, port = 0 }) {
   let nextId = 5000n;
   const id = () => String(nextId++);
+  const bornNow = () => String((BigInt(Date.now() - 1420070400000) << 22n) + BigInt(id()));
   const allowed = BigInt(botPermissions);
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   let position = 0;
@@ -145,11 +146,11 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
       if (p[2] === 'roles') {
         if (method === 'GET') return [200, world.roles];
         if (body.icon && !body.icon.startsWith?.('data:image/png;base64,iVBOR')) return refuse('role icon');
-        if (method === 'POST' && BigInt(body.permissions) & ~allowed) return refuse(`role ${body.name}`);
+        if (method === 'POST' && BigInt(body.permissions ?? 0) & ~allowed) return refuse(`role ${body.name}`);
         if (method === 'POST') {
           // New roles come at the bottom, and all others move up
           for (const one of world.roles.slice(1)) one.position += 1;
-          world.roles.push({ ...body, id: String((BigInt(Date.now() - 1420070400000) << 22n) + BigInt(id())), position: 1 });
+          world.roles.push({ ...body, id: bornNow(), position: 1 });
           return [200, world.roles.at(-1)];
         }
         if (!p[3]) {
@@ -163,8 +164,8 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         const found = world.roles.find((r) => r.id === p[3]);
         if (body.icon && !world.guild.features.includes('ROLE_ICONS')) return refuse('role icon');
         if (body.colors || body.icon) return [200, Object.assign(found, body)];
-        if ((BigInt(body.permissions) ^ BigInt(found.permissions)) & ~allowed) return refuse(`change ${found.name}`);
-        found.permissions = body.permissions;
+        if ((BigInt(body.permissions ?? found.permissions) ^ BigInt(found.permissions)) & ~allowed) return refuse(`change ${found.name}`);
+        Object.assign(found, body);
         return [200, found];
       }
       if (p[2] === 'channels') {
@@ -176,7 +177,7 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         for (const o of body.permission_overwrites) {
           if ((BigInt(o.allow) | BigInt(o.deny)) & ~(allowed | BigInt(world.roles[0].permissions))) return refuse(`channel ${body.name}`);
         }
-        world.channels.push({ ...body, id: id() });
+        world.channels.push({ ...body, id: bornNow() });
         return [201, world.channels.at(-1)];
       }
       if (p[2] === 'members') {

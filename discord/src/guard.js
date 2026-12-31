@@ -1,9 +1,9 @@
 // The trap for spam bots, raids, people who flood the chat, and the numbers at the top of the server.
 // Discord's own AutoMod (in setup.js) stops spam at once, before anyone sees it.
 import {
-  COLORS, ROLES, button, message, row, text,
+  COLORS, ROLES, TALKS, button, message, row, text,
 } from './layout.js';
-import { findChannels, sameName } from './setup.js';
+import { bornAt, findChannels, sameName } from './setup.js';
 
 const HOUR = 3_600_000;
 const LONGEST = 28 * 24 * HOUR - 60_000; // the longest that Discord allows
@@ -41,14 +41,21 @@ export async function guard(discord, { guild, channels, app, joined = 0 }) {
         throw error;
       });
       if (person && id !== guild.owner_id && !person.roles.includes(team?.id)) {
-        await discord.patch(`/guilds/${guild.id}/members/${id}`, { communication_disabled_until: new Date(Date.now() + LONGEST).toISOString() }, REASON);
-        const sent = await attempt('DM', () => discord.dm(id, caught(guild, found.trap.id)));
-        await tell(message(
-          COLORS.red,
-          text(`**Caught in the trap**\n<@${id}> typed in <#${found.trap.id}>. They can't talk for 28 days, and what they wrote in the last hour is deleted.${told(sent)}`),
-          row(button(`admin:free:${id}`, 'It was a mistake', null, 2)),
-        ));
-        for (const key of ['general', 'screenshots', 'ideas', 'bugs']) if (found[key]) await wipe(found[key].id, id);
+        // A run that was cut off here is done again. They and the team hear it once
+        if (!(Date.parse(person.communication_disabled_until ?? 0) > Date.now() + LONGEST - HOUR)) {
+          await discord.patch(`/guilds/${guild.id}/members/${id}`, { communication_disabled_until: new Date(Date.now() + LONGEST).toISOString() }, REASON);
+          const sent = await attempt('DM', () => discord.dm(id, caught(guild, found.trap.id)));
+          await tell(message(
+            COLORS.red,
+            text(`**Caught in the trap**\n<@${id}> typed in <#${found.trap.id}>. They can't talk for 28 days, and what they wrote in the last hour is deleted.${told(sent)}`),
+            row(button(`admin:free:${id}`, 'It was a mistake', null, 2)),
+          ));
+        }
+        for (const key of ['ask', 'ideas', 'bugs', ...TALKS]) {
+          // A channel where nobody wrote in the last hour costs no request
+          const last = found[key]?.last_message_id;
+          if (found[key] && !(last && Date.now() - bornAt(last) > HOUR)) await wipe(found[key].id, id);
+        }
       }
       // Last, so that a run that fails halfway is done again
       for (const m of typed.filter((one) => one.author.id === id)) await discord.call('DELETE', `/channels/${found.trap.id}/messages/${m.id}`, undefined, REASON);

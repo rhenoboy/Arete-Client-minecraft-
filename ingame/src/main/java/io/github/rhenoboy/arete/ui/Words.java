@@ -33,7 +33,7 @@ public final class Words {
         for (int i = 0; i < with.length; i++) {
             english[i] = with[i] instanceof Component part ? english(part) : with[i];
         }
-        return String.format(text, english);
+        return with.length == 0 ? text : String.format(text, english);
     }
 
     /** A text that Minecraft made, in English. Text that a server or player wrote stays as it is. */

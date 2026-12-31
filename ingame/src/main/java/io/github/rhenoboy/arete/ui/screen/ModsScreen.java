@@ -14,6 +14,7 @@ import io.github.rhenoboy.arete.ui.mods.Launcher;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
 import io.github.rhenoboy.arete.ui.pvp.Pvp;
+import io.github.rhenoboy.arete.ui.wear.WardrobeScreen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -40,7 +41,7 @@ public class ModsScreen extends Screen {
     private static final float PICTURE = 88;
     private static final float DETAILS = 284;
     private static final float TOP = 88;
-    /** Room in the rail for the button of the party. */
+    /** Room in the rail for the buttons of the wardrobe and the party. */
     private static final float PARTY = 54;
 
     private enum Group {
@@ -124,6 +125,8 @@ public class ModsScreen extends Screen {
                 () -> this.open(new MoveScreen(this))).place(this.x + PAD, this.y + this.h - PAD - 46, RAIL, 46));
         }
 
+        this.addRenderableWidget(RoundButton.text(Style.SOFT, "wardrobe", Words.of("arete.wardrobe"), () -> this.open(new WardrobeScreen(this)))
+            .place(this.x + PAD, this.y + this.h - PAD - 46 - (Social.exists() ? 2 : 1) * PARTY, RAIL, 46));
         if (Social.exists()) {
             RoundButton party = RoundButton.text(Style.SOFT, "party", Words.of("arete.party"), () -> PartyScreen.open(this));
             this.addRenderableWidget(party.place(this.x + PAD, this.y + this.h - PAD - 46 - PARTY, RAIL, 46)).active = Social.on();
@@ -356,7 +359,7 @@ public class ModsScreen extends Screen {
     private void drawChanges(Canvas canvas) {
         int changes = Launcher.changes();
         if (changes > 0) {
-            float top = this.y + this.h - PAD - 46 - 12 - 62 - (Social.exists() ? PARTY : 0);
+            float top = this.y + this.h - PAD - 46 - 12 - 62 - (Social.exists() ? 2 : 1) * PARTY;
             canvas.round(this.x + PAD, top, RAIL, 62, 20, Look.CARD);
             canvas.icon("restart", this.x + PAD + 26, top + 31, 18, Look.GOLD);
             canvas.text(Words.get(changes == 1 ? "arete.mods.change" : "arete.mods.changes", changes), this.x + PAD + 48, top + 22, 14,
@@ -435,8 +438,10 @@ public class ModsScreen extends Screen {
         canvas.image(bit, x, y, w, h);
         canvas.round(x, y, w, h, round, Look.fade(Look.PAGE, 0.28f));
         if (own.part != null) {
-            float fit = Math.min(zoom * Math.min(1.3f, own.part.place().size), Math.min((w - 16) / own.part.width, (h - 14) / own.part.height));
-            own.part.preview(canvas, middleX - own.part.width * fit / 2, middleY - own.part.height * fit / 2, fit);
+            float fit = Math.min(zoom * Math.min(1.3f, own.part.place().size), Math.min((w - 16) / own.part.cardWidth(), (h - 14) / own.part.height));
+            // A part that isn't filled hangs to one side
+            float left = (own.part.width - own.part.cardWidth()) * own.part.place().x + own.part.cardWidth() / 2;
+            own.part.preview(canvas, middleX - left * fit, middleY - own.part.height * fit / 2, fit);
         } else {
             float fit = h / 104;
             // An effect flies further than its card

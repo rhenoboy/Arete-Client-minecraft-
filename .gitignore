@@ -6,3 +6,5 @@ OneLauncher.iml
 /packages/oneclient_app/icons/generated/
 /tools/fps/mod/build/
 /tools/fps/mod/.gradle/
+# Discord does not allow its library outside of the finished app
+discord_partner_sdk.*

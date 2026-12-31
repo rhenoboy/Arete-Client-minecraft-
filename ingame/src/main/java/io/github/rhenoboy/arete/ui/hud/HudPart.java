@@ -108,7 +108,7 @@ public enum HudPart {
             return Shield.missing();
         }
     },
-    TOTEMS(0.7f, 0.985f, 84, 38) {
+    TOTEMS(0.78f, 0.985f, 84, 38) {
         @Override
         void content(Canvas canvas, Minecraft mc, float x, float y) {
             int count = Shield.totems();
@@ -117,7 +117,7 @@ public enum HudPart {
             this.write(canvas, String.valueOf(count), x + 46, y + this.height / 2, 18, color, Canvas.Align.LEFT);
         }
     },
-    COMBO(0.5f, 0.6f, 134, 42) {
+    COMBO(0.36f, 0.5f, 134, 42) {
         @Override
         void draw(Canvas canvas, Minecraft mc, float x, float y) {
             Bag.drawCombo(canvas, this.width, this.height, this.place().glass, this.ink());
@@ -140,15 +140,20 @@ public enum HudPart {
             return Bag.noWaits();
         }
     },
-    SUPPLIES(0.5f, 0.79f, 316, 36) {
+    SUPPLIES(0.99f, 0.925f, 316, 36) {
         @Override
         void draw(Canvas canvas, Minecraft mc, float x, float y) {
-            Bag.drawSupplies(canvas, this.width, this.height, this.place().glass, this.ink());
+            Bag.drawSupplies(canvas, this.width, this.height, this.place().x, this.place().glass, this.ink());
         }
 
         @Override
         boolean empty() {
             return Bag.noSupplies();
+        }
+
+        @Override
+        public float cardWidth() {
+            return Bag.wide();
         }
     };
 
@@ -192,6 +197,11 @@ public enum HudPart {
     /** Nothing to tell right now. */
     boolean empty() {
         return false;
+    }
+
+    /** What of it is really used, to fill its card. */
+    public float cardWidth() {
+        return this.width;
     }
 
     public float wide() {
