@@ -1262,7 +1262,11 @@ mod tests {
         let skip: HashSet<String> = scan_mod_jars(&source)
             .await
             .into_iter()
-            .filter(|jar| jar.path.to_string_lossy().contains("bad"))
+            // Not the whole path: the random name of the temporary folder can hold "bad" too
+            .filter(|jar| {
+                let name = jar.path.file_name().unwrap_or_default();
+                name.to_string_lossy().starts_with("bad")
+            })
             .map(|jar| jar.hash)
             .collect();
         assert_eq!(skip.len(), 2);

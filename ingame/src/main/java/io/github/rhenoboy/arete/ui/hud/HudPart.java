@@ -8,6 +8,9 @@ import io.github.rhenoboy.arete.ui.draw.Look;
 import io.github.rhenoboy.arete.ui.screen.AretePauseScreen;
 import io.github.rhenoboy.arete.ui.party.PartyPart;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.pvp.Bag;
+import io.github.rhenoboy.arete.ui.pvp.Fights;
+import io.github.rhenoboy.arete.ui.pvp.Shield;
 import java.util.Locale;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -93,6 +96,65 @@ public enum HudPart {
         boolean empty() {
             return PartyPart.empty();
         }
+    },
+    SHIELD(0.5f, 0.855f, 134, 38) {
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            Shield.draw(canvas, this.width, this.height, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            return Shield.missing();
+        }
+    },
+    TOTEMS(0.78f, 0.985f, 84, 38) {
+        @Override
+        void content(Canvas canvas, Minecraft mc, float x, float y) {
+            int count = Shield.totems();
+            int color = count == 0 ? Shield.RED : this.ink();
+            canvas.icon("totem", x + 27, y + this.height / 2, 21, color);
+            this.write(canvas, String.valueOf(count), x + 46, y + this.height / 2, 18, color, Canvas.Align.LEFT);
+        }
+    },
+    COMBO(0.36f, 0.5f, 134, 42) {
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            Bag.drawCombo(canvas, this.width, this.height, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            // One hit is not a combo yet
+            return Fights.combo() < 2;
+        }
+    },
+    COOLDOWNS(0.64f, 0.5f, 134, 36) {
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            Bag.drawWaits(canvas, this.width, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            return Bag.noWaits();
+        }
+    },
+    SUPPLIES(0.99f, 0.925f, 316, 36) {
+        @Override
+        void draw(Canvas canvas, Minecraft mc, float x, float y) {
+            Bag.drawSupplies(canvas, this.width, this.height, this.place().x, this.place().glass, this.ink());
+        }
+
+        @Override
+        boolean empty() {
+            return Bag.noSupplies();
+        }
+
+        @Override
+        public float cardWidth() {
+            return Bag.wide();
+        }
     };
 
     /** The colors a player can choose from. */
@@ -135,6 +197,11 @@ public enum HudPart {
     /** Nothing to tell right now. */
     boolean empty() {
         return false;
+    }
+
+    /** What of it is really used, to fill its card. */
+    public float cardWidth() {
+        return this.width;
     }
 
     public float wide() {

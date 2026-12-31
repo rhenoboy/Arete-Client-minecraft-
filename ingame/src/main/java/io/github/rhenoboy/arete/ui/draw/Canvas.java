@@ -142,6 +142,33 @@ public final class Canvas implements AutoCloseable {
         this.blit(id, this.px(x), this.px(y), this.px(x + wide) - this.px(x), this.px(y + high) - this.px(y), 0, 0, w, h, w, h, -1);
     }
 
+    /** A white square picture in any size and color. */
+    public void tinted(Identifier id, int size, float x, float y, float wide, float high, int color) {
+        this.blit(id, this.px(x), this.px(y), this.pixels(wide), this.pixels(high), 0, 0, size, size, size, size, color);
+    }
+
+    /** The same around a middle, turned this many radians. */
+    public void spun(Identifier id, int size, float middleX, float middleY, float wide, float turn, int color) {
+        var pose = this.graphics.pose();
+        int across = this.pixels(wide);
+        pose.pushMatrix();
+        pose.translate(this.px(middleX), this.px(middleY));
+        pose.rotate(turn);
+        this.blit(id, -across / 2, -across / 2, across, across, 0, 0, size, size, size, size, color);
+        pose.popMatrix();
+    }
+
+    /** One of Minecraft's items. Only in a world: before that the game doesn't know its items yet. */
+    public void item(net.minecraft.world.item.ItemStack stack, float middleX, float middleY, float size) {
+        var pose = this.graphics.pose();
+        float zoom = size * this.unit / 16;
+        pose.pushMatrix();
+        pose.translate(this.px(middleX - size / 2), this.px(middleY - size / 2));
+        pose.scale(zoom, zoom);
+        this.graphics.fakeItem(stack, 0, 0);
+        pose.popMatrix();
+    }
+
     private static Identifier disc(int r) {
         return DISCS.computeIfAbsent(r, size -> Textures.upload(disc(size, false), false));
     }

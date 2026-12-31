@@ -13,6 +13,8 @@ import io.github.rhenoboy.arete.ui.mods.Installed;
 import io.github.rhenoboy.arete.ui.mods.Launcher;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.pvp.Pvp;
+import io.github.rhenoboy.arete.ui.wear.WardrobeScreen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,13 +41,14 @@ public class ModsScreen extends Screen {
     private static final float PICTURE = 88;
     private static final float DETAILS = 284;
     private static final float TOP = 88;
-    /** Room in the rail for the button of the party. */
+    /** Room in the rail for the buttons of the wardrobe and the party. */
     private static final float PARTY = 54;
 
     private enum Group {
         ALL("mods", entry -> entry.kind != Entry.Kind.HELPER),
         FAVOURITES("star", Entry::isFavourite),
         SCREEN("screen", entry -> entry.kind == Entry.Kind.SCREEN),
+        PVP("swords", entry -> entry instanceof Entry.Own own && own.isPvp()),
         LOOK("round", entry -> entry.kind == Entry.Kind.LOOK),
         MODS("mod", entry -> entry.kind == Entry.Kind.MOD),
         HELPERS("helpers", entry -> entry.kind == Entry.Kind.HELPER);
@@ -114,14 +117,16 @@ public class ModsScreen extends Screen {
 
         float railY = this.y + 84;
         for (Group each : Group.values()) {
-            this.addRenderableWidget(new GroupButton(each).place(this.x + PAD, railY, RAIL, 42));
-            railY += 46;
+            this.addRenderableWidget(new GroupButton(each).place(this.x + PAD, railY, RAIL, 38));
+            railY += 42;
         }
         if (this.minecraft.level != null) {
             this.addRenderableWidget(RoundButton.text(Style.SOFT, "move", Words.of("arete.move"),
                 () -> this.open(new MoveScreen(this))).place(this.x + PAD, this.y + this.h - PAD - 46, RAIL, 46));
         }
 
+        this.addRenderableWidget(RoundButton.text(Style.SOFT, "wardrobe", Words.of("arete.wardrobe"), () -> this.open(new WardrobeScreen(this)))
+            .place(this.x + PAD, this.y + this.h - PAD - 46 - (Social.exists() ? 2 : 1) * PARTY, RAIL, 46));
         if (Social.exists()) {
             RoundButton party = RoundButton.text(Style.SOFT, "party", Words.of("arete.party"), () -> PartyScreen.open(this));
             this.addRenderableWidget(party.place(this.x + PAD, this.y + this.h - PAD - 46 - PARTY, RAIL, 46)).active = Social.on();
@@ -354,7 +359,7 @@ public class ModsScreen extends Screen {
     private void drawChanges(Canvas canvas) {
         int changes = Launcher.changes();
         if (changes > 0) {
-            float top = this.y + this.h - PAD - 46 - 12 - 62 - (Social.exists() ? PARTY : 0);
+            float top = this.y + this.h - PAD - 46 - 12 - 62 - (Social.exists() ? 2 : 1) * PARTY;
             canvas.round(this.x + PAD, top, RAIL, 62, 20, Look.CARD);
             canvas.icon("restart", this.x + PAD + 26, top + 31, 18, Look.GOLD);
             canvas.text(Words.get(changes == 1 ? "arete.mods.change" : "arete.mods.changes", changes), this.x + PAD + 48, top + 22, 14,
@@ -433,18 +438,26 @@ public class ModsScreen extends Screen {
         canvas.image(bit, x, y, w, h);
         canvas.round(x, y, w, h, round, Look.fade(Look.PAGE, 0.28f));
         if (own.part != null) {
-            float fit = Math.min(zoom * Math.min(1.3f, own.part.place().size), Math.min((w - 16) / own.part.width, (h - 14) / own.part.height));
-            own.part.preview(canvas, middleX - own.part.width * fit / 2, middleY - own.part.height * fit / 2, fit);
+            float fit = Math.min(zoom * Math.min(1.3f, own.part.place().size), Math.min((w - 16) / own.part.cardWidth(), (h - 14) / own.part.height));
+            // A part that isn't filled hangs to one side
+            float left = (own.part.width - own.part.cardWidth()) * own.part.place().x + own.part.cardWidth() / 2;
+            own.part.preview(canvas, middleX - left * fit, middleY - own.part.height * fit / 2, fit);
         } else {
             float fit = h / 104;
+            // An effect flies further than its card
+            canvas.clip(x, y, w, h);
             try (Canvas small = canvas.zoomed(middleX, middleY, fit)) {
                 drawLook(small, own.card);
             }
+            canvas.unclip();
         }
     }
 
     /** A small drawing around 0, 0. */
     private static void drawLook(Canvas canvas, String id) {
+        if (Pvp.draw(canvas, id)) {
+            return;
+        }
         switch (id) {
             case "title" -> {
                 canvas.round(-66, -40, 132, 80, 16, Look.GLASS);
@@ -506,7 +519,7 @@ public class ModsScreen extends Screen {
         }
     }
 
-    private static void drawSwitch(Canvas canvas, float x, float y, float w, float h, boolean on, float glow) {
+    static void drawSwitch(Canvas canvas, float x, float y, float w, float h, boolean on, float glow) {
         canvas.pill(x, y, w, h, on ? Look.mix(Look.GOLD, Look.GOLD_HOVER, glow) : Look.mix(Look.CARD_LIT, Look.HANDLE, glow));
         float in = h / 6, knob = h - 2 * in;
         canvas.pill(on ? x + w - in - knob : x + in, y + in, knob, knob, on ? Look.INK : Look.TEXT_SOFT);

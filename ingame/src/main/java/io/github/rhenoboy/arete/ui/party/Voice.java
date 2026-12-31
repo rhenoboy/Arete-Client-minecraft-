@@ -5,15 +5,20 @@ import io.github.rhenoboy.arete.voice.Main;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -23,7 +28,13 @@ import net.minecraft.client.Minecraft;
 public final class Voice {
     /** Arete Client at Discord. This number is public. */
     private static final String APP = "1586756993584996414";
-    private static final Path LIBRARY = library();
+    /** Discord's library inside our own mod file. Discord wants it to come with Arete and never by itself. */
+    private static final URL INSIDE = Voice.class.getResource("/arete/voice/discord_partner_sdk.dll");
+    /** The library when it is already on this computer. */
+    private static final Path GIVEN = given();
+    private static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows") && System.getProperty("os.arch").equals("amd64");
+    private static final boolean MISSING = GIVEN == null && INSIDE == null && FabricLoader.getInstance().getModContainer("arete-ui")
+        .orElseThrow().getMetadata().getVersion().getFriendlyString().contains("-test");
     private static final long AGAIN = 30_000;
 
     public enum Account {
@@ -42,6 +53,9 @@ public final class Voice {
     private static Call call = Call.OFF;
     private static String secret;
     private static boolean linkFirst;
+    private static boolean asked;
+    /** The last try to link went wrong, so the button says so. */
+    private static boolean linkFailed;
     private static boolean muted;
     private static boolean deaf;
     private static long started;
@@ -50,14 +64,45 @@ public final class Voice {
     private Voice() {
     }
 
-    private static Path library() {
-        String given = System.getProperty("arete.voice.sdk", "");
-        return given.isEmpty() || !Files.isRegularFile(Path.of(given)) ? null : Path.of(given);
+    private static Path given() {
+        Path file = Path.of(System.getProperty("arete.voice.sdk", home().resolve("discord_partner_sdk.dll").toString()));
+        return Files.isRegularFile(file) ? file : null;
     }
 
     /** Whether voice can work at all in this game. */
     public static boolean exists() {
-        return LIBRARY != null;
+        return GIVEN != null || INSIDE != null && WINDOWS;
+    }
+
+    /**
+     * Whether a tester still has to run the installer that brings voice. Others see nothing about voice until Discord
+     * lets everybody use it.
+     */
+    static boolean missing() {
+        return MISSING;
+    }
+
+    /** Where the library is. Takes it out of the mod file when it is not there yet or from another version. */
+    private static Path library() throws IOException {
+        if (INSIDE == null || !WINDOWS || !System.getProperty("arete.voice.sdk", "").isEmpty()) {
+            return GIVEN;
+        }
+        byte[] bytes;
+        try (InputStream in = INSIDE.openStream()) {
+            bytes = in.readAllBytes();
+        }
+        Path file = home().resolve("discord_partner_sdk.dll");
+        if (!Files.isRegularFile(file) || !Arrays.equals(bytes, Files.readAllBytes(file))) {
+            Files.createDirectories(home());
+            Path fresh = Files.createTempFile(home(), "sdk", ".tmp");
+            try {
+                Files.write(fresh, bytes);
+                Files.move(fresh, file, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(fresh);
+            }
+        }
+        return file;
     }
 
     public static Account account() {
@@ -88,6 +133,10 @@ public final class Voice {
         return player.equals(Social.self()) ? muted || deaf : MUTED.contains(player);
     }
 
+    static boolean linkFailed() {
+        return linkFailed;
+    }
+
     static int changes() {
         return changes;
     }
@@ -95,6 +144,10 @@ public final class Voice {
     /** Follows the party: joins its call, goes to the next one, or hangs up. */
     static void tick() {
         if (!exists()) {
+            if (!asked && Social.on()) {
+                asked = true;
+                AreteUi.LOG.info("Voice: off, Discord's library is not on this computer");
+            }
             return;
         }
         State state = Social.state();
@@ -145,7 +198,7 @@ public final class Voice {
                 ProcessHandle.current().info().command().orElseGet(() -> Path.of(System.getProperty("java.home"), "bin", "java").toString()),
                 "-Xmx64m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "--enable-native-access=ALL-UNNAMED",
                 "-cp", String.join(File.pathSeparator, ourFiles()), Main.class.getName(),
-                LIBRARY.toString(), APP, token.toString())
+                library().toString(), APP, token.toString())
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             program = fresh;
             Thread reader = new Thread(() -> listen(fresh), "Arete voice");
@@ -187,6 +240,7 @@ public final class Voice {
         }
         Minecraft.getInstance().execute(() -> {
             if (program == from) {
+                from.onExit().thenAccept(gone -> AreteUi.LOG.warn("Voice stopped by itself with {}", gone.exitValue()));
                 program = null;
                 secret = null;
                 account = Account.UNKNOWN;
@@ -199,11 +253,15 @@ public final class Voice {
         switch (words[0]) {
             case "account" -> {
                 account = Account.valueOf(words[1].toUpperCase(java.util.Locale.ROOT));
+                linkFailed &= account == Account.UNLINKED;
                 if (linkFirst && account != Account.UNKNOWN) {
                     linkFirst = false;
                     if (account == Account.UNLINKED) {
                         order("link");
                     }
+                } else if (account == Account.UNLINKED && !asked) {
+                    asked = true;
+                    News.voice();
                 }
             }
             case "call" -> {
@@ -226,7 +284,10 @@ public final class Voice {
                     return;
                 }
             }
-            case "problem" -> AreteUi.LOG.warn("Voice: {}", String.join(" ", words));
+            case "problem" -> {
+                AreteUi.LOG.warn("Voice: {}", String.join(" ", words));
+                linkFailed |= words[1].equals("link");
+            }
             default -> {
             }
         }

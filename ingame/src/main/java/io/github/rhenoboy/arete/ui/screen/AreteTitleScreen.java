@@ -8,9 +8,11 @@ import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.draw.Canvas;
 import io.github.rhenoboy.arete.ui.draw.Letters;
 import io.github.rhenoboy.arete.ui.draw.Look;
+import io.github.rhenoboy.arete.ui.party.Lineup;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.minecraft.SharedConstants;
@@ -55,6 +57,7 @@ public class AreteTitleScreen extends TitleScreen {
 
     private final ServerStatusPinger pinger = new ServerStatusPinger();
     private final Player player;
+    private final Lineup lineup = new Lineup();
     private List<Recent> recents;
     private int chosen;
     private Recent pinged;
@@ -234,7 +237,6 @@ public class AreteTitleScreen extends TitleScreen {
         try (Canvas canvas = Canvas.open(graphics)) {
             Backdrop.picture(canvas);
             canvas.sideShade(0, 0, canvas.width * 0.62f, canvas.height, Look.fade(Look.PAGE, 0.62f));
-            Backdrop.shadow(canvas);
         }
         float feetX, feetY, tall;
         try (Canvas canvas = Canvas.open(graphics)) {
@@ -242,9 +244,15 @@ public class AreteTitleScreen extends TitleScreen {
             feetY = Backdrop.feetY(canvas);
             tall = Backdrop.playerHeight(canvas);
         }
+        List<UUID> party = Lineup.others();
+        this.lineup.around(graphics, party, feetX, feetY, tall, mouseX / gui, mouseY / gui, Backdrop::shadow);
+        try (Canvas canvas = Canvas.open(graphics)) {
+            Backdrop.shadow(canvas, 0, 0);
+        }
         this.player.draw(graphics, feetX, feetY, tall, mouseX / gui, mouseY / gui);
         try (Canvas canvas = Canvas.open(graphics)) {
             Backdrop.drift(canvas);
+            Lineup.names(canvas, party, feetX, feetY, tall);
             this.drawName(canvas, feetX, feetY - tall - 30);
             float left = this.smallLeft - 6;
             canvas.pill(left, 24, canvas.width - 28 - left, 48, Look.GLASS);

@@ -9,8 +9,8 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
 
-/** You, with your own skin. */
-final class Player {
+/** You with your own skin, or somebody else. */
+public final class Player {
     /** The body stands a bit to the side, like in the picture that the shadow is from. */
     private static final float BODY = -14;
     private static final double WAVE = 2.2;
@@ -23,12 +23,21 @@ final class Player {
     //$ private final net.minecraft.client.model.player.PlayerModel wide;
     //$ private final net.minecraft.client.model.player.PlayerModel slim;
     //#endif
+    private final Supplier<PlayerSkin> looks;
+    /** So that players next to each other do not breathe as one. */
+    private final double ahead = Math.random() * 20;
     private float turn;
     private float look;
     private long waves = System.nanoTime();
     private long last = System.nanoTime();
 
-    Player(Minecraft mc) {
+    /** You. */
+    public Player(Minecraft mc) {
+        this(mc, Player::skin);
+    }
+
+    public Player(Minecraft mc, Supplier<PlayerSkin> looks) {
+        this.looks = looks;
         var parts = mc.getEntityModels().bakeLayer(ModelLayers.PLAYER);
         var slimParts = mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM);
         //#if 26.2
@@ -45,7 +54,7 @@ final class Player {
         if (skin == null) {
             skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
         }
-        return skin.get();
+        return io.github.rhenoboy.arete.ui.wear.Skins.own(skin.get());
     }
 
     /** Raises a hand. */
@@ -54,7 +63,7 @@ final class Player {
     }
 
     /** Stands with both feet at floor, breathes and looks at the mouse. */
-    void draw(GuiGraphicsExtractor graphics, float middle, float floor, float height, float mouseX, float mouseY) {
+    public void draw(GuiGraphicsExtractor graphics, float middle, float floor, float height, float mouseX, float mouseY) {
         long now = System.nanoTime();
         float step = 1 - (float) Math.exp(-(now - this.last) / 220_000_000.0);
         this.last = now;
@@ -63,7 +72,7 @@ final class Player {
         this.turn += (toTurn - this.turn) * step;
         this.look += (toLook - this.look) * step;
 
-        PlayerSkin skin = skin();
+        PlayerSkin skin = this.looks.get();
         var model = skin.model() == PlayerModelType.SLIM ? this.slim : this.wide;
         this.pose(model.root(), now);
         float gui = Canvas.guiUnit();
@@ -76,7 +85,7 @@ final class Player {
     }
 
     private void pose(ModelPart body, long now) {
-        double time = now / 1e9;
+        double time = now / 1e9 + this.ahead;
         ModelPart head = body.getChild("head"), left = body.getChild("left_arm"), right = body.getChild("right_arm");
         head.yRot = (float) Math.toRadians(this.turn * 0.75f - BODY);
         head.xRot = (float) Math.toRadians(this.look);

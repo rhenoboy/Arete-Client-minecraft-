@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
 
@@ -58,6 +59,12 @@ public final class Names {
     public static String name(UUID player) {
         GameProfile profile = of(player).profile;
         return profile == null ? "\u2026" : profile.name();
+    }
+
+    /** Everything of the skin, or one of Minecraft's own until Mojang answered. */
+    static PlayerSkin look(UUID player) {
+        Supplier<PlayerSkin> skin = of(player).skin;
+        return skin == null ? DefaultPlayerSkin.get(player) : skin.get();
     }
 
     /** The skin, or null until Mojang answered. */

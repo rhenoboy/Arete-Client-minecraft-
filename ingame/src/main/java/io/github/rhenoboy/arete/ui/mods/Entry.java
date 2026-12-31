@@ -5,8 +5,12 @@ import io.github.rhenoboy.arete.ui.Settings;
 import io.github.rhenoboy.arete.ui.Words;
 import io.github.rhenoboy.arete.ui.hud.HudPart;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.pvp.Burst;
+import io.github.rhenoboy.arete.ui.pvp.Pvp;
+import io.github.rhenoboy.arete.ui.screen.TuneScreen;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -71,6 +75,10 @@ public abstract class Entry {
         private final BooleanSupplier on;
         private final Runnable flip;
 
+        /** The cards of the PvP modules, also in a group of their own. */
+        private static final Set<String> PVP = Set.of("shield", "totems", "combo", "cooldowns", "supplies", "crosshair", "hands",
+            "hurt", "fire", "pop");
+
         private Own(String card, HudPart part, BooleanSupplier on, Runnable flip) {
             super("arete/" + card, Words.get("arete.card." + card), part != null ? Kind.SCREEN : Kind.LOOK);
             this.card = card;
@@ -82,6 +90,20 @@ public abstract class Entry {
         @Override
         public String about() {
             return Words.get("arete.card." + this.card + ".about");
+        }
+
+        public boolean isPvp() {
+            return PVP.contains(this.card) || this.card.startsWith("pvp_");
+        }
+
+        @Override
+        public boolean hasSettings() {
+            return this.isPvp() && this.part == null;
+        }
+
+        @Override
+        public Screen settings(Screen parent) {
+            return new TuneScreen(parent, this);
         }
 
         @Override
@@ -110,8 +132,17 @@ public abstract class Entry {
             }
             all.add(new Own(part.id(), part, () -> part.place().on, () -> part.place().on ^= true));
         }
-        all.addAll(Installed.list());
         Settings settings = AreteUi.SETTINGS;
+        Pvp pvp = settings.pvp;
+        for (Burst burst : Burst.values()) {
+            all.add(new Own(burst.card(), null, () -> burst.mine().on, () -> burst.mine().on ^= true));
+        }
+        all.add(new Own("crosshair", null, () -> pvp.cross.on, () -> pvp.cross.on ^= true));
+        all.add(new Own("hands", null, () -> pvp.hands.on, () -> pvp.hands.on ^= true));
+        all.add(new Own("hurt", null, () -> pvp.hurt.on, () -> pvp.hurt.on ^= true));
+        all.add(new Own("fire", null, () -> pvp.fire.on, () -> pvp.fire.on ^= true));
+        all.add(new Own("pop", null, () -> pvp.pop.on, () -> pvp.pop.on ^= true));
+        all.addAll(Installed.list());
         if (Social.exists()) {
             all.add(new Own("friends", null, () -> settings.friends, () -> settings.friends ^= true));
         }

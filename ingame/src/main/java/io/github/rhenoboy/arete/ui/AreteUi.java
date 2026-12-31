@@ -4,8 +4,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.rhenoboy.arete.ui.hud.Clicks;
 import io.github.rhenoboy.arete.ui.party.PartyScreen;
 import io.github.rhenoboy.arete.ui.party.Social;
+import io.github.rhenoboy.arete.ui.pvp.Fights;
 import io.github.rhenoboy.arete.ui.screen.Backdrop;
 import io.github.rhenoboy.arete.ui.screen.ModsScreen;
+import io.github.rhenoboy.arete.ui.wear.EmoteWheel;
+import io.github.rhenoboy.arete.ui.wear.Mine;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -25,8 +28,10 @@ public final class AreteUi implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Backdrop.prepare();
+        Fights.prepare();
         KeyMapping menu = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.arete.menu", InputConstants.KEY_RSHIFT, KEYS));
+        KeyMappingHelper.registerKeyMapping(EmoteWheel.KEY);
         if (Social.exists()) {
             KeyMappingHelper.registerKeyMapping(PartyScreen.KEY);
             ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Social.stop());
@@ -41,6 +46,13 @@ public final class AreteUi implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             Clicks.tick();
             Social.tick();
+            Fights.tick();
+            Mine.tick();
+            while (EmoteWheel.KEY.consumeClick()) {
+                if (mc.gui.screen() == null && mc.player != null) {
+                    EmoteWheel.open();
+                }
+            }
             while (PartyScreen.KEY.consumeClick()) {
                 if (Social.on() && mc.gui.screen() == null) {
                     PartyScreen.open(null);
