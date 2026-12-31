@@ -6,6 +6,28 @@ const EXE = [0x4d, 0x5a];
 const ZIP = [0x50, 0x4b];
 const no = (words, status = 400) => new Response(words, { status });
 
+/** A whole file as an answer, from its parts. */
+export function streamOf(part, { size, parts, name }) {
+  let n = 0;
+  // One part at a time, because the whole file does not fit in the memory of many downloads
+  const stream = new ReadableStream({
+    pull: (to) => {
+      try {
+        to.enqueue(part(n++));
+        if (n === parts) to.close();
+      } catch (error) {
+        to.error(error);
+      }
+    },
+  }, { highWaterMark: 0 });
+  // Cloudflare only tells a browser how big a file is when the stream knows it
+  const sized = globalThis.FixedLengthStream && new FixedLengthStream(size);
+  if (sized) stream.pipeTo(sized.writable).catch(() => {});
+  return new Response(sized ? sized.readable : stream, {
+    headers: { 'content-length': String(size), 'content-disposition': `attachment; filename="${name}"` },
+  });
+}
+
 export class Builds {
   constructor(sql) {
     this.sql = sql;
@@ -73,23 +95,6 @@ export class Builds {
     if (!build) return no('There is no version yet', 404);
     const part = (n) => new Uint8Array(this.rows('SELECT bytes FROM parts WHERE build = ? AND n = ?', build.id, n)[0].bytes);
     const isZip = ZIP.every((byte, i) => part(0)[i] === byte);
-    let n = 0;
-    // One part at a time, because the whole file does not fit in the memory of many downloads
-    const stream = new ReadableStream({
-      pull: (to) => {
-        try {
-          to.enqueue(part(n++));
-          if (n === build.parts) to.close();
-        } catch (error) {
-          to.error(error);
-        }
-      },
-    }, { highWaterMark: 0 });
-    // Cloudflare only tells a browser how big a file is when the stream knows it
-    const sized = globalThis.FixedLengthStream && new FixedLengthStream(build.size);
-    if (sized) stream.pipeTo(sized.writable).catch(() => {});
-    return new Response(sized ? sized.readable : stream, {
-      headers: { 'content-length': String(build.size), 'content-disposition': `attachment; filename="Arete-Early-Access${isZip ? '.zip' : '-Setup.exe'}"` },
-    });
+    return streamOf(part, { size: build.size, parts: build.parts, name: `Arete-Early-Access${isZip ? '.zip' : '-Setup.exe'}` });
   }
 }

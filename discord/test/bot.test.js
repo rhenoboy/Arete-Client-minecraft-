@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { afterEach, test } from 'node:test';
@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { Builds } from '../src/builds.js';
 import { PART } from '../src/early.js';
 import { BOT_PERMISSIONS, CATEGORIES, LAUNCH, LOOK, OUT, P, PANELS, WEBSITE } from '../src/layout.js';
+import { Shared } from '../src/shared.js';
 import { downloads, releaseMessage } from '../src/releases.js';
 import worker, { forgetApp } from '../src/worker.js';
 import { BOT, GUILD, HELPER, OWNER, PLAYER, fakeDiscord } from './fake-discord.js';
@@ -229,10 +230,18 @@ test('the apps get their own categories, the old one becomes info, and the plans
   for (const c of soon) c.name = c.name.replace(/👀soon👀[^・]*/u, '👀soon👀');
   channel('bot-log').topic = 'Look 15.';
   await build();
-  assert.equal(soon.find((c) => c.name.endsWith('rblx-releases')).name, '👀soon👀🚀・rblx-releases');
+  assert.equal(soon.find((c) => c.name.endsWith('dc-releases')).name, '👀soon👀🚀・dc-releases');
   assert.ok(soon.every((c) => world.channels.includes(c) && !c.name.startsWith('👀soon👀・')));
   assert.equal(world.channels.filter(isNew).length, 4 + 8 + 7 + 6 + 6);
-  assert.ok(world.channels.filter((c) => /rblx|dc\b|sp\b/i.test(c.name)).every((c) => /👀.?soon.?👀/i.test(c.name)));
+  assert.ok(world.channels.filter((c) => /dc\b|sp\b/i.test(c.name)).every((c) => /👀.?soon.?👀/i.test(c.name)));
+  // An app that comes out loses SOON, and keeps its channels
+  const out = world.channels.find((c) => c.name === '🚀・rblx-releases');
+  const group = world.channels.find((c) => c.id === out.parent_id);
+  [out.name, group.name] = ['👀soon👀🚀・rblx-releases', '🧱 Arete Client RBLX 👀 SOON 👀'];
+  const howMany = world.channels.length;
+  channel('bot-log').topic = 'Look 21.';
+  await build();
+  assert.deepEqual([out.name, group.name, world.channels.length], ['🚀・rblx-releases', '🧱 Arete Client RBLX', howMany]);
   const plans = () => world.messages.filter((m) => JSON.stringify(m.components).includes('getting bigger'));
   await tick(4);
   await tick(9);
@@ -966,12 +975,14 @@ async function startEarly() {
   const made = remember(env);
   const other = env.LIVE.get();
   const db = new DatabaseSync(':memory:');
-  const builds = new Builds({ exec: (query, ...values) => {
+  const sql = { exec: (query, ...values) => {
     const rows = db.prepare(query).all(...values);
     return { toArray: () => rows };
-  } });
-  env.LIVE.get = () => ({ fetch: (url, init) => (new URL(url).pathname.startsWith('/early')
-    ? builds.fetch(new Request(url, { ...init, duplex: 'half' }), new URL(url)) : other.fetch(url, init)) });
+  } };
+  const builds = new Builds(sql);
+  const shared = new Shared(sql, `${env.DISCORD_API}/files`);
+  env.LIVE.get = () => ({ fetch: (url, init) => (/^\/(early|shared)/.test(new URL(url).pathname)
+    ? (new URL(url).pathname.startsWith('/early') ? builds : shared).fetch(new Request(url, { ...init, duplex: 'half' }), new URL(url)) : other.fetch(url, init)) });
   world.members[PLAYER].push(role('Early access MC').id);
   const dms = (who) => world.messages.filter((m) => m.channel_id === `dm-${who}`);
   const linkIn = (body) => buttons({ components: body.components }).find((b) => b.url)?.url;
@@ -1201,5 +1212,54 @@ test('a sneak peek is posted once, with its pictures', async () => {
   assert.equal(await read(`peek/${other}`), 'Posted');
   assert.equal(world.messages.at(-1).channel_id, world.channels.find((c) => c.name.endsWith('rblx-sneak-peeks')).id);
   assert.match(JSON.stringify(world.messages.at(-1).components), /Not made or approved by Roblox/);
+  assert.deepEqual(world.refused, []);
+});
+
+test('a test version of a new app is for everyone in the server, and never readable on the way', async () => {
+  const { world, env, discord, settle, role, address } = await startEarly();
+  env.IDEAS_KEY = createHash('sha256').update('secret').digest('hex');
+  env.GITHUB_RAW = `${env.DISCORD_API}/files`;
+  const key = createHash('sha256').update('share secret').digest();
+  const files = { app: program(PART + 5, 7), source: Buffer.from('PK source') };
+  const put = (commit, { broken = false, version = '0.1.0' } = {}) => {
+    const at = `/files/rhenoboy/Arete-Client-minecraft-/${commit}/share`;
+    const plan = { app: 'rblx', version, words: 'A test version', files: {} };
+    for (const [file, bytes] of Object.entries(files)) {
+      const parts = Math.ceil(bytes.length / PART);
+      for (let n = 0; n < parts; n++) {
+        const iv = randomBytes(12);
+        const cipher = createCipheriv('aes-256-gcm', key, iv);
+        world.files[`${at}/${file}.${n}`] = Buffer.concat([iv, cipher.update(bytes.subarray(n * PART, (n + 1) * PART)), cipher.final(), cipher.getAuthTag()]);
+      }
+      plan.files[file] = { name: `${file}.bin`, parts, sha256: createHash('sha256').update(broken ? 'other' : bytes).digest('hex') };
+    }
+    world.files[`${at}/share.json`] = JSON.stringify(plan);
+  };
+  const share = async (commit) => (await fetch(`${address}/ideas/secret/share/${commit}`)).text();
+  const place = world.channels.find((c) => c.name.endsWith('rblx-releases')).id;
+  const press = async () => {
+    await discord.press('share:rblx', PLAYER, place);
+    await settle();
+    return world.replies.at(-1);
+  };
+  assert.match(JSON.stringify(await press()), /did not work/);
+  assert.equal((await fetch(`${address}/ideas/wrong/share/${'a'.repeat(40)}`)).status, 404);
+  assert.match(await share('a'.repeat(40)), /can't get share.json/);
+  put('b'.repeat(40), { broken: true });
+  assert.match(await share('b'.repeat(40)), /not complete/);
+  put('c'.repeat(40));
+  assert.equal(await share('c'.repeat(40)), 'Posted');
+  assert.match(await share('c'.repeat(40)), /there already/);
+  const posts = world.messages.filter((m) => m.channel_id === place && JSON.stringify(m).includes('A test version'));
+  assert.equal(posts.length, 1);
+  assert.deepEqual(posts[0].allowed_mentions, { parse: [], roles: [role('RBLX pings').id] });
+
+  const [app, source] = buttons({ components: (await press()).components }).filter((b) => b.url).map((b) => b.url);
+  const file = await fetch(app);
+  assert.equal(file.headers.get('content-disposition'), 'attachment; filename="app.bin"');
+  assert.ok(Buffer.from(await file.arrayBuffer()).equals(files.app));
+  assert.equal(await (await fetch(source)).text(), 'PK source');
+  assert.equal((await fetch(`${app}/other`)).status, 404);
+  assert.equal((await fetch(`${address}/early/${'0'.repeat(64)}`)).status, 404);
   assert.deepEqual(world.refused, []);
 });
