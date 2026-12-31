@@ -14,7 +14,7 @@ import {
   BOT_PERMISSIONS, CATEGORIES, COLORS, COMMANDS, EARLY, EARLY_ALL, GITHUB, LAUNCH, OUT, ROLES, ROLE_ORDER, VIDEO, WRITER, message, plansMessage, text,
 } from './layout.js';
 import { downloads, fetchReleases, postReleases, releaseMessage } from './releases.js';
-import { buildServer, findChannels, needsBuild, orderOfRoles, sameName } from './setup.js';
+import { buildServer, findChannels, leftovers, needsBuild, orderOfRoles, sameName } from './setup.js';
 import { askToClose, closeTicket, openTicket, ticketOf } from './tickets.js';
 import { apply, decide, notYet, writerForm } from './writer.js';
 
@@ -257,7 +257,7 @@ async function tick(env, minute) {
       console.log(report(await buildServer(discord, { guild, channels, app: application, origin: origin(application), files: filesFrom(env), live: (path, body) => askLive(env, path, body) })));
       return;
     }
-    const { trap, log, announcements, ask, hello, rules, roles, general } = findChannels(channels);
+    const { trap, log, announcements, ask, hello, rules, roles, 'chat-mc': general } = findChannels(channels);
     const live = await askLive(env, '/look', {
       guildId: id, ownerId: guild.owner_id, trapId: trap?.id, logId: log?.id, teamId: guild.roles.find((r) => r.name === ROLES.team.name)?.id,
       earlyIds: guild.roles.filter((r) => [EARLY, EARLY_ALL].some((name) => sameName(r.name, name))).map((r) => r.id), askId: ask?.id, writerId: guild.roles.find((r) => sameName(r.name, WRITER.name))?.id, tags: guild.features.includes('GUILD_TAGS'),
@@ -367,7 +367,8 @@ async function ideas({ pathname, searchParams }, env) {
         ];
         const order = channels.filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => c.name);
         const news = (await discord.get(`/channels/${there.announcements.id}/messages?limit=5`)).map((m) => [m.timestamp, JSON.stringify(m.components ?? []).match(/## ([^"\\]+)/)?.[1] ?? '']);
-        return Response.json({ missing, order, news, numbers, owner: status, since, look: log?.topic, ask: ask?.name, panel: said.some((m) => m.author.id === app.id), role: roles.some((r) => sameName(r.name, WRITER.name)), ...await askLive(env, '/tags') });
+        const old = (await leftovers(discord, channels)).map((one) => `${one.channel.name}: ${one.people.length} messages of people`);
+        return Response.json({ missing, old, order, news, numbers, owner: status, since, look: log?.topic, ask: ask?.name, panel: said.some((m) => m.author.id === app.id), role: roles.some((r) => sameName(r.name, WRITER.name)), ...await askLive(env, '/tags') });
       }
       if (channel && answers) return say(await answerIdea(discord, { channelId: channel.id, id: time, guildId: id, botId: app.id, state, words: answers.slice(0, 600) }));
       if (channel) fresh.push(...readIdeas(await discord.get(`/channels/${channel.id}/messages?limit=100`), app.id).filter((one) => one.time > seen));

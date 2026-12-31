@@ -1,7 +1,7 @@
 // The admin panel in #admin-panel. Every button answers with a message only the person who
 // pressed it can see, and everything that changes something is written in the bot's log channel.
 import {
-  BOT_ROLE, GOLD, GREY, P, ROLES, TEXT_CHANNEL, button, line, link, message, row, text,
+  BOT_ROLE, GOLD, GREY, P, ROLES, TALKS, TEXT_CHANNEL, button, line, link, message, row, text,
 } from './layout.js';
 import { earlyCard, earlyForm, uploadCard, welcomeEarly } from './early.js';
 import { eventForm, eventPreview, makeEvent, readPreview } from './events.js';
@@ -12,7 +12,7 @@ const EPHEMERAL = 64;
 const ADMIN = 1n << 3n;
 const RED = 4;
 const FOURTEEN_DAYS = 14 * 24 * 60 * 60_000;
-const LOCKABLE = ['general', 'screenshots'];
+const LOCKABLE = TALKS;
 // Here people only talk in threads
 const IN_THREADS = ['bugs', 'ideas'];
 const TALK = (key) => (IN_THREADS.includes(key) ? P.SendMessagesInThreads : P.SendMessages | P.SendMessagesInThreads);
