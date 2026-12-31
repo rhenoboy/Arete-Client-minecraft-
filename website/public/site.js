@@ -250,7 +250,7 @@ const findRelease = async () => {
     for (const link of links) { link.textContent = 'GitHub'; link.href = 'https://github.com/rhenoboy/Arete-Client-minecraft-'; }
     return;
   }
-  $('#get-text').textContent = `Version ${release.version}, free and open source`;
+  $('#get-text').textContent = `Version ${release.version} for Minecraft on Windows, free and open source`;
   $('#mb').textContent = $('#mb').dataset.to = Math.round(release.size / 1e6);
   for (const link of links) link.addEventListener('click', () => {
     $('#get-text').textContent = 'Open Arete Client Setup in your downloads. Windows may show a warning, because the installer has no paid signature yet.';
