@@ -1,6 +1,6 @@
 // Builds the server from layout.js. Safe to run again: it finds what is already there by
-// name, only adds what is missing, and never deletes a role or message, or a channel where someone wrote
-// (only its own posts about releases, as long as Arete is not out). After a new
+// name, only adds what is missing, and never deletes a channel, role or message
+// (only its own posts about releases, as long as Arete is not out, and GONE). After a new
 // LOOK it also gives what it built before the new names, colors and texts.
 import { OutOfTime, allowIntents } from './discord.js';
 import { RELEASE_PAGE } from './releases.js';
@@ -109,7 +109,7 @@ export function orderOfRoles(roles, guildId, botId) {
 /** The channels that are not in the look any more, with what people wrote in them. When their category was deleted, they stand on their own. The same name in another category is someone else's. */
 export async function leftovers(discord, channels) {
   const parent = channels.find((c) => c.type === CATEGORY && sameName(c.name, GONE.category));
-  const left = channels.filter((c) => c.type === TEXT_CHANNEL && (!c.parent_id || c.parent_id === parent?.id) && GONE.channels.some((name) => sameName(name, c.name)));
+  const left = channels.filter((c) => c.type === TEXT_CHANNEL && bornAt(c.id) < Date.parse(GONE.before) && (!c.parent_id || c.parent_id === parent?.id) && GONE.channels.some((name) => sameName(name, c.name)));
   // Type 0 and 19 are messages and answers. The rest is Discord's own, like "joined the server"
   return Promise.all(left.map(async (channel) => ({
     channel, people: (await discord.get(`/channels/${channel.id}/messages?limit=100`)).filter((m) => !m.author.bot && [0, 19].includes(m.type ?? 0)),
@@ -243,10 +243,10 @@ export async function buildServer(discord, { guild, channels, app, origin, files
 
     if (old) {
       const left = await leftovers(discord, channels);
-      const empty = left.filter(({ people }) => !people.length).map(({ channel }) => channel);
-      for (const { id, name } of empty) await attempt(`taking #${name} away`, () => discord.call('DELETE', `/channels/${id}`, undefined, REASON));
+      const gone = left.map(({ channel }) => channel);
+      for (const { id, name } of gone) await attempt(`taking #${name} away`, () => discord.call('DELETE', `/channels/${id}`, undefined, REASON));
       const parent = channels.find((c) => c.type === CATEGORY && sameName(c.name, GONE.category));
-      if (parent && !channels.some((c) => c.parent_id === parent.id && !empty.includes(c))) await attempt(`taking ${parent.name} away`, () => discord.call('DELETE', `/channels/${parent.id}`, undefined, REASON));
+      if (parent && !channels.some((c) => c.parent_id === parent.id && !gone.includes(c))) await attempt(`taking ${parent.name} away`, () => discord.call('DELETE', `/channels/${parent.id}`, undefined, REASON));
     }
 
     const existing = await discord.get(`${base}/auto-moderation/rules`);

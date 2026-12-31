@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 19;
+export const LOOK = 20;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -200,8 +200,9 @@ export const CATEGORIES = [
     ],
   },
 ];
-// What was here before. The bot takes it away, except a channel where someone wrote: deleting that is up to the owner
-export const GONE = { category: '💬 Community', channels: ['💬・general', '📸・screenshots'] };
+// What was here before. The owner chose on 31 December 2026 to delete it for good, with the messages.
+// Only the channels from before that day: a new one with the same name stays
+export const GONE = { category: '💬 Community', channels: ['💬・general', '📸・screenshots'], before: '2026-12-31' };
 // The channels where everyone just talks
 export const TALKS = APPS.flatMap(({ key, talk }) => ['chat', ...Object.keys(talk ?? {})].map((kind) => `${kind}-${key}`));
 // With Community on there is more to set, so the bot then goes over everything once more
