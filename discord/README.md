@@ -23,6 +23,7 @@ within the free plan, so no computer has to stay on. It uses no libraries.
 | Community | When the owner turns Community on, the bot fills in the channels, the welcome screen and the rules |
 | New versions | Looks at the GitHub releases every 5 minutes and posts new ones in `#releases` |
 | Coming soon | As long as `OUT` in `src/layout.js` is false, the server says that Arete is not out yet and no release is posted. On the day itself: make it true and raise `LOOK`. When its role has Create Events, the bot makes two events: "Arete is coming soon" runs until `LAUNCH`, and "Arete is out" starts then. They move when `LAUNCH` changes. As long as `OUT` is false the second one never starts: the bot moves it on by 15 minutes each time |
+| Panel in Arete DC | The app Arete DC shows the team a panel for news, members, tickets and emergencies. It asks this bot (`POST /panel`, src/panel.js), which presses the same buttons as the admin panel, with the same rules. Discord says who someone is, their Team role is looked up at every action, and only the owner can ban. The bot needs the permission Ban Members for that |
 | Early access | Whoever gets the role gets a DM with the newest early version, and `/early-access` sends it again. The owner puts versions in through the admin panel. They are in the Durable Object, and a link works for one person and one hour |
 | `/download` | The newest public version |
 

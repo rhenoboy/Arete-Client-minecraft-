@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { Builds } from '../src/builds.js';
 import { PART } from '../src/early.js';
 import { BOT_PERMISSIONS, CATEGORIES, LAUNCH, LOOK, OUT, P, PANELS, WEBSITE } from '../src/layout.js';
+import { Panel } from '../src/panel.js';
 import { Shared } from '../src/shared.js';
 import { downloads, releaseMessage } from '../src/releases.js';
 import worker, { forgetApp } from '../src/worker.js';
@@ -1261,5 +1262,129 @@ test('a test version of a new app is for everyone in the server, and never reada
   assert.equal(await (await fetch(source)).text(), 'PK source');
   assert.equal((await fetch(`${app}/other`)).status, 404);
   assert.equal((await fetch(`${address}/early/${'0'.repeat(64)}`)).status, 404);
+  assert.deepEqual(world.refused, []);
+});
+
+// The bot with the panel of Arete DC, and access that Discord gave to someone
+async function startPanel() {
+  const all = await startAdmin();
+  const { world, env, address, role } = all;
+  const other = env.LIVE.get();
+  const db = new DatabaseSync(':memory:');
+  const box = new Panel({ exec: (query, ...values) => {
+    const rows = db.prepare(query).all(...values);
+    return { toArray: () => rows };
+  } });
+  env.LIVE.get = () => ({ fetch: (url, init) => (new URL(url).pathname === '/panel' ? box.fetch(new Request(url, init)) : other.fetch(url, init)) });
+  world.access = { 'token-of-owner': [OWNER], 'token-of-helper': [HELPER], 'token-of-player': [PLAYER], 'token-of-other-app': [OWNER, '999'] };
+  if (!world.members[HELPER].includes(role('Team').id)) world.members[HELPER].push(role('Team').id);
+  const ask = async (body) => {
+    const answer = await fetch(`${address}/panel`, { method: 'POST', body: JSON.stringify(body) });
+    return { status: answer.status, ...await answer.json() };
+  };
+  const enter = async (who) => {
+    const { key } = await ask({ do: 'enter', token: `token-of-${who}` });
+    return (what, more) => ask({ do: what, key, ...more });
+  };
+  const logged = () => JSON.stringify(world.messages.filter((m) => m.channel_id === all.channel('bot-log')?.id));
+  return { ...all, ask, enter, box, db, logged };
+}
+
+test('the panel in Arete DC opens only for the team, and only with access given to that app', async () => {
+  const { ask, enter, world, db, role } = await startPanel();
+  assert.deepEqual(await ask({ do: 'where' }), { status: 200, server: GUILD });
+  assert.equal((await ask({ do: 'enter', token: 'made-up-token' })).status, 401);
+  assert.equal((await ask({ do: 'enter', token: 'token-of-other-app' })).status, 401);
+  assert.deepEqual(await ask({ do: 'enter', token: 'token-of-player' }), { status: 200, team: false });
+  for (const key of [undefined, 'x', '0'.repeat(64)]) assert.equal((await ask({ do: 'look', key })).status, 401);
+
+  const first = await ask({ do: 'enter', token: 'token-of-helper' });
+  assert.match(first.key, /^[0-9a-f]{64}$/);
+  assert.deepEqual([first.team, first.owner, first.online, first.members, first.locked, first.paused], [true, false, 5, 12, false, false]);
+  // The database does not hold the key itself
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM panel').all()).includes(first.key));
+
+  // Without the role it stops at once, and after signing out the key is worth nothing
+  const helper = await enter('helper');
+  world.members[HELPER] = [];
+  assert.deepEqual(await helper('look'), { status: 403, team: false });
+  assert.equal((await helper('lock', { on: true })).status, 403);
+  world.members[HELPER] = [role('Team').id];
+  assert.equal((await helper('look')).team, true);
+  assert.equal((await helper('leave')).left, true);
+  assert.equal((await helper('look')).status, 401);
+});
+
+test('trying to get in many times ends before Discord gets angry', async () => {
+  const { ask } = await startPanel();
+  const answers = [];
+  for (let i = 0; i < 61; i++) answers.push((await ask({ do: 'enter', token: 'made-up-token' })).status);
+  assert.deepEqual([answers[0], answers.at(-1)], [401, 429]);
+});
+
+test('the panel in Arete DC finds, mutes and gives roles with the rules of the admin panel', async () => {
+  const { enter, world, role, logged } = await startPanel();
+  const helper = await enter('helper');
+  assert.deepEqual((await helper('find', { name: 'user-1001' })).people.map((p) => [p.id, p.name]), [[PLAYER, 'user-1001']]);
+  const { person } = await helper('person', { id: PLAYER });
+  assert.deepEqual([person.mute, person.quiet, person.ban], [true, false, false]);
+  const muted = await helper('mute', { id: PLAYER, seconds: 3600 });
+  assert.ok(Date.parse(world.timeouts[PLAYER]) > Date.now() + 3_500_000);
+  assert.deepEqual([muted.note, muted.person.quiet], ['Muted for 1 hour.', true]);
+  await helper('mute', { id: PLAYER, seconds: 0 });
+  assert.equal(world.timeouts[PLAYER], null);
+  assert.equal((await helper('mute', { id: PLAYER, seconds: 5 })).status, 400);
+  assert.equal((await helper('person', { id: '../roles' })).status, 400);
+  assert.match(logged(), /<@1002> muted <@1001> for 1 hour/);
+
+  const owner = await enter('owner');
+  // Nobody can mute the owner, also not through the app
+  assert.equal((await helper('mute', { id: OWNER, seconds: 600 })).bad, true);
+  const artist = role('Artist').id;
+  const given = await owner('role', { id: PLAYER, role: artist, on: true });
+  assert.ok(world.members[PLAYER].includes(artist));
+  assert.equal(given.note, 'Artist given.');
+  assert.equal(given.person.roles.find((r) => r.id === artist).has, true);
+  // The team role is not in that list
+  const team = role('Team').id;
+  await owner('role', { id: PLAYER, role: team, on: true });
+  assert.ok(!world.members[PLAYER].includes(team));
+});
+
+test('only the owner can ban from Arete DC', async () => {
+  const { enter, world, logged } = await startPanel();
+  const [helper, owner] = [await enter('helper'), await enter('owner')];
+  world.mayBan = true;
+  assert.equal((await helper('ban', { id: PLAYER })).status, 403);
+  assert.equal(world.bans, undefined);
+  assert.equal((await owner('ban', { id: OWNER })).status, 400);
+  world.mayBan = false;
+  assert.match((await owner('ban', { id: PLAYER })).note, /turn on Ban Members/);
+  world.mayBan = true;
+  assert.equal((await owner('person', { id: PLAYER })).person.ban, true);
+  assert.equal((await owner('ban', { id: PLAYER })).gone, true);
+  assert.deepEqual(world.bans, [PLAYER]);
+  assert.match(logged(), /<@1000> banned <@1001>/);
+});
+
+test('news, tickets, locking and pausing work from Arete DC', async () => {
+  const { enter, world, channel, discord, settle } = await startPanel();
+  const helper = await enter('helper');
+  assert.equal((await helper('news', { place: 0, title: '', text: 'x' })).status, 400);
+  assert.equal((await helper('news', { place: 0, title: 'x', text: 'x', link: 'javascript:x' })).status, 400);
+  const posted = await helper('news', { place: 0, title: 'Hello', text: 'World', link: 'https://example.com/a', ping: true });
+  const news = world.messages.at(-2);
+  assert.equal(news.channel_id, channel('announcements').id);
+  assert.match(JSON.stringify(news.components), /## Hello\\nWorld.*https:\/\/example\.com\/a.*<@&\d+>/);
+  assert.ok(!JSON.stringify(news.components).includes('Only you see this'));
+  assert.match(posted.note, /^Posted in #.*announcements\.$/);
+
+  await discord.submit('ticket-send:other', PLAYER, { words: 'Help me' });
+  await settle();
+  const locked = await helper('lock', { on: true });
+  assert.deepEqual([locked.locked, locked.tickets.length], [true, 1]);
+  assert.equal((await helper('lock', { on: false })).locked, false);
+  assert.equal((await helper('pause', { on: true })).paused, true);
+  assert.equal((await helper('pause', { on: false })).paused, false);
   assert.deepEqual(world.refused, []);
 });

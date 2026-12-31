@@ -73,6 +73,11 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
   }
 
   async function answer(method, path, body, token, query) {
+    // Whose access this is, and which application got it
+    if (path === '/oauth2/@me') {
+      const [who, application = '1588235357701542061'] = world.access?.[token.replace('Bearer ', '')] ?? [];
+      return who ? [200, { application: { id: application }, user: { id: who }, scopes: ['identify'] }] : [401, { message: '401: Unauthorized' }];
+    }
     if (path.startsWith('/files/')) return world.files[path] ? [200, world.files[path]] : [404, {}];
     if (path.startsWith('/repos/')) return world.feed ? [403, { message: 'API rate limit exceeded' }] : [200, world.releases];
     if (path.endsWith('/releases.atom')) return [200, world.feed];
@@ -180,6 +185,16 @@ export async function fakeDiscord({ botPermissions, port = 0 }) {
         world.channels.push({ ...body, id: bornNow() });
         return [201, world.channels.at(-1)];
       }
+      if (p[2] === 'bans') {
+        if (!world.mayBan) return refuse('ban');
+        world.bans = [...(world.bans ?? []), p[3]];
+        delete world.members[p[3]];
+        return [204];
+      }
+      if (p[2] === 'members' && p[3] === 'search') {
+        return [200, Object.entries(world.members).map(([mid, roles]) => ({ user: { id: mid, username: `user-${mid}` }, roles, joined_at: '2026-01-01T00:00:00Z' })).filter((m) => m.user.username.startsWith(query.get('query')))];
+      }
+      if (p[2] === 'members' && p[3] && !world.members[p[3]]) return [404, { message: 'Unknown Member' }];
       if (p[2] === 'members') {
         if (!p[3]) return [200, Object.entries(world.members).map(([mid, roles]) => ({ user: { id: mid, bot: mid === BOT, primary_guild: world.tags?.[mid] ?? null }, roles, joined_at: world.joined[mid] ?? '2026-01-01T00:00:00Z' }))];
         if (p[4] === 'roles') {
