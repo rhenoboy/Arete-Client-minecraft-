@@ -51,6 +51,8 @@ public final class Voice {
     private static String secret;
     private static boolean linkFirst;
     private static boolean asked;
+    /** The last try to link went wrong, so the button says so. */
+    private static boolean linkFailed;
     private static boolean muted;
     private static boolean deaf;
     private static long started;
@@ -118,6 +120,10 @@ public final class Voice {
 
     public static boolean isMuted(UUID player) {
         return player.equals(Social.self()) ? muted || deaf : MUTED.contains(player);
+    }
+
+    static boolean linkFailed() {
+        return linkFailed;
     }
 
     static int changes() {
@@ -219,6 +225,7 @@ public final class Voice {
         }
         Minecraft.getInstance().execute(() -> {
             if (program == from) {
+                from.onExit().thenAccept(gone -> AreteUi.LOG.warn("Voice stopped by itself with {}", gone.exitValue()));
                 program = null;
                 secret = null;
                 account = Account.UNKNOWN;
@@ -231,6 +238,7 @@ public final class Voice {
         switch (words[0]) {
             case "account" -> {
                 account = Account.valueOf(words[1].toUpperCase(java.util.Locale.ROOT));
+                linkFailed &= account == Account.UNLINKED;
                 if (linkFirst && account != Account.UNKNOWN) {
                     linkFirst = false;
                     if (account == Account.UNLINKED) {
@@ -261,7 +269,10 @@ public final class Voice {
                     return;
                 }
             }
-            case "problem" -> AreteUi.LOG.warn("Voice: {}", String.join(" ", words));
+            case "problem" -> {
+                AreteUi.LOG.warn("Voice: {}", String.join(" ", words));
+                linkFailed |= words[1].equals("link");
+            }
             default -> {
             }
         }

@@ -172,6 +172,7 @@
   "arete.party.no.too-fast": "Not so fast! Wait a moment.",
   "arete.party.no.wrong": "That did not work.",
   "arete.voice.link": "Link Discord to talk",
+  "arete.voice.link.failed": "Linking failed, try again",
   "arete.voice.linking": "Say yes in Discord or in your browser",
   "arete.voice.connecting": "Connecting voice...",
   "arete.voice.on": "Voice is on",

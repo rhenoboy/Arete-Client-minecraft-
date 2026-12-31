@@ -310,7 +310,7 @@ public class PartyScreen extends Screen {
     private void placeVoice() {
         float x = this.right + INSIDE, y = this.voiceTop(), wide = this.rightWide - 2 * INSIDE;
         if (Voice.account() == Voice.Account.UNLINKED || Voice.account() == Voice.Account.UNKNOWN) {
-            RoundButton link = RoundButton.text(Style.GOLD, "mic", Words.of("arete.voice.link"), this.act(Voice::link));
+            RoundButton link = RoundButton.text(Style.GOLD, "mic", Words.of(Voice.linkFailed() ? "arete.voice.link.failed" : "arete.voice.link"), this.act(Voice::link));
             this.addRenderableWidget(link.place(x, y, wide, 48));
         } else if (Voice.account() != Voice.Account.LINKING) {
             RoundButton mute = RoundButton.icon(Style.SOFT, Voice.muted() || Voice.deaf() ? "mic_off" : "mic",
