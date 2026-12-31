@@ -222,15 +222,16 @@ pub fn cell_card(card: CellCard) -> Element {
                         .width(Size::fill())
                         .content(Content::Flex)
                         .cross_align(Alignment::Center)
-                        .spacing(10.)
+                        .spacing(4.)
                         .child(check_mark(selected))
                         .child(
                             label()
                                 .text(title)
                                 .width(Size::flex(1.0))
-                                .font_size(text_size(14.))
+                                .font_size(text_size(13.))
                                 .font_weight(FontWeight::MEDIUM)
                                 .max_lines(1)
+                                .text_overflow(TextOverflow::Ellipsis)
                                 .color(colors::fg_primary()),
                         )
                         .maybe_child(corner),

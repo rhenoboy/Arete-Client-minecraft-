@@ -115,7 +115,7 @@ impl Component for CategoryRow {
             .on_press(move |_| on_toggle.call(()))
             .child(
                 label()
-                    .text(capitalize(&self.name))
+                    .text(category_label(&self.name))
                     .font_size(text_size(13.))
                     .max_lines(1)
                     .font_weight(if selected {
@@ -125,5 +125,21 @@ impl Component for CategoryRow {
                     })
                     .color(color),
             )
+    }
+}
+
+/// The providers name their categories like `game-mechanics`
+fn category_label(name: &str) -> String {
+    capitalize(&name.replace('-', " "))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::category_label;
+
+    #[test]
+    fn category_names_read_as_words() {
+        assert_eq!(category_label("game-mechanics"), "Game mechanics");
+        assert_eq!(category_label("Food"), "Food");
     }
 }
