@@ -8,6 +8,7 @@ import { welcomeEarly } from './early.js';
 import { filesFrom } from './files.js';
 import { RAID, guard, punish } from './guard.js';
 import { helloCard } from './hello.js';
+import { Shared } from './shared.js';
 import { OUT, iconName } from './layout.js';
 import { closeTicket } from './tickets.js';
 import { Tags } from './writer.js';
@@ -30,6 +31,7 @@ export class Live {
     this.sql.exec('CREATE TABLE IF NOT EXISTS stats (day INTEGER, user TEXT, kind TEXT, item TEXT, amount INTEGER, PRIMARY KEY (day, user, kind, item)) WITHOUT ROWID');
     this.sql.exec('CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value INTEGER)');
     this.builds = new Builds(this.sql);
+    this.shared = new Shared(this.sql, env.GITHUB_RAW);
     this.sql.exec('CREATE TABLE IF NOT EXISTS votes (idea TEXT, user TEXT, PRIMARY KEY (idea, user)) WITHOUT ROWID');
     this.status = new Map();
     this.playing = new Map();
@@ -44,6 +46,7 @@ export class Live {
   async fetch(request) {
     const url = new URL(request.url);
     const { pathname, searchParams } = url;
+    if (pathname.startsWith('/shared')) return this.shared.fetch(request, url);
     if (pathname.startsWith('/early')) return this.builds.fetch(request, url);
     if (pathname === '/stats') return Response.json(this.stats(searchParams.get('user')));
     if (pathname === '/close') {

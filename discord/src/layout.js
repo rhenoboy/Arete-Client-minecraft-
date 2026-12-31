@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 21;
+export const LOOK = 22;
 // And this one after changing a banner in public/, or Discord goes on showing the old picture
 const ART = 20;
 
@@ -64,8 +64,8 @@ export const APPS = [
     },
   },
   {
-    key: 'rblx', name: 'Arete Client RBLX', icon: '🧱', color: COLORS.sky, what: 'For Roblox', game: 'Roblox', soon: true,
-    text: 'A launcher of our own for Roblox.', now: 'Being made right now, as the first of the new apps. There is no date yet, and nobody can download it.', owner: 'Roblox Corporation',
+    key: 'rblx', name: 'Arete Client RBLX', icon: '🧱', color: COLORS.sky, what: 'For Roblox', game: 'Roblox',
+    text: 'A launcher of our own for Roblox.', now: 'A first test version for Windows is here, for everyone in this server. It is not tested with the real Roblox yet, and the design will change.', rules: 'https://devforum.roblox.com/t/a-reminder-about-third-party-apps-launchers-and-extensions/5027773/1', owner: 'Roblox Corporation',
     talk: { games: ['🎮', 'games', 'Which games do you play? Share your favorites, and find people to play with.'], fps: ['⚡', 'fps', 'Low FPS, or a tip that helped you? Tell it here, with your PC.'] },
   },
   {
@@ -330,7 +330,7 @@ export const PANELS = {
       beside('Look for yourself.', link('Read the code', GITHUB)),
     ],
   },
-  ...Object.fromEntries(APPS.flatMap(({ key, name, color, what, text: about, now, owner, soon, talk = {} }) => [
+  ...Object.fromEntries(APPS.flatMap(({ key, name, color, what, text: about, now, owner, rules, soon, game, talk = {} }) => [
     [`about-${key}`, {
       color,
       parts: ({ channels }) => [
@@ -338,7 +338,7 @@ export const PANELS = {
         line,
         ...(key === 'mc'
           ? [beside(`**How far it is**\n${now}`, link('Download', WEBSITE)), text(`New versions come in <#${channels.releases}>. Stuck? Ask in <#${channels.ask}>.`)]
-          : [text(`**How far it is**\n${now}`), text(`Got an idea for it? Share it in <#${channels.ideas}>.\n-# Not made or approved by ${owner}.`)]),
+          : [soon ? text(`**How far it is**\n${now}`) : beside(`**How far it is**\n${now}`, button(`share:${key}`, 'Download')), text(`Got an idea for it? Share it in <#${channels.ideas}>.\n-# Not made or approved by ${owner}.`)]),
       ],
     }],
     [`news-${key}`, {
@@ -347,7 +347,10 @@ export const PANELS = {
     }],
     ...(key === 'mc' ? [] : [
       [`peeks-${key}`, { color, parts: ({ channels }) => [text(`Pictures of ${name} come here while we make it. Got an idea? Share it in <#${channels.ideas}>.`)] }],
-      [`releases-${key}`, { color, parts: () => [text(soon ? `**${name} is not out yet**\nThe first version comes here. Does someone send you a file and say it is ${name}? Don't open it, and tell the team.` : `New versions of ${name} come here.`)] }],
+      [`releases-${key}`, { color, parts: () => (soon ? [text(`**${name} is not out yet**\nThe first version comes here. Does someone send you a file and say it is ${name}? Don't open it, and tell the team.`)] : [
+        beside(`**The newest version**\nFor Windows, and only from this button. Never open a file that someone sends you.`, button(`share:${key}`, 'Download')),
+        text(`-# A free fan project, not made or approved by ${owner}. ${game} [does not want other launchers](${rules}), so you choose for yourself.`),
+      ]) }],
     ]),
     [`chat-${key}`, { color, parts: () => [text(`Talk about ${name} here.`)] }],
     ...Object.entries(talk).map(([kind, [, , words]]) => [`${kind}-${key}`, { color, parts: () => [text(words)] }]),

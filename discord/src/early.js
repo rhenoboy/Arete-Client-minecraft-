@@ -1,8 +1,9 @@
 // Early access: whoever gets the role hears it in a DM and can download the newest version, only with a link of their own.
 // The files are in the live connection's database (builds.js), so they are never on GitHub.
 import {
-  COLORS, EARLY, EARLY_ALL, GOLD, GREY, button, link, message, row, text,
+  APPS, COLORS, EARLY, EARLY_ALL, GOLD, GREY, button, link, message, row, text,
 } from './layout.js';
+import { shareFile } from './shared.js';
 import { fetchReleases, releaseMessage } from './releases.js';
 import { findChannels, sameName } from './setup.js';
 import { ownerOf } from './discord.js';
@@ -132,7 +133,7 @@ file.onchange = async () => {
 };
 </script>`);
 
-const GONE = () => page('<h1>This link does not work any more</h1><p>Press <b>Download</b> again in the message of the Arete bot, or use <b>/early-access</b> in the server.</p>', 404);
+const GONE = () => page('<h1>This link does not work any more</h1><p>Press <b>Download</b> again in the message of the Arete bot, or in the channel of the app.</p>', 404);
 
 /** Everything under /early/. `ask` gives the whole answer of the live connection, or null. */
 export async function earlyPage(request, { discord, app, ask, logId }) {
@@ -162,6 +163,10 @@ export async function earlyPage(request, { discord, app, ask, logId }) {
       return pass(answer);
     }
     return GONE();
+  }
+  // A test version of one of the new apps, that everyone in the server may have
+  if (APPS.some((one) => one.key === kind)) {
+    return (['GET', 'HEAD'].includes(request.method) && [undefined, 'source'].includes(part) && await shareFile(request, { kind, part, ask, headers: HEADERS })) || GONE();
   }
   if (kind !== 'get' || part || !['GET', 'HEAD'].includes(request.method) || !await mayDownload(discord, { guildId: guild, userId: user, app })) return GONE();
   const file = await ask('/early/file', {});
