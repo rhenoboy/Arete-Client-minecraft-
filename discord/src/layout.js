@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 16;
+export const LOOK = 17;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -56,6 +56,13 @@ export const APPS = [
   {
     key: 'mc', name: 'Arete Client MC', icon: '⛏️', color: COLORS.green, what: 'For Minecraft', game: 'Minecraft',
     text: 'A clean and fast launcher, with the performance mods already in place.', now: 'Out now, free for Windows.',
+    talk: {
+      mods: ['🧩', 'mods', 'Which mods do you play with? Share the good ones, and ask what works together.'],
+      packs: ['🎨', 'texture-packs', 'Show your texture packs and shaders, with a picture and a link.'],
+      pvp: ['⚔️', 'pvp', 'Clips, tips and people to train with.'],
+      servers: ['🌍', 'servers', 'Where do you play? Share the servers you like.'],
+      fps: ['⚡', 'fps', 'Low FPS, or a tip that helped you? Tell it here, with your PC.'],
+    },
   },
   {
     key: 'rblx', name: 'Arete Client RBLX', icon: '🧱', color: COLORS.sky, what: 'For Roblox', game: 'Roblox', soon: true,
@@ -84,9 +91,9 @@ const appCategory = ({ key, name, icon, soon, talk = {} }) => {
     ...named(`${icon} ${name}`, `${icon} ${name} 👀 SOON 👀`),
     channels: [
       channel('about', '📌', `about-${key}`, 'read', `What ${name} is and how far it is.`),
-      // Minecraft was first, so the channels in Info are about that one
+      channel('news', '📣', `${key}-news`, 'read', `News about ${name}.`),
+      // Minecraft was first, so its sneak peeks and releases are in Info
       ...(key === 'mc' ? [] : [
-        channel('news', '📣', `${key}-news`, 'read', `News about ${name}.`),
         channel('peeks', '👀', `${key}-sneak-peeks`, 'read', `What we are making for ${name}. Nothing here is finished.`),
         channel('releases', '🚀', `${key}-releases`, 'read', `New versions of ${name}.`),
       ]),
@@ -347,8 +354,11 @@ export const PANELS = {
           : [text(`**How far it is**\n${now}`), text(`Got an idea for it? Share it in <#${channels.ideas}>.\n-# Not made or approved by ${owner}.`)]),
       ],
     }],
+    [`news-${key}`, {
+      color,
+      parts: ({ channels }) => [text(`News about ${name} comes here. Want a ping for it? Turn it on in <#${channels.roles}>.${key === 'mc' ? `\nNew versions are in <#${channels.releases}>, and what we are making is in <#${channels.peeks}>.` : ''}`)],
+    }],
     ...(key === 'mc' ? [] : [
-      [`news-${key}`, { color, parts: ({ channels }) => [text(`News about ${name} comes here. Want a ping for it? Turn it on in <#${channels.roles}>.`)] }],
       [`peeks-${key}`, { color, parts: ({ channels }) => [text(`Pictures of ${name} come here while we make it. Got an idea? Share it in <#${channels.ideas}>.`)] }],
       [`releases-${key}`, { color, parts: () => [text(soon ? `**${name} is not out yet**\nThe first version comes here. Does someone send you a file and say it is ${name}? Don't open it, and tell the team.` : `New versions of ${name} come here.`)] }],
     ]),

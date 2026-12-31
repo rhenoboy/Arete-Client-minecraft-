@@ -74,11 +74,13 @@ KINDS = {
 ICONS = {}
 for app, (short, left, right, picture) in APPS.items():
     for kind, (title, drawing, *part) in KINDS.items():
-        if app == "mc" and kind not in ("about", "chat"):
+        if app == "mc" and kind not in ("about", "news", "chat"):
             continue
         BANNERS[f"{kind}-{app}"] = (title.format(short), left, right, picture, *part)
         ICONS[f"{kind}-{app}"] = drawing or f"{kind}-{app}"
-for name, title, drawing, *part in (("games-rblx", "RBLX games", "game", 0.10, 0.65, 1.5), ("fps-rblx", "RBLX FPS", "numbers", 0.70, 0.75, 1.6),
+for name, title, drawing, *part in (("mods-mc", "MC mods", "mods", 0.15, 0.60, 1.5), ("packs-mc", "MC packs", "screenshots", 0.40, 0.70, 1.6),
+                                    ("pvp-mc", "MC PvP", "game", 0.75, 0.55, 1.6), ("servers-mc", "MC servers", "general", 0.30, 0.35, 1.5),
+                                    ("fps-mc", "MC FPS", "numbers", 0.95, 0.40, 1.7), ("games-rblx", "RBLX games", "game", 0.10, 0.65, 1.5), ("fps-rblx", "RBLX FPS", "numbers", 0.70, 0.75, 1.6),
                                     ("tips-dc", "DC tips", "mods", 0.10, 0.70, 1.6), ("music-sp", "SP playlists", "about-sp", 0.95, 0.65, 1.6)):
     _, left, right, picture = APPS[name.split("-")[1]]
     BANNERS[name] = (title, left, right, picture, *part)
