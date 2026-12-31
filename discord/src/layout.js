@@ -2,7 +2,7 @@
 
 // Give this a new number after changing names, texts or banners: the bot then updates the
 // servers that it built. The number is in the topic of the bot's own log channel.
-export const LOOK = 15;
+export const LOOK = 16;
 
 export const GOLD = 0xf4b942;
 export const REPO = 'rhenoboy/Arete-Client-minecraft-';
@@ -76,7 +76,10 @@ export const APPS = [
 // Discord writes the names of channels in small letters, and those of categories as they are
 const appCategory = ({ key, name, icon, soon, talk = {} }) => {
   const named = (normal, early) => (soon ? { name: early, was: normal } : { name: normal, was: early });
-  const channel = (kind, sign, short, access, topic) => ({ key: `${kind}-${key}`, ...named(`${sign}・${short}`, `👀soon👀・${short}`), access, topic });
+  // `before` is how the bot called it first, without a sign of its own. Eyes beside the eyes would be too much
+  const channel = (kind, sign, short, access, topic) => ({
+    key: `${kind}-${key}`, ...named(`${sign}・${short}`, `👀soon👀${sign === '👀' ? '🎬' : sign}・${short}`), before: `👀soon👀・${short}`, access, topic,
+  });
   return {
     ...named(`${icon} ${name}`, `${icon} ${name} 👀 SOON 👀`),
     channels: [
