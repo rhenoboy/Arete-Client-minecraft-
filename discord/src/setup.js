@@ -106,14 +106,14 @@ export function orderOfRoles(roles, guildId, botId) {
   return wanted.every((r, i) => r === below[i]) ? [] : wanted.map(({ id }, i) => ({ id, position: wanted.length - i }));
 }
 
-/** The channels that are not in the look any more, with what people wrote in them. The same name in another category is someone else's. */
+/** The channels that are not in the look any more, with what people wrote in them. When their category was deleted, they stand on their own. The same name in another category is someone else's. */
 export async function leftovers(discord, channels) {
   const parent = channels.find((c) => c.type === CATEGORY && sameName(c.name, GONE.category));
-  const left = channels.filter((c) => c.type === TEXT_CHANNEL && c.parent_id === parent?.id && GONE.channels.some((name) => sameName(name, c.name)));
+  const left = channels.filter((c) => c.type === TEXT_CHANNEL && (!c.parent_id || c.parent_id === parent?.id) && GONE.channels.some((name) => sameName(name, c.name)));
   // Type 0 and 19 are messages and answers. The rest is Discord's own, like "joined the server"
-  return Promise.all(parent ? left.map(async (channel) => ({
+  return Promise.all(left.map(async (channel) => ({
     channel, people: (await discord.get(`/channels/${channel.id}/messages?limit=100`)).filter((m) => !m.author.bot && [0, 19].includes(m.type ?? 0)),
-  })) : []);
+  })));
 }
 
 /** Returns what was added, what did not work, and whether the build is finished. */
