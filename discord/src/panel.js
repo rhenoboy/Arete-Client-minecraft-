@@ -8,7 +8,7 @@ import { bornAt, findChannels, sameName } from './setup.js';
 import { openTickets } from './tickets.js';
 
 // The application "Arete DC", that the panel signs in with. Access that was given to another application does not count
-const APP = '1588235357701542061';
+export const APP = '1588235357701542061';
 const ADMIN = 1n << 3n;
 const DAY = 86_400_000;
 const KEEP = 30 * DAY;
