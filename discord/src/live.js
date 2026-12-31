@@ -8,7 +8,7 @@ import { welcomeEarly } from './early.js';
 import { filesFrom } from './files.js';
 import { RAID, guard, punish } from './guard.js';
 import { helloCard } from './hello.js';
-import { OUT, VIDEO, iconName, videoMessage } from './layout.js';
+import { OUT, iconName } from './layout.js';
 import { closeTicket } from './tickets.js';
 import { Tags } from './writer.js';
 
@@ -56,22 +56,6 @@ export class Live {
         return Response.json({ error: error.message });
       }
     }
-    // Here and not in the Worker, which has too little time for a file this big
-    if (pathname === '/video') {
-      const { channelId } = await request.json();
-      const name = `made ${VIDEO}`;
-      if (this.fact(name)) return Response.json({});
-      this.setFact(name, 1); // first, so that it is never there twice
-      try {
-        const bytes = await filesFrom(this.env).video(VIDEO);
-        const { id } = await new Discord(this.env, { requests: 2, seconds: 50 }).send(channelId, videoMessage(), { parse: ['everyone'] }, [{ name: VIDEO, bytes, type: 'video/mp4' }]);
-        return Response.json({ id });
-      } catch (error) {
-        // Discord said no, so it is not there. Without an answer nobody knows
-        if (error.status) this.forget(name);
-        return Response.json({ error: error.message });
-      }
-    }
     // Everyone has one vote for an idea. Pressing again takes it back
     if (pathname === '/vote') {
       const { idea, user } = await request.json();
@@ -96,13 +80,20 @@ export class Live {
       }
       return Response.json({ may });
     }
-    // Which channels have the first message of this look
+    // The first message that each channel has, as a number made from its content, and when the bot last saw it there
     if (pathname === '/panels') {
-      const { look, since, ready } = await request.json();
-      const start = `panel ${look} `;
-      this.sql.exec("DELETE FROM facts WHERE name LIKE 'panel %' AND name NOT LIKE ?", `${start}%`);
-      for (const id of ready ?? []) this.setFact(start + id, Date.now());
-      return Response.json({ ready: this.sql.exec('SELECT name FROM facts WHERE name LIKE ? AND value > ?', `${start}%`, since).toArray().map(({ name }) => name.slice(start.length)) });
+      this.sql.exec("DELETE FROM facts WHERE name LIKE 'panel %'"); // of an older version
+      const { ready = {} } = await request.json();
+      for (const [id, print] of Object.entries(ready)) {
+        this.setFact(`post ${id}`, print);
+        this.setFact(`post at ${id}`, Date.now());
+      }
+      const known = {};
+      for (const { name, value } of this.sql.exec("SELECT name, value FROM facts WHERE name LIKE 'post %' AND name NOT LIKE 'post at %'").toArray()) {
+        const id = name.slice(5);
+        known[id] = { print: value, at: this.fact(`post at ${id}`) ?? 0 };
+      }
+      return Response.json({ known });
     }
     if (pathname === '/made') {
       const { name, done } = await request.json();
@@ -406,7 +397,7 @@ export class Live {
     try {
       do {
         this.again = false;
-        const discord = new Discord(this.env, { requests: 30, seconds: 25 });
+        const discord = new Discord(this.env, { requests: 45, seconds: 25 });
         const base = `/guilds/${this.place.guildId}`;
         const [guild, channels] = await Promise.all([discord.get(base), discord.get(`${base}/channels`)]);
         await guard(discord, { guild, channels, app: this.app, joined: this.recent().length });

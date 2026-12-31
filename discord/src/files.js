@@ -8,7 +8,6 @@ export const filesFrom = (env) => {
   return {
     fonts: async () => (await file('pdf/fonts.json')).json(),
     font: async (name) => new Uint8Array(await (await file(`pdf/${name}.font`)).arrayBuffer()),
-    video: async (name) => new Uint8Array(await (await file(name)).arrayBuffer()),
     icons: async () => (await file('icons.json')).json(),
     picture: async (name) => {
       const bytes = new Uint8Array(await (await file(name)).arrayBuffer());

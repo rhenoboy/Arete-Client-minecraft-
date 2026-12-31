@@ -1,11 +1,11 @@
 // Builds the server from layout.js. Safe to run again: it finds what is already there by
 // name, only adds what is missing, and never deletes a channel, role or message
-// (only its own posts about releases, as long as Arete is not out, and GONE). After a new
+// (only its own posts about releases, as long as Arete is not out). After a new
 // LOOK it also gives what it built before the new names, colors and texts.
 import { OutOfTime, allowIntents } from './discord.js';
 import { RELEASE_PAGE } from './releases.js';
 import {
-  ABOUT, BOOSTER_ROLE, BOT_ROLE, CATEGORIES, CATEGORY, EXTRA_ROLES, FOUNDER, GONE, LOOK, OUT, P, PANELS, ROLES, ROLE_ORDER, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
+  ABOUT, BOOSTER_ROLE, BOT_ROLE, CATEGORIES, CATEGORY, EXTRA_ROLES, FOUNDER, LOOK, OUT, P, PANELS, ROLES, ROLE_ORDER, SERVER_RULES, TEXT_CHANNEL, WELCOME, bannerFile, bits, iconName, lookTopic, panelFor,
 } from './layout.js';
 
 const REASON = 'Arete setup';
@@ -45,7 +45,7 @@ export const bornAt = (id) => Number((BigInt(id) >> 22n) + 1420070400000n);
 
 const LOG = CATEGORIES.flatMap((c) => c.channels).find((c) => c.key === 'log');
 const isSpec = (channel, spec) => channel.type === (spec.type ?? TEXT_CHANNEL)
-  && (spec.counted ? spec.counted.test(channel.name) : sameName(channel.name, spec.name) || sameName(channel.name, spec.name) || Boolean(spec.was && sameName(channel.name, spec.was)));
+  && (spec.counted ? spec.counted.test(channel.name) : sameName(channel.name, spec.name) || Boolean(spec.was && sameName(channel.name, spec.was)));
 
 /** The channels of this bot in a list, by their key in layout.js. */
 export const findChannels = (channels) => Object.fromEntries(CATEGORIES.flatMap((c) => c.channels)
@@ -80,13 +80,24 @@ export function needsBuild(guild, channels) {
 // The buttons of the first look, which had no banners of their own
 const OLD_BUTTONS = { welcome: '"ping:', help: '"ticket-open:' };
 
-async function panel(discord, channelId, botId, key, body, isNew) {
+// A number for what is in a message, so that a new look only changes the messages that are really different
+export function printOf(body) {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (const letter of JSON.stringify(body)) {
+    a = Math.imul(a ^ letter.codePointAt(0), 2654435761);
+    b = Math.imul(b ^ letter.codePointAt(0), 1597334677);
+  }
+  return (b >>> 11) * 4294967296 + (a >>> 0);
+}
+
+/** `same` is whether this is what the bot put there the last time. */
+async function panel(discord, channelId, botId, key, body, { isNew, same }) {
   const recent = isNew ? [] : await discord.get(`/channels/${channelId}/messages?limit=100`);
   const mine = recent.filter((m) => m.author.id === botId).map((m) => ({ id: m.id, json: JSON.stringify(m.components ?? []) }));
   const old = mine.find((m) => m.json.includes(`/${bannerFile(key)}`) || (OLD_BUTTONS[key] && m.json.includes(OLD_BUTTONS[key])));
   if (!old) await discord.send(channelId, body);
   // Discord wants exactly these empty values when an old message gets the new layout
-  else if (!old.json.includes(`/${bannerFile(key)}?look=${LOOK}"`)) {
+  else if (!same) {
     await discord.patch(`/channels/${channelId}/messages/${old.id}`, { ...body, content: null, embeds: [] });
   }
 }
@@ -104,16 +115,6 @@ export function orderOfRoles(roles, guildId, botId) {
   if (top < 0 || sorted.length < now.filter((r) => ours(r) >= 0).length || now[top].position <= below.length) return null;
   const wanted = below.map((r) => (ours(r) >= 0 ? sorted.shift() : r));
   return wanted.every((r, i) => r === below[i]) ? [] : wanted.map(({ id }, i) => ({ id, position: wanted.length - i }));
-}
-
-/** The channels that are not in the look any more, with what people wrote in them. When their category was deleted, they stand on their own. The same name in another category is someone else's. */
-export async function leftovers(discord, channels) {
-  const parent = channels.find((c) => c.type === CATEGORY && sameName(c.name, GONE.category));
-  const left = channels.filter((c) => c.type === TEXT_CHANNEL && bornAt(c.id) < Date.parse(GONE.before) && (!c.parent_id || c.parent_id === parent?.id) && GONE.channels.some((name) => sameName(name, c.name)));
-  // Type 0 and 19 are messages and answers. The rest is Discord's own, like "joined the server"
-  return Promise.all(left.map(async (channel) => ({
-    channel, people: (await discord.get(`/channels/${channel.id}/messages?limit=100`)).filter((m) => !m.author.bot && [0, 19].includes(m.type ?? 0)),
-  })));
 }
 
 /** Returns what was added, what did not work, and whether the build is finished. */
@@ -209,20 +210,27 @@ export async function buildServer(discord, { guild, channels, app, origin, files
 
     const icons = await loadIcons();
     const idOf = Object.fromEntries(Object.entries(found).map(([key, channel]) => [key, channel.id]));
-    // Looking at all of them takes more than one run, so the live connection remembers which ones are good.
-    // In a finished server only for a moment: /setup then looks at all of them again
+    // The live connection remembers what the bot put there, so what did not change costs nothing.
+    // In a finished server only for a moment: /setup then looks whether they are all still there
     const since = needsBuild(guild, channels) ? 0 : Date.now() - 600_000;
-    const checked = [];
-    const ready = new Set((await live('/panels', { look: LOOK, since }))?.ready ?? []);
+    const memory = await live('/panels', {});
+    // Just after an update the live connection can still run the version before this one
+    if (memory && !memory.known) throw new OutOfTime('The live connection is not up to date yet');
+    const ready = {};
     try {
       for (const key of Object.keys(PANELS)) {
-        const isNew = fresh.has(idOf[key]);
-        if (ready.has(idOf[key]) && !isNew) continue;
-        await panel(discord, idOf[key], app.id, key, panelFor(key, { origin, roles, icons, channels: idOf }), isNew);
-        checked.push(idOf[key]);
+        const id = idOf[key];
+        const isNew = fresh.has(id);
+        const body = panelFor(key, { origin, roles, icons, channels: idOf });
+        const print = printOf(body);
+        const last = memory?.known[id];
+        const same = last?.print === print;
+        if (same && last.at > since && !isNew) continue;
+        await panel(discord, id, app.id, key, body, { isNew, same });
+        ready[id] = print;
       }
     } finally {
-      if (checked.length) await live('/panels', { look: LOOK, since, ready: checked });
+      if (Object.keys(ready).length) await live('/panels', { ready });
     }
 
     if (old && !OUT) {
@@ -239,14 +247,6 @@ export async function buildServer(discord, { guild, channels, app, origin, files
     if (!guild.banner && guild.features.includes('BANNER')) {
       const image = await files.picture('server-banner.jpg').catch(() => null);
       if (image) await attempt('server banner', () => discord.patch(base, { banner: image }, REASON));
-    }
-
-    if (old) {
-      const left = await leftovers(discord, channels);
-      const gone = left.map(({ channel }) => channel);
-      for (const { id, name } of gone) await attempt(`taking #${name} away`, () => discord.call('DELETE', `/channels/${id}`, undefined, REASON));
-      const parent = channels.find((c) => c.type === CATEGORY && sameName(c.name, GONE.category));
-      if (parent && !channels.some((c) => c.parent_id === parent.id && !gone.includes(c))) await attempt(`taking ${parent.name} away`, () => discord.call('DELETE', `/channels/${parent.id}`, undefined, REASON));
     }
 
     const existing = await discord.get(`${base}/auto-moderation/rules`);
