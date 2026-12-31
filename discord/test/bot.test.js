@@ -120,7 +120,7 @@ test('a wrong or missing token is explained', async () => {
 
 test('an empty server is built by itself, and no run costs more than the free plan allows', async () => {
   const { world, tick, channel, role, address, panel } = await start();
-  for (let run = 0; run < 6; run++) {
+  for (let run = 0; run < 8; run++) {
     world.requests.length = 0;
     await tick();
     assert.ok(world.requests.length <= 48, `${world.requests.length} requests`);
@@ -231,7 +231,7 @@ test('the apps get their own categories, the old one becomes info, and the plans
   await build();
   assert.equal(soon.find((c) => c.name.endsWith('rblx-releases')).name, '👀soon👀🚀・rblx-releases');
   assert.ok(soon.every((c) => world.channels.includes(c) && !c.name.startsWith('👀soon👀・')));
-  assert.equal(world.channels.filter(isNew).length, 4 + 2 + 7 + 6 + 6);
+  assert.equal(world.channels.filter(isNew).length, 4 + 8 + 7 + 6 + 6);
   assert.ok(world.channels.filter((c) => /rblx|dc\b|sp\b/i.test(c.name)).every((c) => /👀.?soon.?👀/i.test(c.name)));
   const plans = () => world.messages.filter((m) => JSON.stringify(m.components).includes('getting bigger'));
   await tick(4);
@@ -396,7 +396,7 @@ test('a server that rheno filled is only changed by /setup', async () => {
   assert.match(await command('setup', PLAYER), /Only the owner/);
   assert.equal(world.channels.length, 1);
   assert.match(await command('setup', OWNER), /go on by myself/);
-  for (let run = 0; run < 6; run++) await tick();
+  for (let run = 0; run < 8; run++) await tick();
   assert.match(await command('setup', OWNER), /already in place[\s\S]*ready/);
   assert.equal(world.channels[0].name, 'my-own');
 });
@@ -406,7 +406,7 @@ test('a build that is cut off goes on in the next run', async () => {
   world.slowDown = 30;
   await tick();
   assert.equal(role('Founder'), undefined);
-  for (let run = 0; run < 6; run++) await tick();
+  for (let run = 0; run < 8; run++) await tick();
   assert.ok(role('Founder'));
   const names = world.channels.map((c) => c.name);
   assert.equal(new Set(names).size, names.length);

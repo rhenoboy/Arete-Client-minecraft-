@@ -3,7 +3,7 @@
 import {
   APPS, COLORS, ROLES, button, message, row, text,
 } from './layout.js';
-import { findChannels, sameName } from './setup.js';
+import { bornAt, findChannels, sameName } from './setup.js';
 
 const HOUR = 3_600_000;
 const LONGEST = 28 * 24 * HOUR - 60_000; // the longest that Discord allows
@@ -48,7 +48,11 @@ export async function guard(discord, { guild, channels, app, joined = 0 }) {
           text(`**Caught in the trap**\n<@${id}> typed in <#${found.trap.id}>. They can't talk for 28 days, and what they wrote in the last hour is deleted.${told(sent)}`),
           row(button(`admin:free:${id}`, 'It was a mistake', null, 2)),
         ));
-        for (const key of ['general', 'screenshots', 'ideas', 'bugs', ...APPS.map((app) => `chat-${app.key}`)]) if (found[key]) await wipe(found[key].id, id);
+        for (const key of ['general', 'screenshots', 'ideas', 'bugs', ...APPS.flatMap(({ key: app, talk }) => ['chat', ...Object.keys(talk ?? {})].map((kind) => `${kind}-${app}`))]) {
+          // A channel where nobody wrote in the last hour costs no request
+          const last = found[key]?.last_message_id;
+          if (found[key] && !(last && Date.now() - bornAt(last) > HOUR)) await wipe(found[key].id, id);
+        }
       }
       // Last, so that a run that fails halfway is done again
       for (const m of typed.filter((one) => one.author.id === id)) await discord.call('DELETE', `/channels/${found.trap.id}/messages/${m.id}`, undefined, REASON);
